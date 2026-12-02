@@ -1,0 +1,17 @@
+.git
+.agents
+.env
+.env.*
+/app
+/node_modules
+/.vite
+/public/build
+/public/hot
+/bootstrap/ssr
+/storage/logs/*.log
+/storage/app/public/*
+/storage/app/private/*
+/storage/framework/sessions/*
+!/storage/**/.gitignore
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,30 @@
+# Frontend assets
+FROM node:24-alpine AS assets
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.ts tsconfig.json ./
+COPY resources ./resources
+COPY public ./public
+RUN npm run build
+
+# Go binary
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
+
+# Runtime
+FROM alpine:3.23
+RUN apk add --no-cache ca-certificates tzdata \
+    && adduser -D -u 1000 laravel
+WORKDIR /srv
+COPY --from=build /out/app ./app
+COPY --from=assets /src/public ./public
+COPY --chown=laravel:laravel storage ./storage
+USER laravel
+ENV SERVER_HOST=0.0.0.0 SERVER_PORT=8000
+EXPOSE 8000
+CMD ["./app"]
