@@ -46,17 +46,20 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     const input = useRef<HTMLInputElement>(null);
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<string>();
-    const [showFilters, setShowFilters] = useState(true);
     const idle = search.trim() === '' && !filter;
 
-    function toggleFilter(heading: string) {
-        setFilter(filter === heading ? undefined : heading);
+    function filterBy(heading?: string) {
+        setFilter(heading);
         input.current?.focus();
     }
 
-    function toggleFilters() {
-        setShowFilters(!showFilters);
-        setFilter(undefined);
+    function clearSearch() {
+        setSearch('');
+        input.current?.focus();
+    }
+
+    function onSearchKey(event: KeyboardEvent) {
+        if (event.key === 'Backspace' && filter && search === '') filterBy(undefined);
     }
 
     // Command opens the highlighted result on Enter, even when a button has the focus...
@@ -65,45 +68,75 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <Command label="Search" className="relative">
-            <span className="pointer-events-none absolute top-5.5 left-3">
+        <Command label="Search">
+            <div className="flex h-15.25 shrink-0 items-center gap-2 border-b border-neutral-100 px-3">
                 <Icon source="search" />
-            </span>
-            <Command.Input ref={input} hideIcon placeholder="Search" value={search} onValueChange={setSearch} />
-            <button
-                type="button"
-                aria-label="Filters"
-                aria-expanded={showFilters}
-                onClick={toggleFilters}
-                onKeyDown={keepEnter}
-                className="absolute top-4 right-3 flex size-8 items-center justify-center rounded-lg hover:bg-neutral-100"
-            >
-                <Icon source="filter" color="subdued" />
-            </button>
-
-            {showFilters && (
-                <div className="flex flex-wrap gap-2 px-3 pt-3 pb-1" onKeyDown={keepEnter}>
-                    {groups.map(({ heading }) => (
+                {filter && (
+                    <span
+                        key={filter}
+                        className="flex h-5 shrink-0 items-center rounded-md bg-neutral-100 pl-2 text-[13px] text-neutral-950 transition-opacity duration-150 starting:opacity-0"
+                    >
+                        {filter}
                         <button
-                            key={heading}
                             type="button"
-                            aria-pressed={filter === heading}
-                            onClick={() => toggleFilter(heading)}
-                            className="h-5 rounded-md bg-neutral-100 px-2 text-[13px] leading-5 text-neutral-950 hover:bg-neutral-200 aria-pressed:bg-neutral-900 aria-pressed:text-white"
+                            aria-label={`Remove filter: ${filter}`}
+                            onClick={() => filterBy(undefined)}
+                            onKeyDown={keepEnter}
+                            className="focus-ring flex h-5 items-center rounded-md opacity-70 hover:opacity-100"
                         >
-                            {heading}
+                            <Icon source="x" />
                         </button>
-                    ))}
+                    </span>
+                )}
+                <Command.Input
+                    ref={input}
+                    hideIcon
+                    placeholder="Search"
+                    value={search}
+                    onValueChange={setSearch}
+                    onKeyDown={onSearchKey}
+                />
+                {search && (
+                    <button
+                        type="button"
+                        aria-label="Clear search"
+                        onClick={clearSearch}
+                        onKeyDown={keepEnter}
+                        className="focus-ring flex size-7 shrink-0 items-center justify-center rounded-lg transition-opacity duration-150 hover:bg-neutral-100 starting:opacity-0"
+                    >
+                        <Icon source="x" color="subdued" />
+                    </button>
+                )}
+            </div>
+
+            <div
+                inert={!!filter}
+                onKeyDown={keepEnter}
+                className={`grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-opacity ${filter ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}
+            >
+                <div className="min-h-0 overflow-hidden">
+                    <div className="flex flex-wrap gap-2 px-3 pt-3 pb-1">
+                        {groups.map(({ heading }) => (
+                            <button
+                                key={heading}
+                                type="button"
+                                onClick={() => filterBy(heading)}
+                                className="focus-ring h-5 rounded-md bg-neutral-100 px-2 text-[13px] leading-5 text-neutral-950 hover:bg-neutral-200"
+                            >
+                                {heading}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-            )}
+            </div>
 
             {idle && (
-                <p className="flex flex-1 items-center justify-center p-4 text-center text-[15px] text-neutral-950">
+                <p className="flex flex-1 items-center justify-center p-4 text-center text-[15px] text-neutral-950 transition-opacity duration-200 starting:opacity-0">
                     Find anything in {name}
                 </p>
             )}
 
-            <Command.List hidden={idle}>
+            <Command.List hidden={idle} className="transition-opacity duration-200 starting:opacity-0">
                 {!idle && (
                     <>
                         <Command.Empty>No results found.</Command.Empty>

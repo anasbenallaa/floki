@@ -1,11 +1,14 @@
 package profile
 
 import (
+	"fmt"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -66,6 +69,16 @@ func Update(r *web.Request) *web.Response {
 		if err := auth.SendVerificationLink(r, user); err != nil {
 			return web.Fail(err)
 		}
+
+		err := model.CreateRelated(r, user, "alerts", &models.Alert{
+			Category:    "Account",
+			Title:       "Email changed",
+			Description: fmt.Sprintf("Your account now uses %s. Verify it with the link we sent there.", form.Email),
+			URL:         "/settings/profile",
+		})
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	inertia.Flash(r, "toast", "Profile updated.")
@@ -86,6 +99,12 @@ func Destroy(r *web.Request) *web.Response {
 
 	if err := model.Delete(r, user); err != nil {
 		return web.Fail(err)
+	}
+
+	if user.AvatarPath != nil {
+		if err := storage.Delete(r, *user.AvatarPath); err != nil {
+			r.Report(err)
+		}
 	}
 
 	inertia.ClearHistory(r)

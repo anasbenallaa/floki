@@ -5,9 +5,12 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/models"
 )
 
 type UpdatePassword struct {
@@ -35,6 +38,16 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if err := auth.UpdatePassword(r, form.Password); err != nil {
+		return web.Fail(err)
+	}
+
+	err = model.CreateRelated(r, models.CurrentUser(r), "alerts", &models.Alert{
+		Category:    "Security",
+		Title:       "Password changed",
+		Description: "If this wasn't you, log out and reset your password.",
+		URL:         "/settings/password",
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

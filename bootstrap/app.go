@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"net"
 
 	laravel "go.laravel.com"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -68,8 +70,18 @@ func Options() laravel.Options {
 
 func share(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
-		"name":      config.From(r).App.Name,
-		"status":    r.Session().Get("status"),
-		"auth.user": models.CurrentUser(r),
+		"name":         config.From(r).App.Name,
+		"status":       r.Session().Get("status"),
+		"auth.user":    models.CurrentUser(r),
+		"unreadAlerts": inertia.Lazy(countUnreadAlerts),
 	}, nil
+}
+
+func countUnreadAlerts(ctx context.Context) (int, error) {
+	user := models.CurrentUser(ctx)
+	if user == nil {
+		return 0, nil
+	}
+
+	return model.Related[models.Alert](user, "alerts").WhereNull("read_at").Count(ctx)
 }

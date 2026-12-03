@@ -25,6 +25,7 @@ func TestUsersCanUpdateTheirName(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "name": "New Name"})
 	client.AssertDatabaseMissing("users", db.Values{"id": user.ID, "email_verified_at": nil})
 	emails.AssertNothingSent()
+	client.AssertDatabaseEmpty("alerts")
 }
 
 func TestChangingAnEmailRequiresVerifyingItAgain(t *testing.T) {
@@ -42,6 +43,7 @@ func TestChangingAnEmailRequiresVerifyingItAgain(t *testing.T) {
 		"email_verified_at": nil,
 	})
 	emails.AssertQueuedTimes[auth.VerificationEmail](1)
+	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Email changed"})
 }
 
 func TestUsersCantTakeAnotherUsersEmail(t *testing.T) {
@@ -82,6 +84,7 @@ func TestUsersCanChangeTheirPassword(t *testing.T) {
 
 	form.Set("current_password", "password")
 	client.ActingAs(&user).Put("/settings/password", form).AssertValid()
+	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Password changed"})
 
 	client.NewBrowser().
 		Post("/login", url.Values{"email": {user.Email}, "password": {"new-password"}}).

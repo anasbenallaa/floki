@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { AlertsPanel } from '@/components/alerts-panel';
 import { AppSearch } from '@/components/app-search';
 import { AppSidebar } from '@/components/app-sidebar';
 import { MobileHeader } from '@/components/mobile-header';
@@ -34,6 +35,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
                 {children}
             </div>
+            <AlertsPanel />
             <AppSearch open={searching} onOpenChange={setSearching} />
         </div>
     );

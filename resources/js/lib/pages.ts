@@ -29,7 +29,7 @@ export const settingsSections: SettingsSection[] = [
                 label: 'Profile',
                 href: '/settings/profile',
                 icon: 'person',
-                keywords: ['name', 'email', 'delete account'],
+                keywords: ['name', 'email', 'photo', 'avatar', 'picture', 'delete account'],
             },
             { label: 'Password', href: '/settings/password', icon: 'lock', keywords: ['security', 'login'] },
             {

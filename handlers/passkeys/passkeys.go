@@ -3,6 +3,7 @@ package passkeys
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -133,18 +134,40 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	err = model.CreateRelated(r, user, "alerts", &models.Alert{
+		Category:    "Security",
+		Title:       "Passkey added",
+		Description: fmt.Sprintf(`"%s" can now log in to your account. If this wasn't you, remove it.`, passkey.Name),
+		URL:         "/settings/passkeys",
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	inertia.Flash(r, "toast", "Passkey added.")
 
 	return web.RedirectRoute("passkeys.index")
 }
 
 func Destroy(r *web.Request) *web.Response {
-	passkey, err := model.Related[models.Passkey](models.CurrentUser(r), "passkeys").FromRoute(r, "passkey")
+	user := models.CurrentUser(r)
+
+	passkey, err := model.Related[models.Passkey](user, "passkeys").FromRoute(r, "passkey")
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	if err := model.Delete(r, &passkey); err != nil {
+		return web.Fail(err)
+	}
+
+	err = model.CreateRelated(r, user, "alerts", &models.Alert{
+		Category:    "Security",
+		Title:       "Passkey removed",
+		Description: fmt.Sprintf(`"%s" can no longer log in to your account.`, passkey.Name),
+		URL:         "/settings/passkeys",
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

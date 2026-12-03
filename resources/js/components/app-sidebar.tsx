@@ -1,11 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Avatar, Button, Clickable, Icon, Menu } from '@xco-agency/corex-ui';
+import { Button, Clickable, Icon, Menu } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { AlertsButton } from '@/components/alerts-button';
 import { AppLogo } from '@/components/app-logo';
 import { SidebarLink } from '@/components/sidebar-link';
 import { SidebarTooltip } from '@/components/sidebar-tooltip';
-import { initials } from '@/lib/initials';
+import { UserAvatar } from '@/components/user-avatar';
 import { logOut } from '@/lib/log-out';
 import { mainPages, settingsPages } from '@/lib/pages';
 import { commandKey, useShortcut } from '@/lib/shortcuts';
@@ -105,21 +106,31 @@ export function AppSidebar({ inSettings, onSearch }: Props) {
                 <SidebarTooltip label="Settings" disabled={!collapsed}>
                     <SidebarLink label="Settings" href={settingsPages[0].href} icon="settings" active={inSettings} />
                 </SidebarTooltip>
-                {user && (
-                    <Clickable
-                        commandFor="user-menu"
-                        accessibilityLabel={`Account: ${user.name}`}
-                        borderRadius="base"
-                        inlineSize="fill"
+                {/* The bell sits beside the photo, and collapsing lifts it into the room made above... */}
+                <div className={`sidebar-motion relative transition-[padding] ${collapsed ? 'pt-9' : 'pr-9'}`}>
+                    {user && (
+                        <Clickable
+                            commandFor="user-menu"
+                            accessibilityLabel={`Account: ${user.name}`}
+                            borderRadius="base"
+                            inlineSize="fill"
+                        >
+                            <div className="flex h-8 items-center gap-1.5 overflow-hidden px-1.5">
+                                <span className="shrink-0">
+                                    <UserAvatar user={user} size="small-200" />
+                                </span>
+                                <span className="sidebar-label">{user.name}</span>
+                            </div>
+                        </Clickable>
+                    )}
+                    <div
+                        className={`sidebar-motion absolute right-0.5 transition-[bottom] ${collapsed ? 'bottom-9.5' : 'bottom-0.5'}`}
                     >
-                        <div className="flex h-8 items-center gap-1.5 overflow-hidden px-1.5">
-                            <span className="shrink-0">
-                                <Avatar name={user.name} initials={initials(user.name)} size="small-200" />
-                            </span>
-                            <span className="sidebar-label">{user.name}</span>
-                        </div>
-                    </Clickable>
-                )}
+                        <SidebarTooltip label="Alerts">
+                            <AlertsButton />
+                        </SidebarTooltip>
+                    </div>
+                </div>
                 <Menu id="user-menu" accessibilityLabel="Account">
                     <Button icon="exit" onClick={logOut}>
                         Log out

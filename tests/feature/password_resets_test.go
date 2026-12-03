@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
@@ -37,6 +38,7 @@ func TestUsersCanResetTheirPassword(t *testing.T) {
 		"password":              {"new-password"},
 		"password_confirmation": {"new-password"},
 	}).AssertRedirect("/login")
+	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Password reset"})
 
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"new-password"}}).AssertAuthenticated()
 }

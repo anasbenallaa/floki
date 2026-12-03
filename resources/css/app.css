@@ -27,6 +27,59 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
+/* The alerts panel rises out of the bell and sinks back into it. On phones, the bell is above it. */
+#alerts {
+    --slide: 32px;
+    --zoom: 0.94;
+
+    transform-origin: bottom left;
+    /* The panel passes over the bell, which should keep the pointer... */
+    pointer-events: none;
+    transition:
+        opacity 200ms ease-in,
+        translate 200ms ease-in,
+        scale 200ms ease-in,
+        display 200ms allow-discrete,
+        overlay 200ms allow-discrete;
+
+    @media (width < 48rem) {
+        --slide: -32px;
+
+        transform-origin: top;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        --slide: 0px;
+        --zoom: 1;
+    }
+
+    &:popover-open {
+        pointer-events: auto;
+        transition:
+            opacity 400ms cubic-bezier(0.16, 1, 0.3, 1),
+            translate 400ms cubic-bezier(0.16, 1, 0.3, 1),
+            scale 400ms cubic-bezier(0.16, 1, 0.3, 1),
+            pointer-events 0s 120ms allow-discrete,
+            display 400ms allow-discrete,
+            overlay 400ms allow-discrete;
+    }
+
+    &:not(:popover-open) {
+        opacity: 0;
+        translate: 0 var(--slide);
+        scale: var(--zoom);
+    }
+
+    @starting-style {
+        &:popover-open {
+            opacity: 0;
+            translate: 0 var(--slide);
+            scale: var(--zoom);
+            pointer-events: none;
+        }
+    }
+}
+
 /* The search dialog, sized like the one in the Shopify admin. */
 body > [data-slot='command-dialog-overlay'] {
     background: rgb(0 0 0 / 0.7);
@@ -57,10 +110,10 @@ body > [data-slot='command-dialog-viewport'] {
     }
 
     & [data-slot='command-input-wrapper'] {
-        flex-shrink: 0;
-        height: 61px;
-        padding: 3px 56px 0 40px;
-        border-color: var(--color-neutral-100);
+        flex: 1;
+        min-width: 0;
+        padding: 0 0 2px;
+        border: 0;
     }
 
     & [data-slot='command-input'] {

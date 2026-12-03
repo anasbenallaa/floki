@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -70,7 +71,18 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if _, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password); err != nil {
+	user, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	err = model.CreateRelated(r, user, "alerts", &models.Alert{
+		Category:    "Security",
+		Title:       "Password reset",
+		Description: "Someone used a link we emailed you. If this wasn't you, log out and reset your password.",
+		URL:         "/settings/password",
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

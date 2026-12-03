@@ -6,6 +6,7 @@ declare module '@inertiajs/core' {
             name: string;
             status: string | null;
             auth: { user: User | null };
+            unreadAlerts: number;
         };
     }
 }

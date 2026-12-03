@@ -1,9 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Avatar, Icon } from '@xco-agency/corex-ui';
+import { Icon } from '@xco-agency/corex-ui';
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 
 import { SidebarLink } from '@/components/sidebar-link';
-import { initials } from '@/lib/initials';
+import { UserAvatar } from '@/components/user-avatar';
 import { type AppPage, settingsPages, settingsSections } from '@/lib/pages';
 
 interface Props {
@@ -105,7 +105,7 @@ export function SettingsSidebar({ open, backTo }: Props) {
                 {user && (
                     <div className="flex h-16 shrink-0 items-center gap-2 border-t border-[#202020] px-4 leading-5">
                         <span className="shrink-0 overflow-hidden rounded-full">
-                            <Avatar name={user.name} initials={initials(user.name)} size="small" />
+                            <UserAvatar user={user} size="small" />
                         </span>
                         <div className="min-w-0">
                             <p className="truncate text-[#eee]">{user.name}</p>

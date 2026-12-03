@@ -15,6 +15,7 @@ type User struct {
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	AvatarPath      *string    `json:"avatar_path"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
 	PasskeyUserID   uuid.UUID  `json:"-" db:",default"`
@@ -22,6 +23,7 @@ type User struct {
 	UpdatedAt       time.Time  `json:"updated_at"`
 
 	Passkeys []Passkey `json:"-" model:"has_many"`
+	Alerts   []Alert   `json:"-" model:"has_many"`
 }
 
 func (u User) MailAddress() mail.Address {

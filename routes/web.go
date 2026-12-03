@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,12 +10,15 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/alerts"
+	"app/handlers/avatars"
 	"app/handlers/dashboard"
 	"app/handlers/passkeylogins"
 	"app/handlers/passkeys"
 	"app/handlers/passwordresets"
 	"app/handlers/passwords"
 	"app/handlers/profile"
+	"app/handlers/readalerts"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/verification"
@@ -52,10 +56,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/email/verify/{id}/{hash}", verification.Update).Name("verification.verify").
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 
+		route.Get("/alerts", alerts.Index).Name("alerts.index")
+		route.Patch("/alerts/{alert}", alerts.Update).Name("alerts.update")
+		route.Post("/alerts/read", readalerts.Store)
+
 		route.Redirect("/settings", "/settings/profile")
 		route.Get("/settings/profile", profile.Edit).Name("profile.edit")
 		route.Patch("/settings/profile", profile.Update)
 		route.Delete("/settings/profile", profile.Destroy)
+		route.Post("/settings/avatar", avatars.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("avatar-upload"))
+		route.Delete("/settings/avatar", avatars.Destroy)
+		// Every upload gets a new name, so browsers may keep a photo for good...
+		route.Get("/avatars/{avatar}", avatars.Show).
+			Middleware(middleware.CacheHeaders{Private: true, MaxAge: 365 * 24 * time.Hour, Immutable: true})
 		route.Get("/settings/password", passwords.Edit).Name("password.edit")
 		route.Put("/settings/password", passwords.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-update"))

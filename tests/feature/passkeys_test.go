@@ -50,6 +50,7 @@ func TestUsersCanAddAPasskey(t *testing.T) {
 		AssertFlash("toast", "Passkey added.")
 
 	client.AssertDatabaseHas("passkeys", db.Values{"user_id": user.ID, "name": "Laptop", "last_used_at": nil})
+	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Passkey added"})
 }
 
 func TestAddingAPasskeyNeedsThePassword(t *testing.T) {
@@ -115,6 +116,7 @@ func TestUsersCanRemoveOnlyTheirOwnPasskeys(t *testing.T) {
 	client.ActingAs(&user).Delete(client.Route("passkeys.destroy", "passkey", &mine)).
 		AssertRedirect("/settings/passkeys")
 	client.AssertModelMissing(&mine)
+	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Passkey removed"})
 }
 
 func startPasskey(browser *laraveltest.Client) protocol.PublicKeyCredentialCreationOptions {

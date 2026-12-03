@@ -3,6 +3,7 @@ import { Banner, BlockStack, Button, Card, EmailField, InlineStack, Link, Page, 
 
 import { DeleteAccount } from '@/components/delete-account';
 import { Form } from '@/components/form';
+import { ProfilePhoto } from '@/components/profile-photo';
 
 export default function Profile() {
     const { user } = usePage().props.auth;
@@ -16,6 +17,7 @@ export default function Profile() {
                         <Link href="/email/verify">Verify it</Link> to use the dashboard.
                     </Banner>
                 )}
+                {user && <ProfilePhoto user={user} />}
                 <Card heading="Profile" description="Update your name and email address.">
                     <Form
                         processing={form.processing}
