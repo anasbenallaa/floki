@@ -56,20 +56,6 @@ func TestUsersCantTakeAnotherUsersEmail(t *testing.T) {
 		AssertInvalid("email")
 }
 
-func TestUsersCanDeleteTheirAccount(t *testing.T) {
-	client := tests.New(t)
-	user := client.Create(factories.User)
-
-	client.ActingAs(&user).DeleteJSON("/settings/profile", map[string]string{"password": "wrong"}).AssertInvalid("password")
-	client.AssertModelExists(&user)
-
-	client.ActingAs(&user).
-		DeleteJSON("/settings/profile", map[string]string{"password": "password"}).
-		AssertRedirect("/").
-		AssertGuest()
-	client.AssertModelMissing(&user)
-}
-
 func TestUsersCanChangeTheirPassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

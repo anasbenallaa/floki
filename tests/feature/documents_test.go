@@ -37,10 +37,11 @@ func TestUsersCanAddOpenAndDeleteDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&user).Get("/settings/llc/documents/1").AssertOK().
+	path := client.Route("documents.show", "document", document.ID)
+	client.ActingAs(&user).Get(path).AssertOK().
 		AssertHeader("Content-Type", "application/pdf").
 		AssertHeader("Content-Disposition", "inline; filename*=utf-8''Caf%C3%A9%20letter.pdf")
-	client.ActingAs(&user).Delete("/settings/llc/documents/1").AssertRedirect("/settings/llc")
+	client.ActingAs(&user).Delete(path).AssertRedirect("/settings/llc")
 	client.AssertModelMissing(&document)
 	client.Disk("local").AssertMissing(document.Path)
 }

@@ -1,5 +1,7 @@
 import { usePage } from '@inertiajs/react';
-import { Card, EmptyState, Page, Text } from '@xco-agency/corex-ui';
+import { Card, EmptyState, Text } from '@xco-agency/corex-ui';
+
+import { Page } from '@/components/page';
 
 export default function Dashboard() {
     const { user } = usePage().props.auth;

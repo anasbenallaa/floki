@@ -1,8 +1,10 @@
 package feature_test
 
 import (
+	"fmt"
 	"maps"
 	"net/url"
+	"path"
 	"testing"
 
 	"go.laravel.com/db"
@@ -129,14 +131,21 @@ func TestOnlyOwnersSeeTheirOrganizationFiles(t *testing.T) {
 	user, stranger := client.Create(factories.User), client.Create(factories.User)
 
 	saveImages(t, client, &user, "/settings/llc", nil, "signature")
-	signature := "/" + *onlyOrganization(t, client).SignaturePath
+	organization := onlyOrganization(t, client)
+	signature := "/" + *organization.SignaturePath
 
 	client.ActingAs(&user).Get(signature).AssertOK().AssertHeader("Content-Type", "image/png")
 	client.ActingAs(&stranger).Get(signature).AssertNotFound()
 	client.NewBrowser().Get(signature).AssertRedirect("/login")
 
 	saveImages(t, client, &stranger, "/settings/llc", nil, "logo")
-	client.ActingAs(&stranger).Get("/organizations/2/..%2F1%2F" + signature[len("/organizations/1/"):]).AssertNotFound()
+	theirs, err := model.Query[models.Organization]().WhereEq("user_id", stranger.ID).Sole(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&stranger).
+		Get(fmt.Sprintf("/%s/..%%2F%d%%2F%s", theirs.Directory(), organization.ID, path.Base(signature))).
+		AssertNotFound()
 }
 
 func TestGuestsCannotReachOrganizations(t *testing.T) {
@@ -145,20 +154,6 @@ func TestGuestsCannotReachOrganizations(t *testing.T) {
 	client.Get("/settings/self-employed").AssertRedirect("/login")
 	client.Get("/settings/llc").AssertRedirect("/login")
 	client.PatchJSON("/settings/llc", db.Values{"name": "Example LLC"}).AssertUnauthorized()
-	client.AssertDatabaseCount("organizations", 0)
-}
-
-func TestDeletingAnAccountDeletesItsOrganizationFiles(t *testing.T) {
-	client := tests.New(t, laraveltest.FakeDisk())
-	user := client.Create(factories.User)
-
-	saveImages(t, client, &user, "/settings/llc", nil, "logo", "signature")
-	organization := onlyOrganization(t, client)
-
-	client.ActingAs(&user).
-		DeleteJSON("/settings/profile", map[string]string{"password": "password"}).
-		AssertRedirect("/")
-	client.Disk("local").AssertMissing(*organization.LogoPath).AssertMissing(*organization.SignaturePath)
 	client.AssertDatabaseCount("organizations", 0)
 }
 

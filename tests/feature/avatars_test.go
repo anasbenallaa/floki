@@ -57,17 +57,6 @@ func TestOnlyLoggedInUsersSeePhotos(t *testing.T) {
 	client.NewBrowser().Upload("/settings/avatar", nil).AssertRedirect("/login")
 }
 
-func TestDeletingAnAccountDeletesItsPhoto(t *testing.T) {
-	client := tests.New(t, laraveltest.FakeDisk())
-	user := client.Create(factories.User)
-	path := uploadAvatar(t, client, &user, 64)
-
-	client.ActingAs(&user).
-		DeleteJSON("/settings/profile", map[string]string{"password": "password"}).
-		AssertRedirect("/")
-	client.Disk("local").AssertMissing(path)
-}
-
 func uploadAvatar(t *testing.T, client *laraveltest.Client, user *models.User, size int) string {
 	t.Helper()
 

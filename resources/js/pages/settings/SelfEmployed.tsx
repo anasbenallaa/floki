@@ -1,8 +1,9 @@
 import { useForm } from '@inertiajs/react';
-import { Card, FormLayout, Page, TextField } from '@xco-agency/corex-ui';
+import { Card, FormLayout, TextField } from '@xco-agency/corex-ui';
 
 import { EditForm } from '@/components/edit-form';
 import { LogoCard } from '@/components/logo-card';
+import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import type { Organization } from '@/types';

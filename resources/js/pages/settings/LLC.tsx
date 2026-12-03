@@ -1,10 +1,11 @@
 import { useForm } from '@inertiajs/react';
-import { BlockStack, Card, FormLayout, Page, Select, TextField } from '@xco-agency/corex-ui';
+import { BlockStack, Card, FormLayout, Select, TextField } from '@xco-agency/corex-ui';
 
 import { DateField } from '@/components/date-field';
 import { type Document, DocumentsCard, type DocumentType } from '@/components/documents-card';
 import { EditForm } from '@/components/edit-form';
 import { LogoCard } from '@/components/logo-card';
+import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
 import { countries } from '@/lib/countries';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';

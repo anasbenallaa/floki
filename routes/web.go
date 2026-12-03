@@ -62,7 +62,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Redirect("/settings", "/settings/profile")
 		route.Get("/settings/profile", profile.Edit).Name("profile.edit")
 		route.Patch("/settings/profile", profile.Update)
-		route.Delete("/settings/profile", profile.Destroy)
 		route.Post("/settings/avatar", avatars.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("avatar-upload"))
 		route.Delete("/settings/avatar", avatars.Destroy)

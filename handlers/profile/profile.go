@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -31,14 +30,6 @@ func (f *UpdateProfile) Rules(r *web.Request) (validation.Rules, error) {
 			model.Unique[models.User]().Ignore(models.CurrentUser(r)),
 		),
 	), nil
-}
-
-type DeleteProfile struct {
-	Password string `json:"password"`
-}
-
-func (f *DeleteProfile) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Password, rule.Required, auth.CurrentPassword))
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -84,41 +75,4 @@ func Update(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Profile updated")
 
 	return web.RedirectRoute("profile.edit")
-}
-
-func Destroy(r *web.Request) *web.Response {
-	if _, err := r.Validate[DeleteProfile](); err != nil {
-		return web.Fail(err)
-	}
-
-	user := models.CurrentUser(r)
-
-	organizations, err := model.Related[models.Organization](user, "organizations").Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if err := auth.Logout(r); err != nil {
-		return web.Fail(err)
-	}
-
-	if err := model.Delete(r, user); err != nil {
-		return web.Fail(err)
-	}
-
-	if user.AvatarPath != nil {
-		if err := storage.Delete(r, *user.AvatarPath); err != nil {
-			r.Report(err)
-		}
-	}
-
-	for _, organization := range organizations {
-		if err := storage.DeleteDirectory(r, organization.Directory()); err != nil {
-			r.Report(err)
-		}
-	}
-
-	inertia.ClearHistory(r)
-
-	return web.RedirectRoute("home")
 }

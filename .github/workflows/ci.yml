@@ -1,0 +1,83 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    frontend:
+        name: Frontend
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - name: Lint and formatting
+              run: npm run check
+            - name: Types
+              run: npm run types:check
+
+    backend:
+        name: Backend
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        services:
+            postgres:
+                image: postgres:19-alpine
+                env:
+                    POSTGRES_PASSWORD: postgres
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/floki
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - name: Formatting
+              run: |
+                  unformatted=$(gofmt -l $(git ls-files '*.go'))
+                  if [ -n "$unformatted" ]; then
+                      echo "Run gofmt -w on:"
+                      echo "$unformatted"
+                      exit 1
+                  fi
+            - run: go mod tidy -diff
+            - run: go vet ./...
+            # The tests render pages, which need the built assets...
+            - name: Build assets
+              run: |
+                  npm ci
+                  npm run build
+            - name: Tests
+              run: go test -race ./...
+
+    docker:
+        name: Docker image
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+            - run: docker build .

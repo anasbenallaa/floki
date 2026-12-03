@@ -1,8 +1,8 @@
 import { useForm, usePage } from '@inertiajs/react';
-import { Banner, BlockStack, Card, EmailField, Link, Page, TextField } from '@xco-agency/corex-ui';
+import { Banner, BlockStack, Card, EmailField, Link, TextField } from '@xco-agency/corex-ui';
 
-import { DeleteAccount } from '@/components/delete-account';
 import { EditForm } from '@/components/edit-form';
+import { Page } from '@/components/page';
 import { ProfilePhoto } from '@/components/profile-photo';
 
 export default function Profile() {
@@ -38,7 +38,6 @@ export default function Profile() {
                         />
                     </EditForm>
                 </Card>
-                <DeleteAccount />
             </BlockStack>
         </Page>
     );

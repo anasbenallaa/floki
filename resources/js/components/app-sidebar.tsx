@@ -8,7 +8,7 @@ import { SidebarLink } from '@/components/sidebar-link';
 import { SidebarTooltip } from '@/components/sidebar-tooltip';
 import { UserAvatar } from '@/components/user-avatar';
 import { logOut } from '@/lib/log-out';
-import { mainPages, settingsPages } from '@/lib/pages';
+import { mainPages, settings } from '@/lib/pages';
 import { commandKey, useShortcut } from '@/lib/shortcuts';
 
 const storageKey = 'sidebar-collapsed';
@@ -103,8 +103,8 @@ export function AppSidebar({ inSettings, onSearch }: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-                <SidebarTooltip label="Settings" disabled={!collapsed}>
-                    <SidebarLink label="Settings" href={settingsPages[0].href} icon="settings" active={inSettings} />
+                <SidebarTooltip label={settings.label} disabled={!collapsed}>
+                    <SidebarLink label={settings.label} href={settings.href} icon={settings.icon} active={inSettings} />
                 </SidebarTooltip>
                 {/* The bell sits beside the photo, and collapsing lifts it into the room made above... */}
                 <div className={`sidebar-motion relative transition-[padding] ${collapsed ? 'pt-9' : 'pr-9'}`}>

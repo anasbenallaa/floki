@@ -27,7 +27,7 @@ export const settingsSections: SettingsSection[] = [
                 label: 'Profile',
                 href: '/settings/profile',
                 icon: 'person',
-                keywords: ['name', 'email', 'photo', 'avatar', 'picture', 'delete account'],
+                keywords: ['name', 'email', 'photo', 'avatar', 'picture'],
             },
             { label: 'Password', href: '/settings/password', icon: 'lock', keywords: ['security', 'login'] },
             {
@@ -70,3 +70,14 @@ export const settingsSections: SettingsSection[] = [
 ];
 
 export const settingsPages = settingsSections.flatMap((section) => section.pages);
+
+/** The settings open on their first page. */
+export const settings: AppPage = { label: 'Settings', href: settingsPages[0].href, icon: 'settings' };
+
+/** The page that going back from a path leads to, unless it's at the top. */
+export function parentPage(path: string) {
+    if (path === settings.href) return undefined;
+    if (path.startsWith('/settings/')) return settings;
+
+    return mainPages.find(({ href }) => path.startsWith(`${href}/`));
+}

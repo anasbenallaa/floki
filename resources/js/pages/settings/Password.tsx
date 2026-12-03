@@ -1,7 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { Card, Page, PasswordField } from '@xco-agency/corex-ui';
+import { Card, PasswordField } from '@xco-agency/corex-ui';
 
 import { EditForm } from '@/components/edit-form';
+import { Page } from '@/components/page';
 
 export default function Password() {
     const form = useForm({ current_password: '', password: '', password_confirmation: '' });

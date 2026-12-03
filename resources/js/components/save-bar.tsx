@@ -60,7 +60,6 @@ export function SaveBar({ children }: { children: ReactNode }) {
 
     return (
         <SetChanges value={setChanges}>
-            {/* The header of a Corex page is at 400, and covers the middle even when it's empty... */}
             <div className="p-partial-theme-admin-next-dark pointer-events-none z-401 flex justify-center max-md:fixed max-md:inset-x-0 max-md:top-0 md:sticky md:top-2 md:h-0">
                 <span role="status" className="sr-only">
                     {shown === 'toast' && toast.message}
