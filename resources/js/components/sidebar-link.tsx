@@ -13,7 +13,7 @@ export function SidebarLink({ label, href, icon, active }: Props) {
         <Link
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`focus-ring flex h-7.25 items-center gap-1.5 rounded-[10px] px-1.5 ${
+            className={`focus-ring flex h-7.25 ring-inset items-center gap-1.5 rounded-[10px] px-1.5 ${
                 active ? 'sidebar-glow bg-[#262626] font-medium text-white' : 'hover:bg-white/8'
             }`}
         >

@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Command, Icon, type IconType } from '@xco-agency/corex-ui';
-import { type CSSProperties, type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 
 import { logOut } from '@/lib/log-out';
 import { type AppPage, mainPages, settingsPages } from '@/lib/pages';
@@ -28,28 +28,14 @@ const groups: { heading: string; results: Result[] }[] = [
 
 interface Props {
     open: boolean;
-    /** The button that the dialog grows out of. */
-    from?: DOMRect;
     onOpenChange: (open: boolean) => void;
 }
 
-export function AppSearch({ open, from, onOpenChange }: Props) {
+export function AppSearch({ open, onOpenChange }: Props) {
     useShortcut('k', () => onOpenChange(!open));
 
-    const origin = from && {
-        '--search-x': `${from.x + from.width / 2}px`,
-        '--search-y': `${from.y + from.height / 2}px`,
-        '--search-scale': 0.3,
-    };
-
     return (
-        <Command.Dialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title="Search"
-            description="Find a page or an action"
-            style={origin as CSSProperties}
-        >
+        <Command.Dialog open={open} onOpenChange={onOpenChange} title="Search" description="Find a page or an action">
             <SearchPanel onClose={() => onOpenChange(false)} />
         </Command.Dialog>
     );

@@ -1,10 +1,10 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { Avatar, Icon } from '@xco-agency/corex-ui';
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useState } from 'react';
 
 import { SidebarLink } from '@/components/sidebar-link';
 import { initials } from '@/lib/initials';
-import { type AppPage, settingsSections } from '@/lib/pages';
+import { type AppPage, settingsPages, settingsSections } from '@/lib/pages';
 
 interface Props {
     open: boolean;
@@ -20,15 +20,13 @@ export function SettingsSidebar({ open, backTo }: Props) {
     // Every visit to the settings starts with an empty search...
     if (!open && search) setSearch('');
 
-    const sections = settingsSections
-        .map((section) => ({ ...section, pages: section.pages.filter((page) => matches(page, search)) }))
-        .filter((section) => section.pages.length > 0);
+    const results = settingsPages.filter((page) => matches(page, search));
 
     function onSearchKey(event: KeyboardEvent) {
         if (event.key === 'Escape') setSearch('');
 
-        if (event.key === 'Enter' && !event.nativeEvent.isComposing && search.trim() && sections.length > 0) {
-            router.visit(sections[0].pages[0].href);
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && search.trim() && results.length > 0) {
+            router.visit(results[0].href);
             setSearch('');
         }
     }
@@ -68,36 +66,40 @@ export function SettingsSidebar({ open, backTo }: Props) {
                     />
                 </label>
 
-                <div className="mt-2 min-h-0 flex-1 divide-y divide-[#202020] overflow-y-auto px-3.5 pb-2">
-                    {sections.map(({ heading, icon, pages }) => (
-                        <section key={heading} aria-label={heading} className="py-2.75">
-                            <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5 leading-5">
-                                <h3 className="truncate font-medium">{heading}</h3>
-                                <span
-                                    aria-hidden
-                                    className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#282828]"
-                                >
-                                    <Icon source={icon} size="small" color="subdued" />
-                                </span>
-                            </div>
-                            <div className="flex flex-col gap-px">
-                                {pages.map(({ label, href, icon }) => (
-                                    <SidebarLink
-                                        key={href}
-                                        label={label}
-                                        href={href}
-                                        icon={icon}
-                                        active={path === href}
-                                    />
-                                ))}
-                            </div>
+                <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto px-3.5 pb-4.75">
+                    {settingsSections.map(({ heading, icon, pages }) => (
+                        <section key={heading} aria-label={heading} className="group/section">
+                            <Result shown={pages.some((page) => results.includes(page))}>
+                                <div className="flex items-center justify-between gap-2 border-[#202020] px-0.5 pt-2.75 pb-2.5 leading-5 group-not-first/section:mt-2.75 group-not-first/section:border-t">
+                                    <h3 className="truncate font-medium">{heading}</h3>
+                                    <span
+                                        aria-hidden
+                                        className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#282828]"
+                                    >
+                                        <Icon source={icon} size="small" color="subdued" />
+                                    </span>
+                                </div>
+                            </Result>
+                            {pages.map((page) => (
+                                <Result key={page.href} shown={results.includes(page)}>
+                                    <div className="pb-px">
+                                        <SidebarLink
+                                            label={page.label}
+                                            href={page.href}
+                                            icon={page.icon}
+                                            active={path === page.href}
+                                        />
+                                    </div>
+                                </Result>
+                            ))}
                         </section>
                     ))}
-                    {sections.length === 0 && (
-                        <p role="status" className="px-0.5 py-2.75 text-[#a6a6a6]">
-                            No settings found.
-                        </p>
-                    )}
+                    <p
+                        role="status"
+                        className={`absolute top-3.75 left-4 leading-5 text-[#a6a6a6] transition-[opacity,visibility] ease-out ${results.length > 0 ? 'invisible opacity-0 duration-75' : 'delay-150 duration-200'}`}
+                    >
+                        No settings found.
+                    </p>
                 </div>
 
                 {user && (
@@ -112,6 +114,22 @@ export function SettingsSidebar({ open, backTo }: Props) {
                     </div>
                 )}
             </nav>
+        </div>
+    );
+}
+
+/** Fades in and out, and makes room for itself, as the search changes. */
+function Result({ shown, children }: { shown: boolean; children: ReactNode }) {
+    return (
+        <div
+            inert={!shown}
+            className={`grid grid-cols-1 motion-reduce:transition-opacity ${
+                shown
+                    ? 'grid-rows-[1fr] [transition:grid-template-rows_200ms_ease-in-out,opacity_200ms_ease-out_75ms]'
+                    : 'grid-rows-[0fr] opacity-0 [transition:grid-template-rows_200ms_ease-in-out,opacity_150ms_ease-out]'
+            }`}
+        >
+            <div className="min-h-0 overflow-hidden">{children}</div>
         </div>
     );
 }

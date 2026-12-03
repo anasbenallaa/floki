@@ -14,7 +14,7 @@ const storageKey = 'sidebar-collapsed';
 
 interface Props {
     inSettings: boolean;
-    onSearch: (button: HTMLElement) => void;
+    onSearch: () => void;
 }
 
 export function AppSidebar({ inSettings, onSearch }: Props) {
@@ -81,7 +81,7 @@ export function AppSidebar({ inSettings, onSearch }: Props) {
                 <SidebarTooltip label="Search" keys={[commandKey, 'K']} disabled={!collapsed}>
                     <button
                         type="button"
-                        onClick={(event) => onSearch(event.currentTarget)}
+                        onClick={onSearch}
                         className={`focus-ring flex h-7.25 w-full items-center gap-1.5 overflow-hidden rounded-[10px] px-1.5 text-[#a6a6a6] transition-[background-color,scale] duration-200 active:scale-95 motion-reduce:active:scale-100 ${collapsed ? 'hover:bg-white/8' : 'sidebar-glow bg-[#383838] hover:bg-[#404040]'}`}
                     >
                         <Icon source="search" color="subdued" />

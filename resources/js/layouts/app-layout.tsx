@@ -9,7 +9,7 @@ import { SettingsSidebar } from '@/components/settings-sidebar';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { flash, url } = usePage();
-    const [search, setSearch] = useState<{ open: boolean; from?: DOMRect }>({ open: false });
+    const [searching, setSearching] = useState(false);
     const [lastPage, setLastPage] = useState('/dashboard');
     const inSettings = url.startsWith('/settings/');
 
@@ -22,13 +22,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     return (
         <div className="flex h-svh flex-col bg-neutral-950 md:flex-row">
             <div className="p-partial-theme-admin-next-dark md:hidden">
-                <MobileHeader onSearch={() => setSearch({ open: true })} />
+                <MobileHeader onSearch={() => setSearching(true)} />
             </div>
             <div className="p-partial-theme-admin-next-dark group/sidebars hidden md:flex">
-                <AppSidebar
-                    inSettings={inSettings}
-                    onSearch={(button) => setSearch({ open: true, from: button.getBoundingClientRect() })}
-                />
+                <AppSidebar inSettings={inSettings} onSearch={() => setSearching(true)} />
                 <SettingsSidebar open={inSettings} backTo={lastPage} />
             </div>
             <div
@@ -37,7 +34,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
                 {children}
             </div>
-            <AppSearch {...search} onOpenChange={(open) => setSearch(open ? { open } : { ...search, open })} />
+            <AppSearch open={searching} onOpenChange={setSearching} />
         </div>
     );
 }
