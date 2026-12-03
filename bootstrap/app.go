@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -44,6 +45,13 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		Head: head.Config{
+			Defaults: head.Head{
+				ThemeColors: []head.ThemeColor{{Color: "#0a0a0a"}},
+				Icons:       []head.Icon{head.AppleTouchIcon("/apple-touch-icon.png", "180x180")},
+				Manifest:    "/manifest.json",
+			},
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
