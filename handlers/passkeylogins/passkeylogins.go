@@ -1,7 +1,9 @@
 package passkeylogins
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -20,7 +22,10 @@ import (
 
 const challengeKey = "passkey_login"
 
-var errClonedPasskey = errors.New("the passkey's use counter went backwards, so it may have been copied")
+var (
+	errRejected = errors.New("the passkey was rejected")
+	errCloned   = errors.New("its use counter went backwards, so it may have been copied")
+)
 
 type Login struct {
 	Passkey  string `json:"passkey"`
@@ -64,33 +69,15 @@ func Store(r *web.Request) *web.Response {
 		return reject(r, err)
 	}
 
-	passkey, err := model.Query[models.Passkey]().With("user").WhereEq("credential_id", []byte(response.RawID)).First(r)
+	user, err := db.TransactionValue(r, func(ctx context.Context) (*models.User, error) {
+		return verify(ctx, challenge, response)
+	})
 	if db.IsNotFound(err) {
 		return web.Invalid("passkey", "That passkey isn't linked to an account. It may have been removed.")
 	}
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	relyingParty, err := services.From(r).WebAuthn()
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	user := passkey.User
-	user.Passkeys = []models.Passkey{passkey}
-
-	credential, err := relyingParty.ValidateDiscoverableLogin(func(_, _ []byte) (webauthn.User, error) {
-		return user, nil
-	}, challenge, response)
-	if err != nil {
+	if errors.Is(err, errRejected) {
 		return reject(r, err)
 	}
-	if credential.Authenticator.CloneWarning {
-		return reject(r, errClonedPasskey)
-	}
-
-	err = model.Update(r, &passkey, db.Values{"credential": *credential, "last_used_at": date.Now(r)})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -100,6 +87,42 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return auth.RedirectIntendedRoute("dashboard")
+}
+
+// verify returns the passkey's user, and locks the passkey so that two logins can't use the same counter.
+func verify(
+	ctx context.Context, challenge webauthn.SessionData, response *protocol.ParsedCredentialAssertionData,
+) (*models.User, error) {
+	relyingParty, err := services.From(ctx).WebAuthn()
+	if err != nil {
+		return nil, err
+	}
+
+	passkey, err := model.Query[models.Passkey]().
+		With("user").
+		WhereEq("credential_id", []byte(response.RawID)).
+		LockForUpdate().
+		First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	user := passkey.User
+	user.Passkeys = []models.Passkey{passkey}
+
+	credential, err := relyingParty.ValidateDiscoverableLogin(func(_, _ []byte) (webauthn.User, error) {
+		return user, nil
+	}, challenge, response)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errRejected, err)
+	}
+	if credential.Authenticator.CloneWarning {
+		return nil, fmt.Errorf("%w: %w", errRejected, errCloned)
+	}
+
+	err = model.Update(ctx, &passkey, db.Values{"credential": *credential, "last_used_at": date.Now(ctx)})
+
+	return user, err
 }
 
 func reject(r *web.Request, err error) *web.Response {

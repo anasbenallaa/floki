@@ -82,7 +82,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/passkeys/options", passkeys.Create).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-options"))
 		route.Post("/settings/passkeys", passkeys.Store)
-		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy")
+		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-removal"))
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

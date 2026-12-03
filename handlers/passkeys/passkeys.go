@@ -50,6 +50,14 @@ func (f *NewPasskey) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Passkey, rule.Required))
 }
 
+type RemovePasskey struct {
+	Password string `json:"password"`
+}
+
+func (f *RemovePasskey) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Password, rule.Required, auth.CurrentPassword))
+}
+
 type listedPasskey struct {
 	ID       int64   `json:"id"`
 	Name     string  `json:"name"`
@@ -154,6 +162,10 @@ func Destroy(r *web.Request) *web.Response {
 
 	passkey, err := model.Related[models.Passkey](user, "passkeys").FromRoute(r, "passkey")
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if _, err := r.Validate[RemovePasskey](); err != nil {
 		return web.Fail(err)
 	}
 

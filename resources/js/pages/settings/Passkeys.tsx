@@ -1,8 +1,8 @@
-import { router } from '@inertiajs/react';
-import { Banner, Button, Card, EmptyState, InlineStack, Modal, Page, Table, Text } from '@xco-agency/corex-ui';
+import { Banner, Button, Card, EmptyState, InlineStack, Page, Table, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { AddPasskey } from '@/components/add-passkey';
+import { RemovePasskey } from '@/components/remove-passkey';
 import { usePasskeySupport } from '@/lib/passkeys';
 
 interface Passkey {
@@ -16,18 +16,6 @@ export default function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
     const supported = usePasskeySupport();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<Passkey>();
-    const [processing, setProcessing] = useState(false);
-
-    function remove() {
-        if (!removing) return;
-
-        router.delete(`/settings/passkeys/${removing.id}`, {
-            preserveScroll: true,
-            onStart: () => setProcessing(true),
-            onSuccess: () => setRemoving(undefined),
-            onFinish: () => setProcessing(false),
-        });
-    }
 
     const addButton = (
         <Button variant="primary" disabled={!supported} onClick={() => setAdding(true)}>
@@ -83,18 +71,7 @@ export default function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
                 )}
             </Card>
             <AddPasskey open={adding} onClose={() => setAdding(false)} />
-            <Modal
-                heading={`Remove ${removing?.name ?? 'passkey'}?`}
-                open={removing !== undefined}
-                onClose={() => setRemoving(undefined)}
-                primaryAction={{ content: 'Remove', destructive: true, loading: processing, onAction: remove }}
-                secondaryActions={[{ content: 'Cancel', onAction: () => setRemoving(undefined) }]}
-            >
-                <Text>
-                    You won't be able to log in with this passkey any more. Your device may still list it until you
-                    delete it there too.
-                </Text>
-            </Modal>
+            <RemovePasskey passkey={removing} onClose={() => setRemoving(undefined)} />
         </Page>
     );
 }

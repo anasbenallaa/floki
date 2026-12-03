@@ -30,8 +30,9 @@ func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
+// WebAuthnID is text because some password managers corrupt raw bytes, which breaks later logins.
 func (u User) WebAuthnID() []byte {
-	return u.PasskeyUserID[:]
+	return []byte(u.PasskeyUserID.String())
 }
 
 func (u User) WebAuthnName() string {

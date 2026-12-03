@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/base64"
 	"net/url"
 	"testing"
 
@@ -110,13 +111,40 @@ func TestUsersCanRemoveOnlyTheirOwnPasskeys(t *testing.T) {
 	mine := client.Create(factories.Passkey.For("user", &user))
 	theirs := client.Create(factories.Passkey.For("user", factories.User))
 
-	client.ActingAs(&user).Delete(client.Route("passkeys.destroy", "passkey", &theirs)).AssertNotFound()
+	password := map[string]string{"password": "password"}
+
+	client.ActingAs(&user).DeleteJSON(client.Route("passkeys.destroy", "passkey", &theirs), password).AssertNotFound()
 	client.AssertModelExists(&theirs)
 
-	client.ActingAs(&user).Delete(client.Route("passkeys.destroy", "passkey", &mine)).
+	client.ActingAs(&user).DeleteJSON(client.Route("passkeys.destroy", "passkey", &mine), password).
 		AssertRedirect("/settings/passkeys")
 	client.AssertModelMissing(&mine)
 	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Passkey removed"})
+}
+
+func TestRemovingAPasskeyNeedsThePassword(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	passkey := client.Create(factories.Passkey.For("user", &user))
+
+	client.ActingAs(&user).
+		DeleteJSON(client.Route("passkeys.destroy", "passkey", &passkey), map[string]string{"password": "wrong"}).
+		AssertInvalid("password")
+
+	client.AssertModelExists(&passkey)
+}
+
+func TestPasskeysIdentifyTheUserWithText(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	options := startPasskey(client.ActingAs(&user))
+
+	id, err := base64.RawURLEncoding.DecodeString(options.User.ID.(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "passkey_user_id": string(id)})
 }
 
 func startPasskey(browser *laraveltest.Client) protocol.PublicKeyCredentialCreationOptions {
