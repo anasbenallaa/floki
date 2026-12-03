@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 interface Props {
     label: string;
@@ -7,17 +7,25 @@ interface Props {
     children: ReactNode;
 }
 
-// Pressing hides the tooltip, so that it doesn't travel along when the sidebar changes its width...
 const shown =
-    'group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-hover/tooltip:transition-opacity group-hover/tooltip:delay-300 group-has-focus-visible/tooltip:visible group-has-focus-visible/tooltip:opacity-100 group-active/tooltip:invisible group-active/tooltip:opacity-0 group-active/tooltip:transition-none';
+    'group-hover/tooltip:visible group-hover/tooltip:translate-x-0 group-hover/tooltip:opacity-100 group-has-focus-visible/tooltip:visible group-has-focus-visible/tooltip:translate-x-0 group-has-focus-visible/tooltip:opacity-100';
 
 export function SidebarTooltip({ label, keys = [], disabled = false, children }: Props) {
+    // A click can move the sidebar, and the tooltip shouldn't travel along with it...
+    const [pressed, setPressed] = useState(false);
+
+    const visibility = pressed ? 'transition-none' : disabled ? '' : shown;
+
     return (
-        <div className="group/tooltip relative">
+        <div
+            className="group/tooltip relative"
+            onPointerDown={() => setPressed(true)}
+            onPointerLeave={() => setPressed(false)}
+        >
             {children}
             <div
                 aria-hidden
-                className={`pointer-events-none invisible absolute top-1/2 left-full z-20 ml-4.5 flex h-7.5 -translate-y-1/2 items-center gap-2 rounded-lg bg-neutral-950 px-2 text-[13px] whitespace-nowrap text-white opacity-0 shadow-lg ring-1 ring-white/15 ${disabled ? '' : shown}`}
+                className={`pointer-events-none invisible absolute top-1/2 left-full z-20 ml-4.5 flex h-7.5 -translate-x-1 -translate-y-1/2 items-center gap-2 rounded-lg bg-neutral-950 px-2 text-[13px] whitespace-nowrap text-white opacity-0 shadow-lg ring-1 ring-white/15 transition-[opacity,translate,visibility] duration-150 ease-out motion-reduce:translate-x-0 ${visibility}`}
             >
                 {label}
                 {keys.length > 0 && (
