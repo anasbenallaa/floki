@@ -7,3 +7,28 @@ export interface User {
     created_at: string;
     updated_at: string;
 }
+
+export interface Organization {
+    id: number;
+    name: string | null;
+    address: string | null;
+    city: string | null;
+    zip_code: string | null;
+    logo_path: string | null;
+    signature_path: string | null;
+    ice: string | null;
+    fiscal_id: string | null;
+    cnss: string | null;
+    ein: string | null;
+    formed_on: string | null;
+    state: string | null;
+    fiscal_year_end: string | null;
+    agent_name: string | null;
+    agent_renews_on: string | null;
+    agent_address: string | null;
+    owner_name: string | null;
+    owner_country: string | null;
+    owner_tax_id: string | null;
+    owner_tin: string | null;
+    owner_address: string | null;
+}

@@ -13,12 +13,16 @@ import (
 	"app/handlers/alerts"
 	"app/handlers/avatars"
 	"app/handlers/dashboard"
+	"app/handlers/documents"
+	"app/handlers/llc"
+	"app/handlers/organizationfiles"
 	"app/handlers/passkeylogins"
 	"app/handlers/passkeys"
 	"app/handlers/passwordresets"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
+	"app/handlers/selfemployed"
 	"app/handlers/sessions"
 	"app/handlers/verification"
 )
@@ -79,6 +83,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/passkeys", passkeys.Store)
 		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy").
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-removal"))
+
+		route.Get("/settings/self-employed", selfemployed.Edit).Name("self-employed.edit")
+		route.Patch("/settings/self-employed", selfemployed.Update).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("organization-update"))
+		route.Get("/settings/llc", llc.Edit).Name("llc.edit")
+		route.Patch("/settings/llc", llc.Update).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("organization-update"))
+		route.Post("/settings/llc/documents", documents.Store).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("document-upload"))
+		route.Get("/settings/llc/documents/{document}", documents.Show).Name("documents.show")
+		route.Delete("/settings/llc/documents/{document}", documents.Destroy)
+		// Like photos, a new logo or signature gets a new name...
+		route.Get("/organizations/{organization}/{file}", organizationfiles.Show).
+			Middleware(middleware.CacheHeaders{Private: true, MaxAge: 365 * 24 * time.Hour, Immutable: true})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

@@ -93,6 +93,11 @@ func Destroy(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 
+	organizations, err := model.Related[models.Organization](user, "organizations").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}
@@ -103,6 +108,12 @@ func Destroy(r *web.Request) *web.Response {
 
 	if user.AvatarPath != nil {
 		if err := storage.Delete(r, *user.AvatarPath); err != nil {
+			r.Report(err)
+		}
+	}
+
+	for _, organization := range organizations {
+		if err := storage.DeleteDirectory(r, organization.Directory()); err != nil {
 			r.Report(err)
 		}
 	}

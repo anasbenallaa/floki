@@ -22,8 +22,9 @@ type User struct {
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 
-	Passkeys []Passkey `json:"-" model:"has_many"`
-	Alerts   []Alert   `json:"-" model:"has_many"`
+	Passkeys      []Passkey      `json:"-" model:"has_many"`
+	Alerts        []Alert        `json:"-" model:"has_many"`
+	Organizations []Organization `json:"-" model:"has_many"`
 }
 
 func (u User) MailAddress() mail.Address {

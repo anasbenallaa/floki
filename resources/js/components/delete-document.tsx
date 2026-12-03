@@ -1,0 +1,29 @@
+import { useForm } from '@inertiajs/react';
+import { Modal, Text } from '@xco-agency/corex-ui';
+
+interface Props {
+    document?: { id: number; title: string };
+    onClose: () => void;
+}
+
+export function DeleteDocument({ document, onClose }: Props) {
+    const form = useForm({});
+
+    function submit() {
+        if (document) {
+            form.delete(`/settings/llc/documents/${document.id}`, { preserveScroll: true, onSuccess: onClose });
+        }
+    }
+
+    return (
+        <Modal
+            heading={`Delete ${document?.title ?? 'document'}?`}
+            open={document !== undefined}
+            onClose={onClose}
+            primaryAction={{ content: 'Delete', destructive: true, loading: form.processing, onAction: submit }}
+            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
+        >
+            <Text>The file is deleted too. This can't be undone.</Text>
+        </Modal>
+    );
+}

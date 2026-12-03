@@ -9,4 +9,6 @@ var All = []db.Migration{
 	{Name: "2026_12_03_111727_create_passkeys_table", Run: createPasskeysTable},
 	{Name: "2026_12_03_135204_add_avatar_path_to_users_table", Run: addAvatarPathToUsersTable},
 	{Name: "2026_12_03_141839_create_alerts_table", Run: createAlertsTable},
+	{Name: "2026_12_03_170412_create_organizations_table", Run: createOrganizationsTable},
+	{Name: "2026_12_03_170413_create_documents_table", Run: createDocumentsTable},
 }

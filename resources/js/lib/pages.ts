@@ -38,6 +38,35 @@ export const settingsSections: SettingsSection[] = [
             },
         ],
     },
+    {
+        heading: 'Organizations',
+        pages: [
+            {
+                label: 'Self-employed',
+                href: '/settings/self-employed',
+                icon: 'work',
+                keywords: ['organization', 'morocco', 'ice', 'if', 'cnss', 'logo', 'signature', 'address'],
+            },
+            {
+                label: 'LLC',
+                href: '/settings/llc',
+                icon: 'business-entity',
+                keywords: [
+                    'organization',
+                    'company',
+                    'wyoming',
+                    'usa',
+                    'ein',
+                    'registered agent',
+                    'owner',
+                    'documents',
+                    'logo',
+                    'signature',
+                    'address',
+                ],
+            },
+        ],
+    },
 ];
 
 export const settingsPages = settingsSections.flatMap((section) => section.pages);
