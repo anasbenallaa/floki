@@ -14,7 +14,6 @@ export interface AppPage {
 
 interface SettingsSection {
     heading: string;
-    icon: PageIcon;
     pages: AppPage[];
 }
 
@@ -23,7 +22,6 @@ export const mainPages: AppPage[] = [{ label: 'Home', href: '/dashboard', icon: 
 export const settingsSections: SettingsSection[] = [
     {
         heading: 'Account',
-        icon: 'identity-card',
         pages: [
             {
                 label: 'Profile',
