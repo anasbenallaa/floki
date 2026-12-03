@@ -10,7 +10,9 @@ x-app: &app
         DATABASE_URL: postgres://postgres:postgres@host.docker.internal:15432/floki
         REDIS_URL: redis://host.docker.internal:16379
         AWS_ENDPOINT: http://s3.localhost:19000
+        MAIL_MAILER: smtp
         MAIL_HOST: host.docker.internal
+        MAIL_PORT: 11025
     extra_hosts:
         # Browsers resolve *.localhost too, so signed S3 links open on the host.
         - s3.localhost:host-gateway

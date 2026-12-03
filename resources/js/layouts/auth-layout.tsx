@@ -1,9 +1,8 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { Banner, BlockStack, Card, Clickable } from '@xco-agency/corex-ui';
 import type { ReactNode } from 'react';
 
 import { AppLogo } from '@/components/app-logo';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface Props {
     title?: string;
@@ -15,25 +14,17 @@ export default function AuthLayout({ title, description, children }: Props) {
     const { flash, props } = usePage();
 
     return (
-        <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 dark:bg-background">
-            <Link href="/" aria-label={props.name}>
-                <AppLogo className="size-9" />
-            </Link>
-            <Card className="w-full max-w-sm">
-                <CardHeader className="text-center">
-                    <CardTitle className="text-base">
-                        <h1>{title}</h1>
-                    </CardTitle>
-                    <CardDescription>{description}</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-4">
-                    {typeof flash.status === 'string' && (
-                        <Alert role="status">
-                            <AlertDescription>{flash.status}</AlertDescription>
-                        </Alert>
-                    )}
+        <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 p-4">
+            <div className="flex justify-center">
+                <Clickable href="/" accessibilityLabel={props.name} borderRadius="base" padding="small-300">
+                    <AppLogo width={36} />
+                </Clickable>
+            </div>
+            <Card heading={title} description={description}>
+                <BlockStack gap="base">
+                    {typeof flash.status === 'string' && <Banner tone="info">{flash.status}</Banner>}
                     {children}
-                </CardContent>
+                </BlockStack>
             </Card>
         </main>
     );

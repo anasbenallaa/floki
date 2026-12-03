@@ -5,23 +5,23 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/head"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/handlers/dashboard"
+	"app/handlers/passkeylogins"
+	"app/handlers/passkeys"
 	"app/handlers/passwordresets"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/verification"
-	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show).Name("home")
+	route.Inertia("/", "Welcome").Name("home")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/register", registrations.Create).Name("register")
@@ -30,6 +30,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Post("/login/passkey/options", passkeylogins.Create).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("passkey-login-options"))
+		route.Post("/login/passkey", passkeylogins.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("passkey-login"))
 
 		route.Get("/forgot-password", passwordresets.Create).Name("password.request")
 		route.Post("/forgot-password", passwordresets.Store).
@@ -55,12 +59,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/password", passwords.Edit).Name("password.edit")
 		route.Put("/settings/password", passwords.Update).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-update"))
-		route.Inertia("/settings/appearance", "settings/Appearance").Name("appearance.edit").
-			WithHead(head.Head{Title: "Appearance settings"})
 	})
 
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+
+		route.Get("/settings/passkeys", passkeys.Index).Name("passkeys.index")
+		route.Post("/settings/passkeys/options", passkeys.Create).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-options"))
+		route.Post("/settings/passkeys", passkeys.Store)
+		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

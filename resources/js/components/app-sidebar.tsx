@@ -1,82 +1,131 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpenIcon, LayoutGridIcon } from 'lucide-react';
+import { Avatar, Button, Clickable, Icon, Menu } from '@xco-agency/corex-ui';
+import { useState } from 'react';
 
 import { AppLogo } from '@/components/app-logo';
-import { NavUser } from '@/components/nav-user';
-import {
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarGroup,
-    SidebarGroupLabel,
-    SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    useSidebar,
-} from '@/components/ui/sidebar';
+import { SidebarLink } from '@/components/sidebar-link';
+import { SidebarTooltip } from '@/components/sidebar-tooltip';
+import { initials } from '@/lib/initials';
+import { logOut } from '@/lib/log-out';
+import { mainPages, settingsPages } from '@/lib/pages';
+import { commandKey, useShortcut } from '@/lib/shortcuts';
 
-const links = [{ title: 'Dashboard', href: '/dashboard', icon: LayoutGridIcon }];
+const storageKey = 'sidebar-collapsed';
 
-export function AppSidebar() {
+interface Props {
+    inSettings: boolean;
+    onSearch: (button: HTMLElement) => void;
+}
+
+export function AppSidebar({ inSettings, onSearch }: Props) {
     const { url, props } = usePage();
-    const { setOpenMobile } = useSidebar();
+    const [prefersCollapsed, setPrefersCollapsed] = useState(
+        () => typeof window !== 'undefined' && localStorage.getItem(storageKey) === 'true',
+    );
+    const [expandedInSettings, setExpandedInSettings] = useState(false);
+    const collapsed = inSettings ? !expandedInSettings : prefersCollapsed;
+    const toggleLabel = collapsed ? 'Expand navigation' : 'Collapse navigation';
     const path = url.split('?')[0];
+    const user = props.auth.user;
+
+    // Every visit to the settings starts with the sidebar collapsed...
+    if (!inSettings && expandedInSettings) setExpandedInSettings(false);
+
+    function toggle() {
+        if (inSettings) {
+            setExpandedInSettings(collapsed);
+            return;
+        }
+
+        localStorage.setItem(storageKey, String(!collapsed));
+        setPrefersCollapsed(!collapsed);
+    }
+
+    useShortcut('b', toggle);
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            size="lg"
-                            render={<Link href="/dashboard" />}
-                            onClick={() => setOpenMobile(false)}
+        <nav
+            aria-label="Main"
+            data-collapsed={collapsed || undefined}
+            className={`sidebar-motion relative z-10 flex h-full shrink-0 flex-col py-2.5 text-[13px] tracking-[-0.01em] text-[#dcdcdc] transition-[width,padding] ${collapsed ? 'w-14.5 px-3.25' : 'w-55 px-3.5'}`}
+        >
+            <div className="group/header relative flex h-8 shrink-0 items-center pl-1">
+                <Link
+                    href="/dashboard"
+                    aria-label={props.name}
+                    inert={collapsed}
+                    className={`focus-ring rounded-md transition-opacity ${collapsed ? 'group-has-[button:focus-visible]/header:opacity-0 group-has-[button:hover]/header:opacity-0 group-has-[button:hover]/header:delay-75' : ''}`}
+                >
+                    <AppLogo width={24} className="text-white" />
+                </Link>
+                {/* Collapsing moves the button over the logo, which it replaces on hover... */}
+                <div className={`sidebar-motion absolute transition-[right] ${collapsed ? 'right-0' : '-right-1.5'}`}>
+                    <SidebarTooltip label={toggleLabel} keys={[commandKey, 'B']}>
+                        <button
+                            type="button"
+                            aria-label={toggleLabel}
+                            onClick={toggle}
+                            className="focus-ring group/toggle flex size-8 items-center justify-center rounded-full hover:bg-[#252525]"
                         >
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                                <AppLogo className="size-4" />
+                            <span
+                                className={`transition-opacity ${collapsed ? 'opacity-0 group-hover/toggle:opacity-100 group-hover/toggle:delay-75 group-focus-visible/toggle:opacity-100' : ''}`}
+                            >
+                                <Icon source="layout-sidebar-left" color={collapsed ? 'base' : 'subdued'} />
                             </span>
-                            <span className="truncate text-sm font-semibold">{props.name}</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarHeader>
+                        </button>
+                    </SidebarTooltip>
+                </div>
+            </div>
 
-            <SidebarContent>
-                <SidebarGroup>
-                    <SidebarGroupLabel>Platform</SidebarGroupLabel>
-                    <SidebarMenu>
-                        {links.map(({ title, href, icon: Icon }) => (
-                            <SidebarMenuItem key={href}>
-                                <SidebarMenuButton
-                                    tooltip={title}
-                                    isActive={path === href}
-                                    render={<Link href={href} prefetch />}
-                                    onClick={() => setOpenMobile(false)}
-                                >
-                                    <Icon />
-                                    <span>{title}</span>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
-                    </SidebarMenu>
-                </SidebarGroup>
-            </SidebarContent>
+            <div className="pt-3 pb-3.5 transition-opacity group-has-[.settings-search:focus]/sidebars:opacity-60">
+                <SidebarTooltip label="Search" keys={[commandKey, 'K']} disabled={!collapsed}>
+                    <button
+                        type="button"
+                        onClick={(event) => onSearch(event.currentTarget)}
+                        className={`focus-ring flex h-7.25 w-full items-center gap-1.5 overflow-hidden rounded-[10px] px-1.5 text-[#a6a6a6] transition-[background-color,scale] duration-200 active:scale-95 motion-reduce:active:scale-100 ${collapsed ? 'hover:bg-white/8' : 'sidebar-glow bg-[#383838] hover:bg-[#404040]'}`}
+                    >
+                        <Icon source="search" color="subdued" />
+                        <span className="sidebar-label">Search</span>
+                        <span aria-hidden className="sidebar-label ml-auto pr-1">
+                            {commandKey === '⌘' ? '⌘K' : 'Ctrl K'}
+                        </span>
+                    </button>
+                </SidebarTooltip>
+            </div>
 
-            <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            tooltip="Documentation"
-                            render={<a href="https://laravel.com/go/docs" target="_blank" rel="noreferrer" />}
-                        >
-                            <BookOpenIcon />
-                            <span>Documentation</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-                <NavUser />
-            </SidebarFooter>
-        </Sidebar>
+            <div className="flex min-h-0 flex-1 flex-col gap-px transition-opacity group-has-[.settings-search:focus]/sidebars:opacity-60">
+                {mainPages.map(({ label, href, icon }) => (
+                    <SidebarTooltip key={href} label={label} disabled={!collapsed}>
+                        <SidebarLink label={label} href={href} icon={icon} active={path === href} />
+                    </SidebarTooltip>
+                ))}
+            </div>
+
+            <div className="flex flex-col gap-1">
+                <SidebarTooltip label="Settings" disabled={!collapsed}>
+                    <SidebarLink label="Settings" href={settingsPages[0].href} icon="settings" active={inSettings} />
+                </SidebarTooltip>
+                {user && (
+                    <Clickable
+                        commandFor="user-menu"
+                        accessibilityLabel={`Account: ${user.name}`}
+                        borderRadius="base"
+                        inlineSize="fill"
+                    >
+                        <div className="flex h-8 items-center gap-1.5 overflow-hidden px-1.5">
+                            <span className="shrink-0">
+                                <Avatar name={user.name} initials={initials(user.name)} size="small-200" />
+                            </span>
+                            <span className="sidebar-label">{user.name}</span>
+                        </div>
+                    </Clickable>
+                )}
+                <Menu id="user-menu" accessibilityLabel="Account">
+                    <Button icon="exit" onClick={logOut}>
+                        Log out
+                    </Button>
+                </Menu>
+            </div>
+        </nav>
     );
 }

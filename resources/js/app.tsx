@@ -1,33 +1,29 @@
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
+import { Toaster } from 'sonner';
 
-import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import { followSystemAppearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
-import SettingsLayout from '@/layouts/settings-layout';
+import { openLinksWithInertia } from '@/lib/links';
 
 void createInertiaApp({
     serverHead: true,
     layout: (name) => {
         if (name === 'Welcome' || name === 'Error') return null;
         if (name.startsWith('auth/')) return AuthLayout;
-        if (name.startsWith('settings/')) return [AppLayout, SettingsLayout];
 
         return AppLayout;
     },
     withApp: (app) => (
-        <TooltipProvider>
+        <>
             {app}
+            {/* Corex's own toasts only work inside the Shopify admin. */}
             <Toaster />
-        </TooltipProvider>
+        </>
     ),
     progress: {
         color: '#F53003',
     },
 });
 
-if (typeof window !== 'undefined') {
-    followSystemAppearance();
-}
+if (typeof window !== 'undefined') openLinksWithInertia();

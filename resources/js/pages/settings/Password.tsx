@@ -1,62 +1,54 @@
-import { Form } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { Button, Card, InlineStack, Page, PasswordField } from '@xco-agency/corex-ui';
 
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { FieldGroup } from '@/components/ui/field';
+import { Form } from '@/components/form';
 
 export default function Password() {
+    const form = useForm({ current_password: '', password: '', password_confirmation: '' });
+
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Update password</CardTitle>
-                <CardDescription>
-                    Use a long, random password. Changing it logs you out on your other devices.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
+        <Page heading="Password" inlineSize="small">
+            <Card
+                heading="Update password"
+                description="Use a long, random password. Changing it logs you out on your other devices."
+            >
                 <Form
-                    action="/settings/password"
-                    method="put"
-                    options={{ preserveScroll: true }}
-                    resetOnError
-                    resetOnSuccess
+                    processing={form.processing}
+                    onSubmit={() =>
+                        form.put('/settings/password', { preserveScroll: true, onFinish: () => form.reset() })
+                    }
                 >
-                    {({ errors, processing }) => (
-                        <FieldGroup>
-                            <FormField
-                                name="current_password"
-                                type="password"
-                                label="Current password"
-                                error={errors.current_password}
-                                autoComplete="current-password"
-                                required
-                            />
-                            <FormField
-                                name="password"
-                                type="password"
-                                label="New password"
-                                error={errors.password}
-                                autoComplete="new-password"
-                                required
-                            />
-                            <FormField
-                                name="password_confirmation"
-                                type="password"
-                                label="Confirm password"
-                                error={errors.password_confirmation}
-                                autoComplete="new-password"
-                                required
-                            />
-                            <SubmitButton className="self-start" processing={processing}>
-                                Save
-                            </SubmitButton>
-                        </FieldGroup>
-                    )}
+                    <PasswordField
+                        label="Current password"
+                        value={form.data.current_password}
+                        onChange={(password) => form.setData('current_password', password)}
+                        error={form.errors.current_password}
+                        autoComplete="current-password"
+                        required
+                    />
+                    <PasswordField
+                        label="New password"
+                        value={form.data.password}
+                        onChange={(password) => form.setData('password', password)}
+                        error={form.errors.password}
+                        autoComplete="new-password"
+                        required
+                    />
+                    <PasswordField
+                        label="Confirm password"
+                        value={form.data.password_confirmation}
+                        onChange={(confirmation) => form.setData('password_confirmation', confirmation)}
+                        error={form.errors.password_confirmation}
+                        autoComplete="new-password"
+                        required
+                    />
+                    <InlineStack>
+                        <Button type="submit" variant="primary" loading={form.processing}>
+                            Save
+                        </Button>
+                    </InlineStack>
                 </Form>
-            </CardContent>
-        </Card>
+            </Card>
+        </Page>
     );
 }
-
-Password.layout = { breadcrumbs: [{ title: 'Password settings', href: '/settings/password' }] };

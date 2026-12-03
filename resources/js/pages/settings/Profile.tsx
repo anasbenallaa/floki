@@ -1,66 +1,51 @@
-import { Form, Link, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
+import { Banner, BlockStack, Button, Card, EmailField, InlineStack, Link, Page, TextField } from '@xco-agency/corex-ui';
 
 import { DeleteAccount } from '@/components/delete-account';
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { buttonVariants } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { FieldGroup } from '@/components/ui/field';
+import { Form } from '@/components/form';
 
 export default function Profile() {
     const { user } = usePage().props.auth;
+    const form = useForm({ name: user?.name ?? '', email: user?.email ?? '' });
 
     return (
-        <>
-            {user?.email_verified_at === null && (
-                <Alert>
-                    <AlertTitle>Your email address is unverified</AlertTitle>
-                    <AlertDescription>Verify it to use the dashboard.</AlertDescription>
-                    <AlertAction>
-                        <Link href="/email/verify" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                            Verify
-                        </Link>
-                    </AlertAction>
-                </Alert>
-            )}
-            <Card>
-                <CardHeader>
-                    <CardTitle>Profile</CardTitle>
-                    <CardDescription>Update your name and email address.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Form action="/settings/profile" method="patch" options={{ preserveScroll: true }}>
-                        {({ errors, processing }) => (
-                            <FieldGroup>
-                                <FormField
-                                    name="name"
-                                    label="Name"
-                                    error={errors.name}
-                                    defaultValue={user?.name}
-                                    autoComplete="name"
-                                    required
-                                />
-                                <FormField
-                                    name="email"
-                                    type="email"
-                                    label="Email address"
-                                    error={errors.email}
-                                    defaultValue={user?.email}
-                                    autoComplete="username"
-                                    required
-                                />
-                                <SubmitButton className="self-start" processing={processing}>
-                                    Save
-                                </SubmitButton>
-                            </FieldGroup>
-                        )}
+        <Page heading="Profile" inlineSize="small">
+            <BlockStack gap="base">
+                {user?.email_verified_at === null && (
+                    <Banner heading="Your email address is unverified" tone="warning">
+                        <Link href="/email/verify">Verify it</Link> to use the dashboard.
+                    </Banner>
+                )}
+                <Card heading="Profile" description="Update your name and email address.">
+                    <Form
+                        processing={form.processing}
+                        onSubmit={() => form.patch('/settings/profile', { preserveScroll: true })}
+                    >
+                        <TextField
+                            label="Name"
+                            value={form.data.name}
+                            onChange={(name) => form.setData('name', name)}
+                            error={form.errors.name}
+                            autoComplete="name"
+                            required
+                        />
+                        <EmailField
+                            label="Email address"
+                            value={form.data.email}
+                            onChange={(email) => form.setData('email', email)}
+                            error={form.errors.email}
+                            autoComplete="username"
+                            required
+                        />
+                        <InlineStack>
+                            <Button type="submit" variant="primary" loading={form.processing}>
+                                Save
+                            </Button>
+                        </InlineStack>
                     </Form>
-                </CardContent>
-            </Card>
-            <DeleteAccount />
-        </>
+                </Card>
+                <DeleteAccount />
+            </BlockStack>
+        </Page>
     );
 }
-
-Profile.layout = { breadcrumbs: [{ title: 'Profile settings', href: '/settings/profile' }] };

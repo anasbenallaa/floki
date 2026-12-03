@@ -87,10 +87,3 @@ func TestUsersCanChangeTheirPassword(t *testing.T) {
 		Post("/login", url.Values{"email": {user.Email}, "password": {"new-password"}}).
 		AssertAuthenticated()
 }
-
-func TestTheAppearancePageRenders(t *testing.T) {
-	client := tests.New(t)
-	user := client.Create(factories.User)
-
-	client.ActingAs(&user).Get("/settings/appearance").AssertOK().AssertInertia("settings/Appearance")
-}

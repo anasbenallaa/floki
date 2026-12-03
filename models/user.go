@@ -3,7 +3,9 @@ package models
 import (
 	"context"
 	"time"
+	"uuid"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"go.laravel.com/auth"
 	"go.laravel.com/mail"
 )
@@ -15,12 +17,37 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
+	PasskeyUserID   uuid.UUID  `json:"-" db:",default"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+
+	Passkeys []Passkey `json:"-" model:"has_many"`
 }
 
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+func (u User) WebAuthnID() []byte {
+	return u.PasskeyUserID[:]
+}
+
+func (u User) WebAuthnName() string {
+	return u.Email
+}
+
+func (u User) WebAuthnDisplayName() string {
+	return u.Name
+}
+
+// WebAuthnCredentials returns the credentials of the loaded passkeys.
+func (u User) WebAuthnCredentials() []webauthn.Credential {
+	credentials := make([]webauthn.Credential, len(u.Passkeys))
+	for i, passkey := range u.Passkeys {
+		credentials[i] = passkey.Credential.Value
+	}
+
+	return credentials
 }
 
 func CurrentUser(ctx context.Context) *User {

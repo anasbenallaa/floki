@@ -1,37 +1,17 @@
 import { usePage } from '@inertiajs/react';
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, EmptyState, Page, Text } from '@xco-agency/corex-ui';
 
 export default function Dashboard() {
     const { user } = usePage().props.auth;
 
     return (
-        <>
+        <Page heading="Home">
+            <Card heading={`Welcome, ${user?.name}`}>
+                <Text color="subdued">You're logged in.</Text>
+            </Card>
             <Card>
-                <CardHeader>
-                    <CardTitle>Welcome, {user?.name}</CardTitle>
-                    <CardDescription>
-                        You're logged in. Replace these placeholders with your own content.
-                    </CardDescription>
-                </CardHeader>
+                <EmptyState heading="Nothing here yet">Replace this with your own content.</EmptyState>
             </Card>
-            <div className="grid gap-4 md:grid-cols-3">
-                {['first', 'second', 'third'].map((key) => (
-                    <Card key={key}>
-                        <CardContent>
-                            <Skeleton className="aspect-video animate-none" />
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
-            <Card className="flex-1">
-                <CardContent className="flex-1">
-                    <Skeleton className="h-full min-h-64 animate-none" />
-                </CardContent>
-            </Card>
-        </>
+        </Page>
     );
 }
-
-Dashboard.layout = { breadcrumbs: [{ title: 'Dashboard', href: '/dashboard' }] };

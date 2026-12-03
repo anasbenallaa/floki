@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
-	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -25,9 +24,6 @@ import (
 	"app/support"
 )
 
-// The sidebar component writes this cookie from JavaScript, so it can't be encrypted...
-const sidebarCookie = "sidebar_state"
-
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
@@ -37,8 +33,6 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			m.Replace(middleware.EncryptCookies{Except: []string{sidebarCookie}})
-
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -74,15 +68,8 @@ func Options() laravel.Options {
 
 func share(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
-		"name":        config.From(r).App.Name,
-		"status":      r.Session().Get("status"),
-		"auth.user":   models.CurrentUser(r),
-		"sidebarOpen": sidebarOpen(r),
+		"name":      config.From(r).App.Name,
+		"status":    r.Session().Get("status"),
+		"auth.user": models.CurrentUser(r),
 	}, nil
-}
-
-func sidebarOpen(r *web.Request) bool {
-	cookie, err := r.Cookie(sidebarCookie)
-
-	return err != nil || cookie.Value == "true"
 }

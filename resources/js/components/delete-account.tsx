@@ -1,66 +1,53 @@
-import { Form } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { Button, Card, InlineStack, Modal, PasswordField } from '@xco-agency/corex-ui';
+import { useState } from 'react';
 
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form } from '@/components/form';
 
 export function DeleteAccount() {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ password: '' });
+
+    function close() {
+        setOpen(false);
+        form.resetAndClearErrors();
+    }
+
+    function submit() {
+        form.delete('/settings/profile', { preserveScroll: true, onError: () => form.reset() });
+    }
+
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Delete account</CardTitle>
-                <CardDescription>Permanently delete your account and all of its data.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <AlertDialog>
-                    <AlertDialogTrigger render={<Button variant="destructive" />}>Delete account</AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <Form
-                            action="/settings/profile"
-                            method="delete"
-                            options={{ preserveScroll: true }}
-                            resetOnError
-                            className="grid gap-4"
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This can't be undone. Enter your password to confirm.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <FormField
-                                        name="password"
-                                        type="password"
-                                        label="Password"
-                                        error={errors.password}
-                                        autoComplete="current-password"
-                                        required
-                                    />
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <SubmitButton variant="destructive" processing={processing}>
-                                            Delete account
-                                        </SubmitButton>
-                                    </AlertDialogFooter>
-                                </>
-                            )}
-                        </Form>
-                    </AlertDialogContent>
-                </AlertDialog>
-            </CardContent>
+        <Card heading="Delete account" description="Permanently delete your account and all of its data.">
+            <InlineStack>
+                <Button tone="critical" onClick={() => setOpen(true)}>
+                    Delete account
+                </Button>
+            </InlineStack>
+            <Modal
+                heading="Delete your account?"
+                open={open}
+                onClose={close}
+                primaryAction={{
+                    content: 'Delete account',
+                    destructive: true,
+                    loading: form.processing,
+                    onAction: submit,
+                }}
+                secondaryActions={[{ content: 'Cancel', onAction: close }]}
+            >
+                <Form processing={form.processing} onSubmit={submit}>
+                    <PasswordField
+                        label="Password"
+                        details="This can't be undone. Enter your password to confirm."
+                        value={form.data.password}
+                        onChange={(password) => form.setData('password', password)}
+                        error={form.errors.password}
+                        autoComplete="current-password"
+                        required
+                    />
+                </Form>
+            </Modal>
         </Card>
     );
 }

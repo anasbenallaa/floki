@@ -3,16 +3,9 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light only">
         <link rel="icon" href="/favicon.ico">
-        <script>
-            // Applied before the first paint so dark mode doesn't flash white...
-            (() => {
-                const appearance = localStorage.getItem('appearance');
-                const dark = appearance === 'dark' || (appearance !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-                document.documentElement.classList.toggle('dark', dark);
-                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-            })();
-        </script>
+        <script src="https://cdn.shopify.com/shopifycloud/polaris-2.0-rc.js"></script>
         {{viteReactRefresh}}
         {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
         {{.Head}}

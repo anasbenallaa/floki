@@ -7,7 +7,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	head.Merge(r, head.Head{Title: "Dashboard"})
+	head.Merge(r, head.Head{Title: "Home"})
 
 	return inertia.Render("Dashboard")
 }

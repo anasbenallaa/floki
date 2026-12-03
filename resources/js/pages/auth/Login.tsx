@@ -1,47 +1,46 @@
-import { Form } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { Button, Checkbox, EmailField, Link, PasswordField, Text } from '@xco-agency/corex-ui';
 
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import { TextLink } from '@/components/text-link';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Form } from '@/components/form';
+import { PasskeyLogin } from '@/components/passkey-login';
 
 export default function Login() {
+    const form = useForm({ email: '', password: '', remember: false });
+
     return (
-        <Form action="/login" method="post" resetOnError={['password']}>
-            {({ errors, processing }) => (
-                <FieldGroup>
-                    <FormField
-                        name="email"
-                        type="email"
-                        label="Email address"
-                        error={errors.email}
-                        autoComplete="username"
-                        placeholder="email@example.com"
-                        autoFocus
-                        required
-                    />
-                    <FormField
-                        name="password"
-                        type="password"
-                        label="Password"
-                        error={errors.password}
-                        action={<TextLink href="/forgot-password">Forgot your password?</TextLink>}
-                        autoComplete="current-password"
-                        required
-                    />
-                    <Field orientation="horizontal">
-                        <Checkbox id="remember" name="remember" />
-                        <FieldLabel htmlFor="remember">Remember me</FieldLabel>
-                    </Field>
-                    <SubmitButton size="lg" processing={processing}>
-                        Log in
-                    </SubmitButton>
-                    <FieldDescription className="text-center">
-                        Don't have an account? <TextLink href="/register">Sign up</TextLink>
-                    </FieldDescription>
-                </FieldGroup>
-            )}
+        <Form
+            processing={form.processing}
+            onSubmit={() => form.post('/login', { onError: () => form.reset('password') })}
+        >
+            <EmailField
+                label="Email address"
+                value={form.data.email}
+                onChange={(email) => form.setData('email', email)}
+                error={form.errors.email}
+                autoComplete="username webauthn"
+                required
+            />
+            <PasswordField
+                label="Password"
+                value={form.data.password}
+                onChange={(password) => form.setData('password', password)}
+                error={form.errors.password}
+                autoComplete="current-password"
+                required
+            />
+            <Link href="/forgot-password">Forgot your password?</Link>
+            <Checkbox
+                label="Remember me"
+                checked={form.data.remember}
+                onChange={(remember) => form.setData('remember', remember)}
+            />
+            <Button type="submit" variant="primary" inlineSize="fill" loading={form.processing}>
+                Log in
+            </Button>
+            <PasskeyLogin remember={form.data.remember} />
+            <Text color="subdued">
+                Don't have an account? <Link href="/register">Sign up</Link>
+            </Text>
         </Form>
     );
 }

@@ -1,28 +1,21 @@
-import { Form } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
+import { Button, InlineStack, Link, Text } from '@xco-agency/corex-ui';
 
-import { SubmitButton } from '@/components/submit-button';
-import { TextLink } from '@/components/text-link';
-import { FieldDescription, FieldGroup } from '@/components/ui/field';
+import { Form } from '@/components/form';
 
 export default function VerifyEmail({ email }: { email: string }) {
+    const form = useForm({});
+
     return (
-        <Form action="/email/verification-notification" method="post">
-            {({ processing }) => (
-                <FieldGroup>
-                    <p className="text-center">
-                        We sent a link to <strong className="font-medium">{email}</strong>.
-                    </p>
-                    <SubmitButton size="lg" processing={processing}>
-                        Resend verification email
-                    </SubmitButton>
-                    <FieldDescription className="flex justify-center gap-4">
-                        <TextLink href="/settings/profile">Change email</TextLink>
-                        <TextLink href="/logout" method="post" as="button">
-                            Log out
-                        </TextLink>
-                    </FieldDescription>
-                </FieldGroup>
-            )}
+        <Form processing={form.processing} onSubmit={() => form.post('/email/verification-notification')}>
+            <Text>We sent a link to {email}.</Text>
+            <Button type="submit" variant="primary" inlineSize="fill" loading={form.processing}>
+                Resend verification email
+            </Button>
+            <InlineStack gap="base">
+                <Link href="/settings/profile">Change email</Link>
+                <Link onClick={() => router.post('/logout')}>Log out</Link>
+            </InlineStack>
         </Form>
     );
 }

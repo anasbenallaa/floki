@@ -1,0 +1,12 @@
+{
+    "skills": {
+        "corex-ui-components": {
+            "commit": "09eb0374ff0b98580025176788c5ec9d1d939778",
+            "computedHash": "b537d9c2a604a4344ec4156ed928929f4172b74606e030b31f2f181ab9a1c979",
+            "skillPath": ".agents/skills/corex-ui-components/SKILL.md",
+            "source": "XCO-Agency/Corex-ui",
+            "sourceType": "github"
+        }
+    },
+    "version": 2
+}

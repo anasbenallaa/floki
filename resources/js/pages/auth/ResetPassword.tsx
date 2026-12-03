@@ -1,8 +1,7 @@
-import { Form } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { Button, EmailField, PasswordField } from '@xco-agency/corex-ui';
 
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import { FieldGroup } from '@/components/ui/field';
+import { Form } from '@/components/form';
 
 interface Props {
     token: string;
@@ -10,46 +9,41 @@ interface Props {
 }
 
 export default function ResetPassword({ token, email }: Props) {
+    const form = useForm({ token, email, password: '', password_confirmation: '' });
+
     return (
         <Form
-            action="/reset-password"
-            method="post"
-            transform={(data) => ({ ...data, token })}
-            resetOnError={['password', 'password_confirmation']}
+            processing={form.processing}
+            onSubmit={() =>
+                form.post('/reset-password', { onError: () => form.reset('password', 'password_confirmation') })
+            }
         >
-            {({ errors, processing }) => (
-                <FieldGroup>
-                    <FormField
-                        name="email"
-                        type="email"
-                        label="Email address"
-                        error={errors.email}
-                        autoComplete="username"
-                        defaultValue={email}
-                        readOnly
-                    />
-                    <FormField
-                        name="password"
-                        type="password"
-                        label="New password"
-                        error={errors.password}
-                        autoComplete="new-password"
-                        autoFocus
-                        required
-                    />
-                    <FormField
-                        name="password_confirmation"
-                        type="password"
-                        label="Confirm password"
-                        error={errors.password_confirmation}
-                        autoComplete="new-password"
-                        required
-                    />
-                    <SubmitButton size="lg" processing={processing}>
-                        Reset password
-                    </SubmitButton>
-                </FieldGroup>
-            )}
+            <EmailField
+                label="Email address"
+                value={form.data.email}
+                error={form.errors.email}
+                autoComplete="username"
+                readOnly
+            />
+            <PasswordField
+                label="New password"
+                value={form.data.password}
+                onChange={(password) => form.setData('password', password)}
+                error={form.errors.password}
+                autoComplete="new-password"
+                required
+            />
+            <PasswordField
+                label="Confirm password"
+                value={form.data.password_confirmation}
+                onChange={(confirmation) => form.setData('password_confirmation', confirmation)}
+                error={form.errors.password_confirmation}
+                autoComplete="new-password"
+                required
+            />
+            <Button type="submit" variant="primary" inlineSize="fill" loading={form.processing}>
+                Reset password
+            </Button>
         </Form>
     );
 }

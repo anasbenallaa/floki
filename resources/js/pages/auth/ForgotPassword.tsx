@@ -1,33 +1,27 @@
-import { Form } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
+import { Button, EmailField, Link, Text } from '@xco-agency/corex-ui';
 
-import { FormField } from '@/components/form-field';
-import { SubmitButton } from '@/components/submit-button';
-import { TextLink } from '@/components/text-link';
-import { FieldDescription, FieldGroup } from '@/components/ui/field';
+import { Form } from '@/components/form';
 
 export default function ForgotPassword() {
+    const form = useForm({ email: '' });
+
     return (
-        <Form action="/forgot-password" method="post">
-            {({ errors, processing }) => (
-                <FieldGroup>
-                    <FormField
-                        name="email"
-                        type="email"
-                        label="Email address"
-                        error={errors.email}
-                        autoComplete="username"
-                        placeholder="email@example.com"
-                        autoFocus
-                        required
-                    />
-                    <SubmitButton size="lg" processing={processing}>
-                        Email password reset link
-                    </SubmitButton>
-                    <FieldDescription className="text-center">
-                        Or, return to <TextLink href="/login">log in</TextLink>
-                    </FieldDescription>
-                </FieldGroup>
-            )}
+        <Form processing={form.processing} onSubmit={() => form.post('/forgot-password')}>
+            <EmailField
+                label="Email address"
+                value={form.data.email}
+                onChange={(email) => form.setData('email', email)}
+                error={form.errors.email}
+                autoComplete="username"
+                required
+            />
+            <Button type="submit" variant="primary" inlineSize="fill" loading={form.processing}>
+                Email password reset link
+            </Button>
+            <Text color="subdued">
+                Or, return to <Link href="/login">log in</Link>
+            </Text>
         </Form>
     );
 }
