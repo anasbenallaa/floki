@@ -15,16 +15,7 @@ export default function Welcome() {
                 <Terrain />
 
                 <nav className="absolute top-6 right-6 flex gap-2">
-                    {auth.user ? (
-                        <Button href="/dashboard">Dashboard</Button>
-                    ) : (
-                        <>
-                            <Button href="/login" variant="tertiary">
-                                Log in
-                            </Button>
-                            <Button href="/register">Register</Button>
-                        </>
-                    )}
+                    {auth.user ? <Button href="/dashboard">Dashboard</Button> : <Button href="/login">Log in</Button>}
                 </nav>
 
                 <footer className="absolute inset-x-0 bottom-6 flex items-center justify-center gap-2 text-lg font-semibold">

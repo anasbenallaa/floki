@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Button, Checkbox, EmailField, Link, PasswordField, Text } from '@xco-agency/corex-ui';
+import { Button, Checkbox, EmailField, Link, PasswordField } from '@xco-agency/corex-ui';
 
 import { Form } from '@/components/form';
 import { PasskeyLogin } from '@/components/passkey-login';
@@ -38,9 +38,6 @@ export default function Login() {
                 Log in
             </Button>
             <PasskeyLogin remember={form.data.remember} />
-            <Text color="subdued">
-                Don't have an account? <Link href="/register">Sign up</Link>
-            </Text>
         </Form>
     );
 }

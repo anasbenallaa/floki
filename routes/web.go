@@ -19,7 +19,6 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
-	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/verification"
 )
@@ -28,10 +27,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Inertia("/", "Welcome").Name("home")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-		route.Get("/register", registrations.Create).Name("register")
-		route.Post("/register", registrations.Store).
-			Middleware(middleware.ThrottlePerMinute(6).WithBucket("register"))
-
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 		route.Post("/login/passkey/options", passkeylogins.Create).
