@@ -50,7 +50,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Your email is verified.")
+	inertia.Flash(r, "toast", "Your email is verified")
 
 	return auth.RedirectIntendedRoute("dashboard")
 }

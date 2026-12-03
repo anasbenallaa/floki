@@ -1,6 +1,5 @@
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
-import { Toaster } from 'sonner';
 
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
@@ -14,13 +13,6 @@ void createInertiaApp({
 
         return AppLayout;
     },
-    withApp: (app) => (
-        <>
-            {app}
-            {/* Corex's own toasts only work inside the Shopify admin. */}
-            <Toaster />
-        </>
-    ),
     progress: {
         color: '#F53003',
     },

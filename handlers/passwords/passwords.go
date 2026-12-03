@@ -51,7 +51,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Password updated.")
+	inertia.Flash(r, "toast", "Password updated")
 
 	return web.Back()
 }

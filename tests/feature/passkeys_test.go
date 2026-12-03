@@ -47,7 +47,7 @@ func TestUsersCanAddAPasskey(t *testing.T) {
 
 	browser.Post("/settings/passkeys", url.Values{"passkey": {passkey}}).
 		AssertRedirect("/settings/passkeys").
-		AssertFlash("toast", "Passkey added.")
+		AssertFlash("toast", "Passkey added")
 
 	client.AssertDatabaseHas("passkeys", db.Values{"user_id": user.ID, "name": "Laptop", "last_used_at": nil})
 	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Passkey added"})

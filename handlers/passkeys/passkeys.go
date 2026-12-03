@@ -144,7 +144,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Passkey added.")
+	inertia.Flash(r, "toast", "Passkey added")
 
 	return web.RedirectRoute("passkeys.index")
 }
@@ -171,7 +171,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Passkey removed.")
+	inertia.Flash(r, "toast", "Passkey removed")
 
 	return web.RedirectRoute("passkeys.index")
 }

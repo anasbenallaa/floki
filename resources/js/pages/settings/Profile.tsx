@@ -1,8 +1,8 @@
 import { useForm, usePage } from '@inertiajs/react';
-import { Banner, BlockStack, Button, Card, EmailField, InlineStack, Link, Page, TextField } from '@xco-agency/corex-ui';
+import { Banner, BlockStack, Card, EmailField, Link, Page, TextField } from '@xco-agency/corex-ui';
 
 import { DeleteAccount } from '@/components/delete-account';
-import { Form } from '@/components/form';
+import { EditForm } from '@/components/edit-form';
 import { ProfilePhoto } from '@/components/profile-photo';
 
 export default function Profile() {
@@ -19,10 +19,7 @@ export default function Profile() {
                 )}
                 {user && <ProfilePhoto user={user} />}
                 <Card heading="Profile" description="Update your name and email address.">
-                    <Form
-                        processing={form.processing}
-                        onSubmit={() => form.patch('/settings/profile', { preserveScroll: true })}
-                    >
+                    <EditForm form={form} onSave={() => form.patch('/settings/profile', { preserveScroll: true })}>
                         <TextField
                             label="Name"
                             value={form.data.name}
@@ -39,12 +36,7 @@ export default function Profile() {
                             autoComplete="username"
                             required
                         />
-                        <InlineStack>
-                            <Button type="submit" variant="primary" loading={form.processing}>
-                                Save
-                            </Button>
-                        </InlineStack>
-                    </Form>
+                    </EditForm>
                 </Card>
                 <DeleteAccount />
             </BlockStack>

@@ -81,7 +81,7 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	inertia.Flash(r, "toast", "Profile updated.")
+	inertia.Flash(r, "toast", "Profile updated")
 
 	return web.RedirectRoute("profile.edit")
 }

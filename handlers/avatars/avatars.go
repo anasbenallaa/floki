@@ -43,7 +43,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Photo updated.")
+	inertia.Flash(r, "toast", "Photo updated")
 
 	return web.RedirectRoute("profile.edit")
 }
@@ -53,7 +53,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Photo removed.")
+	inertia.Flash(r, "toast", "Photo removed")
 
 	return web.RedirectRoute("profile.edit")
 }

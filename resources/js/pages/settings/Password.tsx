@@ -1,10 +1,19 @@
 import { useForm } from '@inertiajs/react';
-import { Button, Card, InlineStack, Page, PasswordField } from '@xco-agency/corex-ui';
+import { Card, Page, PasswordField } from '@xco-agency/corex-ui';
 
-import { Form } from '@/components/form';
+import { EditForm } from '@/components/edit-form';
 
 export default function Password() {
     const form = useForm({ current_password: '', password: '', password_confirmation: '' });
+
+    function save() {
+        form.put('/settings/password', {
+            preserveScroll: true,
+            // Resetting any later, in onFinish, would leave the form with unsaved changes...
+            onSuccess: () => form.reset(),
+            onError: () => form.reset(),
+        });
+    }
 
     return (
         <Page heading="Password" inlineSize="small">
@@ -12,12 +21,7 @@ export default function Password() {
                 heading="Update password"
                 description="Use a long, random password. Changing it logs you out on your other devices."
             >
-                <Form
-                    processing={form.processing}
-                    onSubmit={() =>
-                        form.put('/settings/password', { preserveScroll: true, onFinish: () => form.reset() })
-                    }
-                >
+                <EditForm form={form} onSave={save}>
                     <PasswordField
                         label="Current password"
                         value={form.data.current_password}
@@ -42,12 +46,7 @@ export default function Password() {
                         autoComplete="new-password"
                         required
                     />
-                    <InlineStack>
-                        <Button type="submit" variant="primary" loading={form.processing}>
-                            Save
-                        </Button>
-                    </InlineStack>
-                </Form>
+                </EditForm>
             </Card>
         </Page>
     );
