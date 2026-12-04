@@ -25,6 +25,19 @@ func TestUsersCanLogIn(t *testing.T) {
 		AssertAuthenticated()
 }
 
+func TestRedirectsKeepHTTPSOnlyBehindAProxyOfOurs(t *testing.T) {
+	client := tests.New(t)
+
+	for ip, want := range map[string]string{
+		"10.0.1.5":    "https://example.com/login",
+		"203.0.113.7": "http://example.com/login",
+	} {
+		client.WithIP(ip).WithHeader("X-Forwarded-Proto", "https").WithoutRedirects().
+			Get("/dashboard").
+			AssertHeader("Location", want)
+	}
+}
+
 func TestUsersCantLogInWithAWrongPassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

@@ -22,18 +22,14 @@ x-app: &app
 services:
     app:
         <<: *app
-        command: sh -c "./app migrate --force && exec ./app"
         ports:
             - '127.0.0.1:${APP_PORT:-8001}:8000'
-        healthcheck:
-            test: wget -qO /dev/null http://127.0.0.1:8000/up
-            interval: 5s
-            timeout: 3s
-            retries: 10
 
     queue:
         <<: *app
         command: ./app queue:work
+        healthcheck:
+            disable: true
         depends_on:
             app:
                 condition: service_healthy

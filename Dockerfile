@@ -27,4 +27,5 @@ COPY --chown=laravel:laravel storage ./storage
 USER laravel
 ENV SERVER_HOST=0.0.0.0 SERVER_PORT=8000
 EXPOSE 8000
-CMD ["./app"]
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=10 CMD wget -qO /dev/null http://127.0.0.1:8000/up
+CMD ["sh", "-c", "./app migrate --force && exec ./app"]

@@ -74,10 +74,7 @@ export const settingsPages = settingsSections.flatMap((section) => section.pages
 /** The settings open on their first page. */
 export const settings: AppPage = { label: 'Settings', href: settingsPages[0].href, icon: 'settings' };
 
-/** The page that going back from a path leads to, unless it's at the top. */
+/** The page of a sidebar that a path is under, which going back leads to. */
 export function parentPage(path: string) {
-    if (path === settings.href) return undefined;
-    if (path.startsWith('/settings/')) return settings;
-
-    return mainPages.find(({ href }) => path.startsWith(`${href}/`));
+    return [...mainPages, ...settingsPages].find(({ href }) => path.startsWith(`${href}/`));
 }
