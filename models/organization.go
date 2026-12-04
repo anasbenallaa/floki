@@ -71,6 +71,8 @@ type Organization struct {
 	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many"`
 	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many"`
 	Loans          []Loan          `json:"-" model:"has_many"`
+	Incomes        []Income        `json:"-" model:"has_many"`
+	Declarations   []Declaration   `json:"-" model:"has_many"`
 }
 
 // Directory holds all of the organization's files, so they can be found and deleted together.

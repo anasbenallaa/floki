@@ -1,9 +1,10 @@
-import { router, useForm } from '@inertiajs/react';
-import { Button, Card, EmptyState, MetricCard, Segment } from '@xco-agency/corex-ui';
+import { useForm } from '@inertiajs/react';
+import { Card, EmptyState, MetricCard } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { ExpenseTable } from '@/components/expenses/expense-table';
 import { LineDialog } from '@/components/expenses/line-dialog';
+import { OrganizationYear } from '@/components/organization-year';
 import { Page } from '@/components/page';
 import { useSaveBar } from '@/components/save-bar';
 import { UnsavedChanges } from '@/components/unsaved-changes';
@@ -11,11 +12,6 @@ import { type Line, type LineType, months, startYear, totals } from '@/lib/expen
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
 import type { LoanType } from '@/lib/loans';
 import { formatMoney, sum } from '@/lib/money';
-
-const organizations: { value: OrganizationType; label: string }[] = [
-    { value: 'self-employed', label: 'Self-employed' },
-    { value: 'llc', label: 'LLC' },
-];
 
 interface Props {
     organization: OrganizationType;
@@ -41,13 +37,12 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
     const currentMonth = year === today.getFullYear() ? today.getMonth() : undefined;
     const startedMonths = currentMonth === undefined ? (year < today.getFullYear() ? 12 : 0) : currentMonth + 1;
     const currency = currencies[organization];
-    const urlOf = (organization: OrganizationType, year: number) => `/expenses/${organization}/${year}`;
 
     useSaveBar(
         form.isDirty
             ? {
                   saving: form.processing,
-                  onSave: () => form.put(urlOf(organization, year), { preserveScroll: true }),
+                  onSave: () => form.put(`/expenses/${organization}/${year}`, { preserveScroll: true }),
                   onDiscard: () => form.resetAndClearErrors(),
               }
             : null,
@@ -76,34 +71,13 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
-                    <Segment
-                        accessibilityLabel="Organization"
-                        options={organizations}
-                        value={organization}
-                        onChange={(organization) => router.visit(urlOf(organization, year))}
-                    />
-                    <nav
-                        aria-label="Year"
-                        className="flex items-center justify-between gap-1 text-[13px] font-medium tabular-nums"
-                    >
-                        <Button
-                            variant="tertiary"
-                            icon="chevron-left"
-                            accessibilityLabel={String(year - 1)}
-                            disabled={year === firstYear}
-                            onClick={() => router.visit(urlOf(organization, year - 1))}
-                        />
-                        {year}
-                        <Button
-                            variant="tertiary"
-                            icon="chevron-right"
-                            accessibilityLabel={String(year + 1)}
-                            disabled={year === lastYear}
-                            onClick={() => router.visit(urlOf(organization, year + 1))}
-                        />
-                    </nav>
-                </div>
+                <OrganizationYear
+                    page="/expenses"
+                    organization={organization}
+                    year={year}
+                    firstYear={firstYear}
+                    lastYear={lastYear}
+                />
                 {lines.length === 0 && latest && latest.year !== year && !startsEmpty ? (
                     <Card>
                         <EmptyState

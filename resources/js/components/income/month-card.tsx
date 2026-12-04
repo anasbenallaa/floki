@@ -1,0 +1,93 @@
+import { Button, Card, Table, Text } from '@xco-agency/corex-ui';
+
+import { formatDate, today } from '@/lib/dates';
+import { months } from '@/lib/expenses';
+import { type Income, newDayIn } from '@/lib/income';
+import { formatAmount, sum } from '@/lib/money';
+
+interface Props {
+    /** January is 0. */
+    month: number;
+    year: number;
+    incomes: Income[];
+    onAdd: (day: string) => void;
+    onEdit: (income: Income) => void;
+}
+
+export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
+    const name = months[month];
+    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const firstDay = `${prefix}-01`;
+
+    return (
+        <Card padding="none">
+            {/* Corex leaves a gap between what is in a card... */}
+            <div>
+                <div className="flex min-h-12 items-center gap-3 py-2 pr-2 pl-4 text-[13px] text-neutral-950">
+                    <h2 className="flex-1 font-semibold">{name}</h2>
+                    {incomes.length > 0 ? (
+                        <span className="font-semibold tabular-nums">
+                            {formatAmount(sum(incomes.map(({ amount }) => amount)))}
+                        </span>
+                    ) : (
+                        <span className="text-neutral-500">No income</span>
+                    )}
+                    {firstDay <= today() && (
+                        <Button
+                            variant="tertiary"
+                            icon="plus"
+                            accessibilityLabel={`Add income in ${name}`}
+                            onClick={() => onAdd(newDayIn(firstDay, `${prefix}-31`))}
+                        />
+                    )}
+                </div>
+                {incomes.length > 0 && (
+                    <Table>
+                        <Table.HeaderRow>
+                            <Table.HeaderCell listSlot="primary">Client</Table.HeaderCell>
+                            <Table.HeaderCell listSlot="inline">Received on</Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled" format="currency">
+                                Amount
+                            </Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled" format="currency">
+                                Tax
+                            </Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled" format="currency">
+                                After tax
+                            </Table.HeaderCell>
+                            <Table.HeaderCell listSlot="secondary">
+                                <Text accessibilityVisibility="exclusive">Actions</Text>
+                            </Table.HeaderCell>
+                        </Table.HeaderRow>
+                        <Table.Body>
+                            {incomes.map((income) => (
+                                <Table.Row key={income.id} onClick={() => onEdit(income)}>
+                                    <Table.Cell>
+                                        <span className="font-medium text-neutral-950">{income.name}</span>
+                                        {income.note && (
+                                            <span className="block font-normal text-neutral-500">{income.note}</span>
+                                        )}
+                                    </Table.Cell>
+                                    <Table.Cell>{formatDate(income.received_on)}</Table.Cell>
+                                    <Table.Cell>{formatAmount(income.amount)}</Table.Cell>
+                                    <Table.Cell>{formatAmount(income.tax)}</Table.Cell>
+                                    <Table.Cell>{formatAmount(income.amount - income.tax)}</Table.Cell>
+                                    <Table.Cell>
+                                        {/* A click on it reaches the row... */}
+                                        <div className="flex justify-end">
+                                            <Button
+                                                variant="tertiary"
+                                                icon="edit"
+                                                accessibilityLabel={`Edit the income from ${income.name} on ${formatDate(income.received_on)}`}
+                                            />
+                                        </div>
+                                    </Table.Cell>
+                                </Table.Row>
+                            ))}
+                        </Table.Body>
+                    </Table>
+                )}
+            </div>
+        </Card>
+    );
+}

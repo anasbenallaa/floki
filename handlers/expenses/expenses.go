@@ -18,8 +18,6 @@ import (
 	"app/models"
 )
 
-const firstYear = 2026
-
 type UpdateExpenses struct {
 	Lines []models.ExpenseLine `json:"lines"`
 }
@@ -61,7 +59,7 @@ func Edit(r *web.Request) *web.Response {
 	props := inertia.Props{
 		"organization": organization.Type,
 		"year":         year,
-		"firstYear":    firstYear,
+		"firstYear":    models.FirstYear,
 		"lastYear":     lastYear(r),
 		"latest":       latest,
 	}
@@ -126,7 +124,7 @@ func find(r *web.Request) (organization models.Organization, year int64, err err
 		return organization, year, err
 	}
 
-	if !slices.Contains(models.OrganizationTypes, kind) || year < firstYear || year > int64(lastYear(r)) {
+	if !slices.Contains(models.OrganizationTypes, kind) || year < models.FirstYear || year > int64(lastYear(r)) {
 		return organization, year, &web.Error{Status: http.StatusNotFound}
 	}
 

@@ -15,9 +15,11 @@ import (
 	"app/handlers/avatars"
 	"app/handlers/clients"
 	"app/handlers/dashboard"
+	"app/handlers/declarations"
 	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
 	"app/handlers/expenses"
+	"app/handlers/incomes"
 	"app/handlers/invoicedesigns"
 	"app/handlers/invoiceimages"
 	"app/handlers/llc"
@@ -98,6 +100,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/clients/{client}", clients.Edit).Name("clients.edit")
 		route.Patch("/clients/{client}", clients.Update)
 		route.Delete("/clients/{client}", clients.Destroy)
+
+		route.Get("/income", incomes.Index).Name("income.index")
+		route.Post("/income", incomes.Store)
+		route.Patch("/income/{income}", incomes.Update)
+		route.Delete("/income/{income}", incomes.Destroy)
+		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
+		route.Put("/income/declarations/{year}/{quarter}", declarations.Update)
+		route.Delete("/income/declarations/{year}/{quarter}", declarations.Destroy)
 
 		route.Get("/expenses", expenses.Index).Name("expenses.index")
 		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")

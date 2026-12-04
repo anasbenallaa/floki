@@ -124,7 +124,7 @@ func TestSearchFindsLoginsWithoutTheirSecrets(t *testing.T) {
 	assertFinds(t, browser, "staple")
 
 	browser.GetJSON("/search?q=github").
-		AssertJSONPath("8.entries.0.url", fmt.Sprintf("/vault/logins/%d", login.ID)).
+		AssertJSONPath("9.entries.0.url", fmt.Sprintf("/vault/logins/%d", login.ID)).
 		AssertDontSee("horse").
 		AssertDontSee("staple")
 }
@@ -143,7 +143,7 @@ monitor_status{monitor_id="3",monitor_name="Shop",monitor_type="http",monitor_ur
 	assertFinds(t, browser, "mysql", "Uptime: Orders, ")
 	assertFinds(t, browser, "shop.example", "Uptime: Shop, shop.example.com")
 
-	browser.GetJSON("/search?q=shop").AssertJSONPath("9.entries.0.url", "/uptime/http/3")
+	browser.GetJSON("/search?q=shop").AssertJSONPath("10.entries.0.url", "/uptime/http/3")
 	kuma.AssertSentCount(1)
 }
 

@@ -45,7 +45,8 @@ type Client struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	User *User `json:"-" model:"belongs_to"`
+	User    *User    `json:"-" model:"belongs_to"`
+	Incomes []Income `json:"-" model:"has_many"`
 }
 
 // SearchEntries has one for the client, who can also be found by everything else that is known about them.

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -169,7 +170,17 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &client); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		// What they paid stays, with their name...
+		_, err := model.Related[models.Income](&client, "incomes").
+			Update(ctx, db.Values{"client_id": nil, "client_name": client.Name})
+		if err != nil {
+			return err
+		}
+
+		return model.Delete(ctx, &client)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

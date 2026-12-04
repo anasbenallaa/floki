@@ -22,6 +22,7 @@ var sources = []search.Source{
 	search.In("Banks and payment processors", accounts),
 	search.In("Invoice designs", invoiceDesigns),
 	search.In("Clients", clients),
+	search.In("Income", incomes),
 	search.In("Expenses", expenseSheets),
 	search.In("Credits and debts", loans),
 	search.In("Vault", logins),
@@ -57,6 +58,13 @@ func invoiceDesigns(ctx context.Context) ([]models.InvoiceDesign, error) {
 func clients(ctx context.Context) ([]models.Client, error) {
 	return model.Related[models.Client](models.CurrentUser(ctx), "clients").
 		OrderByRaw("lower(name)").OrderBy("id").
+		Get(ctx)
+}
+
+func incomes(ctx context.Context) ([]models.Income, error) {
+	return model.Related[models.Income](models.CurrentUser(ctx), "incomes").
+		With("client").
+		OrderByDesc("received_on").OrderByDesc("id").
 		Get(ctx)
 }
 

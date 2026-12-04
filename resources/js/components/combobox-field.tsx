@@ -1,5 +1,16 @@
 import { Combobox, useCombobox } from '@xco-agency/corex-ui';
-import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
+import {
+    type KeyboardEvent,
+    type ReactNode,
+    type Ref,
+    useEffect,
+    useEffectEvent,
+    useId,
+    useImperativeHandle,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 
 export interface Option {
     value: string;
@@ -8,6 +19,7 @@ export interface Option {
 }
 
 interface Props {
+    ref?: Ref<HTMLElement>;
     label: string;
     /** Returns the options for a search, or all of them without one. A new function starts the list over. */
     find: (search: string) => Option[];
@@ -20,13 +32,16 @@ interface Props {
 }
 
 /** A field to choose an option in, which also searches them. */
-export function ComboboxField({ label, find, value, onChange, placeholder, details, error }: Props) {
+export function ComboboxField({ ref, label, find, value, onChange, placeholder, details, error }: Props) {
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
+    const hasChosen = useRef(false);
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const found = useMemo(() => find(search), [find, search]);
     const chosen = useMemo(() => find('').find((option) => option.value === value) ?? null, [find, value]);
+
+    useImperativeHandle(ref, () => input.current!);
 
     // Typing replaces the option that was just chosen...
     useEffect(() => {
@@ -34,8 +49,24 @@ export function ComboboxField({ label, find, value, onChange, placeholder, detai
     }, [open]);
 
     function toggle(open: boolean) {
+        hasChosen.current = false;
         setOpen(open);
         if (!open) setSearch('');
+    }
+
+    function choose(option?: Option) {
+        if (!option) return;
+
+        hasChosen.current = true;
+        onChange(option.value);
+    }
+
+    /** Closes the list, where an option that is written in full counts as chosen. */
+    function leave() {
+        const text = search.trim().toLowerCase();
+
+        if (!hasChosen.current) choose(found.find(({ label }) => label.toLowerCase() === text));
+        toggle(false);
     }
 
     const close = useEffectEvent(() => toggle(false));
@@ -61,7 +92,7 @@ export function ComboboxField({ label, find, value, onChange, placeholder, detai
     function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
         if (!open) return;
 
-        if (event.key === 'Tab') toggle(false);
+        if (event.key === 'Tab') leave();
 
         // Without an option to choose, it would save the form...
         const hasChoice = found.length > 0 && event.currentTarget.hasAttribute('aria-activedescendant');
@@ -75,11 +106,11 @@ export function ComboboxField({ label, find, value, onChange, placeholder, detai
                 items={found}
                 filter={false}
                 value={chosen}
-                onValueChange={(option?: Option) => option && onChange(option.value)}
+                onValueChange={choose}
                 inputValue={search}
                 onInputValueChange={setSearch}
                 open={open}
-                onOpenChange={toggle}
+                onOpenChange={(open) => (open ? toggle(true) : leave())}
             >
                 <Combobox.Input
                     ref={input}

@@ -30,6 +30,7 @@ type User struct {
 	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many_through,through=organizations.invoice_designs"`
 	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many_through,through=organizations.expense_sheets"`
 	Loans          []Loan          `json:"-" model:"has_many_through,through=organizations.loans"`
+	Incomes        []Income        `json:"-" model:"has_many_through,through=organizations.incomes"`
 	Clients        []Client        `json:"-" model:"has_many"`
 	Logins         []Login         `json:"-" model:"has_many"`
 }
