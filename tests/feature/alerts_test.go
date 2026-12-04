@@ -16,6 +16,7 @@ func TestAlertsNeedAUser(t *testing.T) {
 	alert := client.Create(factories.Alert.For("user", factories.User))
 
 	client.GetJSON("/alerts").AssertUnauthorized()
+	client.GetJSON("/alerts/unread").AssertUnauthorized()
 	client.Patch(client.Route("alerts.update", "alert", &alert), nil).AssertRedirect("/login")
 	client.Post("/alerts/read", nil).AssertRedirect("/login")
 
@@ -61,6 +62,35 @@ func TestUsersCanSeeOnlyUnreadAlerts(t *testing.T) {
 		AssertJSONCount("data", 1).
 		AssertJSONPath("data.0.title", unread.Title)
 	client.ActingAs(&user).Get("/dashboard").AssertProp("unreadAlerts", 1)
+}
+
+func TestPagesCanAskForNewAlerts(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.GetJSON("/alerts/unread").AssertJSONPath("count", 0).AssertJSONCount("latest", 0)
+
+	client.CreateMany(2, factories.Alert.For("user", &user))
+	latest := client.Create(factories.Alert.For("user", &user))
+	client.Create(factories.Alert.For("user", &user), func(a *models.Alert) { a.ReadAt = new(date.Now(client.Context())) })
+	client.Create(factories.Alert.For("user", factories.User))
+
+	browser.GetJSON("/alerts/unread").
+		AssertJSONPath("count", 3).
+		AssertJSONCount("latest", 1).
+		AssertJSONPath("latest.0.title", latest.Title)
+}
+
+func TestAskingForNewAlertsKeepsWhatWasFlashed(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.WithoutRedirects().Delete("/settings/avatar")
+	browser.GetJSON("/alerts/unread").AssertOK()
+
+	browser.Get("/settings/profile").AssertFlash("toast", "Photo removed")
 }
 
 func TestOpeningAnAlertMarksItAsRead(t *testing.T) {

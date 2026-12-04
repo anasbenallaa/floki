@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Banner, Modal } from '@xco-agency/corex-ui';
+import { Modal } from '@xco-agency/corex-ui';
 
 import { Form } from '@/components/form';
 import { type LoginData, LoginFields } from '@/components/login-fields';
@@ -37,9 +37,6 @@ export function AddLogin({ open, onClose }: Props) {
         >
             <Form processing={form.processing} onSubmit={submit}>
                 <LoginFields form={form} />
-                <Banner tone="info">
-                    The password and notes are saved encrypted. To see them again, you'll confirm it's you.
-                </Banner>
             </Form>
         </Modal>
     );

@@ -27,6 +27,7 @@ import (
 	"app/handlers/readalerts"
 	"app/handlers/selfemployed"
 	"app/handlers/sessions"
+	"app/handlers/unreadalerts"
 	"app/handlers/vaultunlocks"
 	"app/handlers/verification"
 )
@@ -62,6 +63,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/alerts", alerts.Index).Name("alerts.index")
 		route.Patch("/alerts/{alert}", alerts.Update).Name("alerts.update")
 		route.Post("/alerts/read", readalerts.Store)
+		route.Get("/alerts/unread", unreadalerts.Index)
 
 		route.Redirect("/settings", "/settings/profile")
 		route.Get("/settings/profile", profile.Edit).Name("profile.edit")

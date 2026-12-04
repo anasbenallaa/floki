@@ -2,14 +2,7 @@ import { router, useHttp, usePage } from '@inertiajs/react';
 import { Button, Spinner } from '@xco-agency/corex-ui';
 import { type ReactNode, useRef, useState } from 'react';
 
-interface Alert {
-    id: number;
-    category: string;
-    title: string;
-    description: string;
-    read_at: string | null;
-    created_at: string;
-}
+import { type Alert, useNewAlerts } from '@/lib/alerts';
 
 interface AlertPage {
     data: Alert[];
@@ -54,6 +47,10 @@ export function AlertsPanel() {
         void load(unreadOnly);
         router.reload({ only: ['unreadAlerts'] });
     }
+
+    useNewAlerts(() => {
+        if (panel.current?.matches(':popover-open')) void load(unreadOnly);
+    });
 
     function markAllAsRead() {
         router.post(

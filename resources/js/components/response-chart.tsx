@@ -1,23 +1,28 @@
 import { PartTooltip } from '@/components/part-tooltip';
 import { partTime, usePickedPart } from '@/lib/parts';
-import { formatResponseTime, type History, type Part } from '@/lib/uptime';
+import { formatResponseTime, type History, type Part, statusLabels } from '@/lib/uptime';
 
 const minute = 60;
 const hour = 60 * minute;
 const day = 24 * hour;
 
+/** At least one of the parts needs a response time. */
 export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'partLength'>) {
     const { picked, picking } = usePickedPart(parts);
     const ticks = ticksUpTo(Math.max(4, ...parts.map(({ responseTime }) => responseTime ?? 0)));
     const top = ticks[ticks.length - 1];
     const x = (index: number) => ((index + 0.5) / parts.length) * 100;
     const y = (responseTime: number) => 100 - (responseTime / top) * 100;
-    const lines = connectedParts(parts).map((line) => line.map(([index, value]) => `${x(index)} ${y(value)}`));
+    // The line goes on over the parts without a response, which the status bar tells about...
+    const points = parts.flatMap(({ responseTime }, index) =>
+        responseTime === null ? [] : [[x(index), y(responseTime)]],
+    );
+    const line = points.map((point) => point.join(' ')).join('L');
     const value = picked === undefined ? null : parts[picked].responseTime;
 
     return (
         <div className="flex gap-2 pt-2 text-[12px] leading-4 text-neutral-500 tabular-nums">
-            <div aria-hidden className="relative h-48 w-12 shrink-0">
+            <div aria-hidden className="relative h-48 w-14 shrink-0">
                 {ticks.map((tick) => (
                     <span
                         key={tick}
@@ -43,26 +48,16 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
                         {ticks.map((tick) => (
                             <path key={tick} d={`M0 ${y(tick)}H100`} className="stroke-neutral-200" />
                         ))}
-                        {lines.map((points) => (
-                            <path
-                                key={`area ${points[0]}`}
-                                d={`M${points[0].split(' ')[0]} 100L${points.join('L')}V100Z`}
-                                fill="currentColor"
-                                opacity={0.1}
-                            />
-                        ))}
-                        {lines.map((points) => (
-                            // A part on its own becomes a dot...
-                            <path
-                                key={points[0]}
-                                d={`M${points.join('L')}${points.length === 1 ? 'h0' : ''}`}
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth={points.length === 1 ? 5 : 2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        ))}
+                        <path d={`M${points[0][0]} 100L${line}V100Z`} fill="currentColor" opacity={0.1} />
+                        {/* A part on its own becomes a dot... */}
+                        <path
+                            d={`M${line}${points.length === 1 ? 'h0' : ''}`}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={points.length === 1 ? 5 : 2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        />
                         {picked !== undefined && <path d={`M${x(picked)} 0V100`} className="stroke-neutral-400" />}
                     </svg>
                     {picked !== undefined && value !== null && (
@@ -96,21 +91,9 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
 }
 
 function noResponse({ status }: Part) {
-    return status ? 'No response time' : 'Nothing recorded';
-}
+    if (!status) return 'Nothing recorded';
 
-/** Splits the parts where there's no response time, so the line doesn't hide it. */
-function connectedParts(parts: Part[]) {
-    const lines: [index: number, value: number][][] = [];
-
-    parts.forEach(({ responseTime }, index) => {
-        if (responseTime === null) return;
-
-        if (index === 0 || parts[index - 1].responseTime === null) lines.push([]);
-        lines[lines.length - 1].push([index, responseTime]);
-    });
-
-    return lines;
+    return status === 'up' || status === 'partial' ? 'No response time' : statusLabels[status];
 }
 
 /** Up to 5 round numbers from 0, of which the last is at least the maximum. */

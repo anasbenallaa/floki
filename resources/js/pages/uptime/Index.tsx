@@ -196,7 +196,7 @@ function MonitorRow({ id, name, type, address, status, recent, dayUptime }: Moni
                 <span className="w-30 max-sm:hidden lg:w-45">
                     <RecentStatuses statuses={recent} />
                 </span>
-                <span className="w-16 text-right tabular-nums max-sm:hidden">
+                <span className="w-16 text-right tabular-nums max-lg:hidden">
                     <span className="block text-neutral-500">24 hours</span>
                     <span className="block text-neutral-950">{formatUptime(dayUptime)}</span>
                 </span>

@@ -82,6 +82,11 @@ func parseMonitors(metrics string) ([]Monitor, error) {
 
 	monitors := []Monitor{}
 	for _, monitor := range found {
+		// For a check that failed, it's the time until Uptime Kuma gave up...
+		if monitor.Status != Up {
+			monitor.ResponseTime = nil
+		}
+
 		// A group only repeats the status of its monitors...
 		if monitor.Status != "" && monitor.Type != "group" {
 			monitors = append(monitors, *monitor)

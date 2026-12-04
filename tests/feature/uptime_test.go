@@ -25,7 +25,8 @@ monitor_response_time_seconds{monitor_id="1",monitor_name="Shop \"main\" {site}"
 # HELP monitor_response_time Monitor Response Time (ms)
 # TYPE monitor_response_time gauge
 monitor_response_time{monitor_id="1",monitor_name="Shop \"main\" {site}",monitor_type="http",monitor_url="https://me:secret@shop.example.com/health/?token=secret",monitor_hostname="null",monitor_port="null"} 42
-monitor_response_time{monitor_id="2",monitor_name="Server",monitor_type="port",monitor_url="null",monitor_hostname="10.0.0.1",monitor_port="22"} -1
+monitor_response_time{monitor_id="2",monitor_name="Server",monitor_type="port",monitor_url="null",monitor_hostname="10.0.0.1",monitor_port="22"} 10007
+monitor_response_time{monitor_id="5",monitor_name="Mail",monitor_type="ping",monitor_url="null",monitor_hostname="mail.example.com",monitor_port="null"} -1
 
 # HELP monitor_status Monitor Status (1 = UP, 0= DOWN, 2= PENDING, 3= MAINTENANCE)
 # TYPE monitor_status gauge

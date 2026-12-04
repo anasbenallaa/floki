@@ -107,6 +107,7 @@ func TestAMonitorHasAHistory(t *testing.T) {
 
 	changed := func(c *models.MonitorCheck) { c.Changed = true }
 	createCheck(client, noon.Add(-2*time.Hour), uptimekuma.Up, changed)
+	createCheck(client, noon.Add(-2*time.Minute), uptimekuma.Down, func(c *models.MonitorCheck) { c.ResponseTime = nil })
 	createCheck(client, noon, uptimekuma.Up, nil)
 	createCheck(client, noon.Add(30*time.Second), uptimekuma.Down, func(c *models.MonitorCheck) { c.Changed, c.ResponseTime = true, nil })
 	createCheck(client, noon.Add(time.Minute), uptimekuma.Up, changed)
@@ -122,8 +123,9 @@ func TestAMonitorHasAHistory(t *testing.T) {
 		AssertProp("period", "hour").
 		AssertProp("history.partLength", 60).
 		AssertPropMissing("history.parts.60").
+		AssertProp("history.parts.56", map[string]any{"startsAt": noon.Add(-2 * time.Minute), "status": "down", "uptime": 0, "responseTime": nil}).
 		AssertProp("history.parts.57", map[string]any{"startsAt": noon.Add(-time.Minute), "status": "", "uptime": nil, "responseTime": nil}).
-		AssertProp("history.parts.58", map[string]any{"startsAt": noon, "status": "down", "uptime": 0.5, "responseTime": 10}).
+		AssertProp("history.parts.58", map[string]any{"startsAt": noon, "status": "partial", "uptime": 0.5, "responseTime": 10}).
 		AssertProp("history.parts.59", map[string]any{"startsAt": noon.Add(time.Minute), "status": "up", "uptime": 1, "responseTime": 15}).
 		AssertProp("history.changes", []map[string]any{
 			{"status": "up", "at": noon.Add(time.Minute), "until": nil},
@@ -133,19 +135,22 @@ func TestAMonitorHasAHistory(t *testing.T) {
 
 	page.LoadDeferredProps().
 		AssertProp("uptime.monitors.0.recent.29", "maintenance").
-		AssertProp("uptime.monitors.3.recent.28", "").
-		AssertProp("uptime.monitors.3.recent.29", "down")
+		AssertProp("uptime.monitors.3.recent.27", "").
+		AssertProp("uptime.monitors.3.recent.28", "down").
+		AssertProp("uptime.monitors.3.recent.29", "partial")
 
 	client.ActingAs(&user).Get("/uptime/http/1?period=day").
 		AssertProp("period", "day").
 		AssertPropMissing("history.parts.48").
 		AssertProp("history.parts.43.status", "up").
 		AssertProp("history.parts.44.status", "").
-		AssertProp("history.parts.47.status", "down")
+		AssertProp("history.parts.46.status", "down").
+		AssertProp("history.parts.47.status", "partial")
 
 	client.ActingAs(&user).Get("/uptime/http/1?period=week").
 		AssertPropMissing("history.parts.56").
-		AssertProp("history.parts.54.status", "up").
+		AssertProp("history.parts.53.status", "").
+		AssertProp("history.parts.54.status", "partial").
 		AssertProp("history.parts.55.uptime", 0.75)
 
 	client.ActingAs(&user).Get("/uptime/http/1?period=century").AssertProp("period", "hour")

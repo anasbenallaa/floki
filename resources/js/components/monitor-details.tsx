@@ -79,7 +79,11 @@ export function MonitorDetails({ monitor, period, history, checkedAt }: Props) {
                 </dl>
             </Card>
             <Card heading="Response time">
-                <ResponseChart parts={history.parts} partLength={history.partLength} />
+                {history.parts.some(({ responseTime }) => responseTime !== null) ? (
+                    <ResponseChart parts={history.parts} partLength={history.partLength} />
+                ) : (
+                    <Text color="subdued">There were no responses in this period.</Text>
+                )}
             </Card>
             <Changes changes={history.changes} now={checkedAt} />
         </BlockStack>

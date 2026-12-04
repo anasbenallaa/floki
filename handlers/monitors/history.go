@@ -32,9 +32,12 @@ func (p period) start(ctx context.Context) time.Time {
 	return date.Now(ctx).Truncate(p.length).Add(-time.Duration(p.parts-1) * p.length)
 }
 
+// partial is the status of a part in which a monitor was down, but not all the time.
+const partial uptimekuma.Status = "partial"
+
 type part struct {
 	StartsAt time.Time `json:"startsAt"`
-	// Status is the worst one, or empty when nothing was recorded.
+	// Status is the worst one, partial, or empty when nothing was recorded.
 	Status       uptimekuma.Status `json:"status"`
 	Uptime       *float64          `json:"uptime"`
 	ResponseTime *float64          `json:"responseTime"`
@@ -104,8 +107,13 @@ func findParts(ctx context.Context, shown period, monitors ...string) (map[strin
 		}
 	}
 	for _, row := range rows {
+		status := uptimekuma.Attention[row.Attention]
+		if status == uptimekuma.Down && row.Uptime > 0 {
+			status = partial
+		}
+
 		if i := int(row.StartsAt.Sub(start) / shown.length); i < shown.parts {
-			parts[row.Monitor][i] = part{row.StartsAt, uptimekuma.Attention[row.Attention], &row.Uptime, row.ResponseTime}
+			parts[row.Monitor][i] = part{row.StartsAt, status, &row.Uptime, row.ResponseTime}
 		}
 	}
 

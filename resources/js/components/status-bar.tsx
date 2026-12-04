@@ -1,16 +1,16 @@
 import { PartTooltip } from '@/components/part-tooltip';
 import { statusColors } from '@/components/status-dot';
 import { partTime, usePickedPart } from '@/lib/parts';
-import { formatUptime, type History, type Part, type Status, statusLabels } from '@/lib/uptime';
+import { formatUptime, type History, type Part, type PartStatus, statusLabels } from '@/lib/uptime';
 
-const color = (status: Status | '') => (status ? statusColors[status] : 'bg-neutral-200');
+const colors: Record<PartStatus, string> = { ...statusColors, partial: 'bg-amber-500', '': 'bg-neutral-200' };
 
 /** The latest statuses, as many as there's room for. */
-export function RecentStatuses({ statuses }: { statuses: (Status | '')[] }) {
+export function RecentStatuses({ statuses }: { statuses: PartStatus[] }) {
     return (
         <span aria-hidden className="flex h-4.5 justify-end gap-0.5 overflow-hidden">
             {statuses.map((status, index) => (
-                <span key={index} className={`w-1 shrink-0 rounded-full ${color(status)}`} />
+                <span key={index} className={`w-1 shrink-0 rounded-full ${colors[status]}`} />
             ))}
         </span>
     );
@@ -24,9 +24,9 @@ export function StatusBar({ parts, partLength }: Pick<History, 'parts' | 'partLe
             {parts.map((part, index) => (
                 <span
                     key={part.startsAt}
-                    className={`flex flex-1 justify-center px-px transition-opacity sm:px-0.5 ${picked === undefined || picked === index ? '' : 'opacity-50'}`}
+                    className={`flex flex-1 justify-center px-px transition-opacity lg:px-0.5 ${picked === undefined || picked === index ? '' : 'opacity-50'}`}
                 >
-                    <span className={`w-full max-w-2.5 rounded-full ${color(part.status)}`} />
+                    <span className={`w-full max-w-2.5 rounded-full ${colors[part.status]}`} />
                 </span>
             ))}
             {picked !== undefined && (
@@ -43,7 +43,7 @@ export function StatusBar({ parts, partLength }: Pick<History, 'parts' | 'partLe
 
 function describe({ status, uptime }: Part) {
     if (!status) return 'Nothing recorded';
-    if (status === 'up' || uptime === 0 || uptime === 1) return statusLabels[status];
+    if (status === 'partial') return `${formatUptime(uptime)} up`;
 
-    return `${statusLabels[status]}, ${formatUptime(uptime)} up`;
+    return statusLabels[status];
 }

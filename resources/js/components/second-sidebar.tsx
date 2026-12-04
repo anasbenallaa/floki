@@ -41,7 +41,7 @@ export function SecondSidebar({ open, heading, backTo, children }: Props) {
 /** Goes in a section with the class group/section. */
 export function SidebarHeading({ children }: { children: ReactNode }) {
     return (
-        <h3 className="truncate border-[#202020] px-0.5 pt-2.75 pb-2.5 leading-5 font-medium group-not-first/section:mt-2.75 group-not-first/section:border-t">
+        <h3 className="truncate px-0.5 pt-2.75 pb-2.5 leading-5 font-medium group-not-first/section:mt-2.75">
             {children}
         </h3>
     );

@@ -11,8 +11,8 @@ export interface Monitor {
     dayUptime: number | null;
     monthUptime: number | null;
     yearUptime: number | null;
-    /** The statuses of the last hour, which are empty for when nothing was recorded. */
-    recent: (Status | '')[];
+    /** The last hour. */
+    recent: PartStatus[];
 }
 
 /** The monitors come with the ones that need attention first. */
@@ -22,10 +22,13 @@ export interface Uptime {
     checkedAt: string;
 }
 
+/** The worst status, partial when it was down for only some of the time, or empty when nothing was recorded. */
+export type PartStatus = Status | 'partial' | '';
+
 /** A part of the period that the history of a monitor covers. */
 export interface Part {
     startsAt: string;
-    status: Status | '';
+    status: PartStatus;
     uptime: number | null;
     responseTime: number | null;
 }
