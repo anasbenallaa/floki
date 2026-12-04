@@ -97,7 +97,12 @@ export function AppSidebar({ inSettings, onSearch }: Props) {
             <div className="flex min-h-0 flex-1 flex-col gap-px transition-opacity group-has-[.settings-search:focus]/sidebars:opacity-60">
                 {mainPages.map(({ label, href, icon }) => (
                     <SidebarTooltip key={href} label={label} disabled={!collapsed}>
-                        <SidebarLink label={label} href={href} icon={icon} active={path === href} />
+                        <SidebarLink
+                            label={label}
+                            href={href}
+                            icon={icon}
+                            active={path === href || path.startsWith(`${href}/`)}
+                        />
                     </SidebarTooltip>
                 ))}
             </div>

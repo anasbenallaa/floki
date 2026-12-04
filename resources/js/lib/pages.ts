@@ -17,7 +17,10 @@ interface SettingsSection {
     pages: AppPage[];
 }
 
-export const mainPages: AppPage[] = [{ label: 'Home', href: '/dashboard', icon: 'home' }];
+export const mainPages: AppPage[] = [
+    { label: 'Home', href: '/dashboard', icon: 'home' },
+    { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
+];
 
 export const settingsSections: SettingsSection[] = [
     {

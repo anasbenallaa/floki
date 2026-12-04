@@ -15,15 +15,18 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/documents"
 	"app/handlers/llc"
+	"app/handlers/logins"
 	"app/handlers/organizationfiles"
 	"app/handlers/passkeylogins"
 	"app/handlers/passkeys"
+	"app/handlers/passkeyunlocks"
 	"app/handlers/passwordresets"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
 	"app/handlers/selfemployed"
 	"app/handlers/sessions"
+	"app/handlers/vaultunlocks"
 	"app/handlers/verification"
 )
 
@@ -75,6 +78,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+
+		route.Get("/vault", logins.Index).Name("vault.index")
+		route.Post("/vault/unlock", vaultunlocks.Store).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("vault-unlock"))
+		route.Post("/vault/unlock/passkey/options", passkeyunlocks.Create).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("passkey-unlock-options"))
+		route.Post("/vault/unlock/passkey", passkeyunlocks.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("passkey-unlock"))
+		route.Post("/vault/logins", logins.Store)
+		// The page holds a password, which browsers shouldn't keep on disk...
+		route.Get("/vault/logins/{login}", logins.Show).Name("logins.show").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Patch("/vault/logins/{login}", logins.Update)
+		route.Delete("/vault/logins/{login}", logins.Destroy)
 
 		route.Get("/settings/passkeys", passkeys.Index).Name("passkeys.index")
 		route.Post("/settings/passkeys/options", passkeys.Create).

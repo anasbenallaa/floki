@@ -25,6 +25,7 @@ type User struct {
 	Passkeys      []Passkey      `json:"-" model:"has_many"`
 	Alerts        []Alert        `json:"-" model:"has_many"`
 	Organizations []Organization `json:"-" model:"has_many"`
+	Logins        []Login        `json:"-" model:"has_many"`
 }
 
 func (u User) MailAddress() mail.Address {
