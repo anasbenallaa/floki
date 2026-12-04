@@ -42,6 +42,57 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
+/* Pages fade into each other, while the sidebars stay live beside them. */
+:root {
+    view-transition-name: none;
+}
+
+.page {
+    view-transition-name: page;
+}
+
+::view-transition {
+    pointer-events: none;
+}
+
+/* It follows the page while a sidebar opens or closes, instead of moving on its own... */
+::view-transition-group(page) {
+    overflow: clip;
+    border-radius: 16px;
+    background: white;
+    animation-name: none;
+
+    @media (width < 48rem) {
+        border-radius: 16px 16px 0 0;
+    }
+}
+
+::view-transition-old(page) {
+    inline-size: auto;
+    animation-duration: 100ms;
+}
+
+/* It waits a moment, so the texts of both pages don't mix... */
+::view-transition-new(page) {
+    inline-size: auto;
+    animation-duration: 200ms;
+    animation-delay: 50ms;
+    animation-timing-function: ease-out;
+}
+
+/* Without a page on the other side, there's nothing to fade... */
+::view-transition-old(page):only-child,
+::view-transition-new(page):only-child {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(page),
+    ::view-transition-new(page) {
+        animation: none;
+    }
+}
+
 /* The alerts panel rises out of the bell and sinks back into it. On phones, the bell is above it. */
 #alerts {
     --slide: 32px;

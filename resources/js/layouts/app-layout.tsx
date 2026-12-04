@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
             <div
                 scroll-region=""
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-t-2xl bg-white md:my-1 md:mr-1 md:rounded-2xl"
+                className="page min-h-0 min-w-0 flex-1 overflow-y-auto rounded-t-2xl bg-white md:my-1 md:mr-1 md:rounded-2xl"
             >
                 <SaveBar>{children}</SaveBar>
             </div>

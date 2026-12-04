@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import EditorLayout from '@/layouts/editor-layout';
 import { openLinksWithInertia } from '@/lib/links';
+import { fadeBetweenPages } from '@/lib/page-transitions';
 
 void createInertiaApp({
     serverHead: true,
@@ -15,6 +16,7 @@ void createInertiaApp({
 
         return AppLayout;
     },
+    defaults: { visitOptions: fadeBetweenPages },
     progress: {
         color: '#F53003',
     },
