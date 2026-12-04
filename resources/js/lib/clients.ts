@@ -1,8 +1,11 @@
 export type ClientType = 'individual' | 'company';
 
+export type ClientStatus = (typeof clientStatuses)[number]['value'];
+
 export interface Client {
     id: number;
     type: ClientType;
+    status: ClientStatus;
     name: string;
     country: string;
     /** The ones that are filled in. */
@@ -13,6 +16,7 @@ export interface Client {
     city: string | null;
     state: string | null;
     zip_code: string | null;
+    created_at: string;
 }
 
 /** A number that some clients have, like the one of their identity card. */
@@ -30,14 +34,22 @@ export const clientTypes = [
     { value: 'company', label: 'Company', icon: 'store' },
 ] as const;
 
+export const clientStatuses = [
+    { value: 'active', label: 'Active', tone: 'success' },
+    { value: 'flagged', label: 'Red flag', tone: 'critical' },
+    { value: 'inactive', label: 'Inactive', tone: 'warning' },
+    { value: 'archived', label: 'Archived', tone: 'neutral' },
+] as const;
+
 export type ClientData = ReturnType<typeof clientData>;
 
-/** What a form starts with, where a new client is a person in Morocco. */
+/** What a form starts with, where a new client is an active one and a person in Morocco. */
 export function clientData(regions: ClientRegion[], client?: Client) {
     const identifiers = regions.flatMap(({ individual, company }) => [...individual, ...company]);
 
     return {
         type: client?.type ?? 'individual',
+        status: client?.status ?? 'active',
         name: client?.name ?? '',
         country: client?.country ?? 'MA',
         identifiers: Object.fromEntries(identifiers.map(({ key }) => [key, client?.identifiers[key] ?? ''])),

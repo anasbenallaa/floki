@@ -2,8 +2,11 @@ import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 
 import type { Part } from '@/lib/uptime';
 
-/** Lets the pointer and the arrow keys pick one of the parts that fill an element from left to right. */
-export function usePickedPart(parts: Part[]) {
+/**
+ * Lets the pointer and the arrow keys pick one of the parts that fill an element from left to right, or whichever the
+ * position means, from 0 to 1.
+ */
+export function usePickedPart(parts: unknown[], indexAt = (position: number) => Math.floor(position * parts.length)) {
     const [picked, setPicked] = useState<number>();
     const clear = () => setPicked(undefined);
     const pick = (index: number) => setPicked(Math.min(Math.max(index, 0), parts.length - 1));
@@ -11,7 +14,7 @@ export function usePickedPart(parts: Part[]) {
     function point(event: PointerEvent<HTMLElement>) {
         const { left, width } = event.currentTarget.getBoundingClientRect();
 
-        pick(Math.floor(((event.clientX - left) / width) * parts.length));
+        pick(indexAt((event.clientX - left) / width));
     }
 
     return {

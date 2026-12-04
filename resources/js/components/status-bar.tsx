@@ -32,8 +32,7 @@ export function StatusBar({ parts, partLength }: Pick<History, 'parts' | 'partLe
             {picked !== undefined && (
                 <PartTooltip
                     position={(picked + 0.5) / parts.length}
-                    value={describe(parts[picked])}
-                    time={partTime(parts[picked], partLength)}
+                    lines={[{ value: describe(parts[picked]), time: partTime(parts[picked], partLength) }]}
                     below
                 />
             )}

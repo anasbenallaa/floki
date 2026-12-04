@@ -1,4 +1,5 @@
 import { PartTooltip } from '@/components/part-tooltip';
+import { type CurvePoint, curvePath, ticksBetween, toCurve } from '@/lib/curves';
 import { partTime, usePickedPart } from '@/lib/parts';
 import { formatResponseTime, type History, type Part, statusLabels } from '@/lib/uptime';
 
@@ -9,7 +10,7 @@ const day = 24 * hour;
 /** At least one of the parts needs a response time. */
 export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'partLength'>) {
     const { picked, picking } = usePickedPart(parts);
-    const ticks = ticksUpTo(Math.max(4, ...parts.map(({ responseTime }) => responseTime ?? 0)));
+    const ticks = ticksBetween(0, Math.max(4, ...parts.map(({ responseTime }) => responseTime ?? 0)));
     const top = ticks[ticks.length - 1];
     const x = (index: number) => ((index + 0.5) / parts.length) * 100;
     const y = (responseTime: number) => 100 - (responseTime / top) * 100;
@@ -17,8 +18,7 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
         color: down ? 'text-red-600' : 'text-blue-600',
         start: x(points[0].index),
         end: x(points[points.length - 1].index),
-        path: points.map((point, i) => curveTo(point, points[i - 1], x, y)).join(''),
-        // A part on its own becomes a dot...
+        path: curvePath(points, x, y),
         isDot: points.length === 1,
     }));
     const value = picked === undefined ? null : parts[picked].responseTime;
@@ -54,7 +54,7 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
                         {lines.map(({ color, start, end, path }) => (
                             <path
                                 key={start}
-                                d={`M${start} 100L${path}L${end} 100Z`}
+                                d={`${path}L${end} 100H${start}Z`}
                                 fill="currentColor"
                                 opacity={0.1}
                                 className={color}
@@ -63,7 +63,7 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
                         {lines.map(({ color, start, path, isDot }) => (
                             <path
                                 key={start}
-                                d={`M${path}${isDot ? 'h0' : ''}`}
+                                d={path}
                                 fill="none"
                                 stroke="currentColor"
                                 strokeWidth={isDot ? 5 : 2}
@@ -83,8 +83,12 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
                     {picked !== undefined && (
                         <PartTooltip
                             position={x(picked) / 100}
-                            value={value === null ? noResponse(parts[picked]) : formatResponseTime(value)}
-                            time={partTime(parts[picked], partLength)}
+                            lines={[
+                                {
+                                    value: value === null ? noResponse(parts[picked]) : formatResponseTime(value),
+                                    time: partTime(parts[picked], partLength),
+                                },
+                            ]}
                         />
                     )}
                 </div>
@@ -104,19 +108,13 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
     );
 }
 
-interface Point {
-    index: number;
-    value: number;
-    slope: number;
-}
-
 interface Line {
     down: boolean;
-    points: Point[];
+    points: CurvePoint[];
 }
 
-/** The responses, with how steep a curve through all of them is at each. */
-function toPoints(parts: Part[]): Point[] {
+/** The responses, which a curve goes through. */
+function toPoints(parts: Part[]) {
     const first = parts.findIndex(({ responseTime }) => responseTime !== null);
     const last = parts.findLastIndex(({ responseTime }) => responseTime !== null);
 
@@ -128,31 +126,11 @@ function toPoints(parts: Part[]): Point[] {
         return value === null ? [] : [{ index, value }];
     });
 
-    const slopes = points.slice(1).map(({ index, value }, i) => (value - points[i].value) / (index - points[i].index));
-
-    return points.map((point, i) => {
-        const before = slopes[i - 1] ?? slopes[i] ?? 0;
-        const after = slopes[i] ?? before;
-
-        // It's level at the peaks, and their harmonic mean elsewhere, so it never goes beyond the responses...
-        return { ...point, slope: before * after > 0 ? (2 * before * after) / (before + after) : 0 };
-    });
-}
-
-type Scale = (value: number) => number;
-
-function curveTo({ index, value, slope }: Point, previous: Point | undefined, x: Scale, y: Scale) {
-    if (!previous) return `${x(index)} ${y(value)}`;
-
-    const third = (index - previous.index) / 3;
-    const leaving = `${x(previous.index + third)} ${y(previous.value + previous.slope * third)}`;
-    const arriving = `${x(index - third)} ${y(value - slope * third)}`;
-
-    return `C${leaving} ${arriving} ${x(index)} ${y(value)}`;
+    return toCurve(points);
 }
 
 /** Connects the points, with lines of their own for when the monitor was down in between. */
-function splitByDowntime(parts: Part[], points: Point[]) {
+function splitByDowntime(parts: Part[], points: CurvePoint[]) {
     const lines: Line[] = [{ down: false, points: points.slice(0, 1) }];
 
     points.slice(1).forEach((point, i) => {
@@ -172,14 +150,6 @@ function noResponse({ status }: Part) {
     if (!status) return 'Nothing recorded';
 
     return status === 'up' || status === 'partial' ? 'No response time' : statusLabels[status];
-}
-
-/** Up to 5 round numbers from 0, of which the last is at least the maximum. */
-function ticksUpTo(maximum: number) {
-    const magnitude = 10 ** Math.floor(Math.log10(maximum / 4));
-    const step = [1, 2, 5, 10].map((factor) => factor * magnitude).find((step) => step * 4 >= maximum) ?? maximum;
-
-    return Array.from({ length: Math.ceil(maximum / step) + 1 }, (_, index) => index * step);
 }
 
 /** Labels the parts in which a round time starts, except at the sides, where there's no room. */

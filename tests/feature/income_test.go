@@ -186,6 +186,34 @@ func TestEveryQuarterHasWhatItCosts(t *testing.T) {
 		AssertProp("books.quarters.3.due_on", "2027-01-31")
 }
 
+func TestAYearIsComparedWithTheOneBefore(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	client.TravelTo(time.Date(2027, 5, 10, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	createIncome(client, &organization, "2026-02-01", 1_000_000)
+	createIncome(client, &organization, "2026-05-10", 2_000_000)
+	createIncome(client, &organization, "2026-05-11", 500_000)
+	createIncome(client, &organization, "2026-12-31", 300_000)
+	createIncome(client, &organization, "2027-01-01", 900_000)
+
+	browser.Get("/income/self-employed/2027").
+		AssertProp("books.before.months", []int64{0, 1_000_000, 0, 0, 2_500_000, 0, 0, 0, 0, 0, 0, 300_000}).
+		AssertProp("books.before.quarters.1.revenue", 2_500_000).
+		AssertProp("books.before.quarters.3.revenue", 300_000).
+		AssertProp("books.before.soFar.0.revenue", 1_000_000).
+		AssertProp("books.before.soFar.1.revenue", 2_000_000).
+		AssertProp("books.before.soFar.1.tax", 20_000).
+		AssertProp("books.before.soFar.3.revenue", 0)
+	browser.Get("/income/self-employed/2026").AssertProp("books.before", nil)
+
+	// A year that's over is compared with all of the one before...
+	client.TravelTo(time.Date(2028, 2, 1, 12, 0, 0, 0, time.UTC))
+	browser.Get("/income/self-employed/2027").AssertProp("books.before.soFar.3.revenue", 300_000)
+}
+
 func TestTheContributionGoesByTheTaxOfTheQuarter(t *testing.T) {
 	for _, test := range []struct{ revenue, tax, cnss int64 }{
 		{1, 0, 300_00},

@@ -14,6 +14,7 @@ import (
 	"app/handlers/alerts"
 	"app/handlers/avatars"
 	"app/handlers/clients"
+	"app/handlers/clientstatuses"
 	"app/handlers/dashboard"
 	"app/handlers/declarations"
 	"app/handlers/defaultinvoicedesigns"
@@ -22,6 +23,7 @@ import (
 	"app/handlers/incomes"
 	"app/handlers/invoicedesigns"
 	"app/handlers/invoiceimages"
+	"app/handlers/invoices"
 	"app/handlers/llc"
 	"app/handlers/loanpayments"
 	"app/handlers/loans"
@@ -100,6 +102,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/clients/{client}", clients.Edit).Name("clients.edit")
 		route.Patch("/clients/{client}", clients.Update)
 		route.Delete("/clients/{client}", clients.Destroy)
+		route.Patch("/clients/statuses", clientstatuses.Update)
 
 		route.Get("/income", incomes.Index).Name("income.index")
 		route.Post("/income", incomes.Store)
@@ -108,6 +111,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
 		route.Put("/income/declarations/{year}/{quarter}", declarations.Update)
 		route.Delete("/income/declarations/{year}/{quarter}", declarations.Destroy)
+
+		route.Get("/invoices", invoices.Index).Name("invoices.index")
+		route.Get("/invoices/create", invoices.Create)
+		route.Post("/invoices", invoices.Store)
+		route.Get("/invoices/{invoice}", invoices.Edit).Name("invoices.edit")
+		route.Patch("/invoices/{invoice}", invoices.Update)
+		route.Delete("/invoices/{invoice}", invoices.Destroy)
 
 		route.Get("/expenses", expenses.Index).Name("expenses.index")
 		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")

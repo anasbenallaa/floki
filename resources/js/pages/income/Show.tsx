@@ -3,12 +3,14 @@ import { useState } from 'react';
 
 import { DeleteIncome } from '@/components/income/delete-income';
 import { IncomeDialog } from '@/components/income/income-dialog';
+import { IncomeStats } from '@/components/income/income-stats';
 import { SelfEmployedIncome } from '@/components/income/self-employed-income';
-import { OrganizationYear } from '@/components/organization-year';
 import { Page } from '@/components/page';
+import { YearBar } from '@/components/year-bar';
 import { today } from '@/lib/dates';
 import { type Books, type Income, newDayIn } from '@/lib/income';
 import type { OrganizationType } from '@/lib/invoices/invoice';
+import { organizationViews } from '@/lib/organizations';
 
 interface Props {
     organization: OrganizationType;
@@ -19,7 +21,7 @@ interface Props {
     books?: Books;
 }
 
-export default function ShowIncome({ books, ...page }: Props) {
+export default function ShowIncome({ organization, year, firstYear, lastYear, books }: Props) {
     const [dialog, setDialog] = useState<{ of: Income | string; open: boolean; key: number }>({
         of: today(),
         open: false,
@@ -39,14 +41,17 @@ export default function ShowIncome({ books, ...page }: Props) {
     return (
         <Page
             heading="Income"
+            views={organizationViews('/income', year)}
             inlineSize="large"
-            primaryAction={books && { label: 'Add income', onClick: () => add(books) }}
+            primaryAction={books && { label: 'Add income', phoneIcon: 'plus', onClick: () => add(books) }}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <OrganizationYear page="/income" {...page} />
+                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
+                    {books && <IncomeStats books={books} year={year} />}
+                </YearBar>
                 {books ? (
-                    <SelfEmployedIncome books={books} year={page.year} onAdd={open} onEdit={open} />
+                    <SelfEmployedIncome books={books} year={year} onAdd={open} onEdit={open} />
                 ) : (
                     <Card>
                         <EmptyState heading="No LLC income yet">

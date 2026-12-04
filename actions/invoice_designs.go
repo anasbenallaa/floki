@@ -10,6 +10,31 @@ import (
 	"app/models"
 )
 
+// InvoiceOrganization has what invoices can show about an organization, and the designs that they can have.
+type InvoiceOrganization struct {
+	Type          models.OrganizationType     `json:"type"`
+	Label         string                      `json:"label"`
+	LogoPath      *string                     `json:"logo_path"`
+	SignaturePath *string                     `json:"signature_path"`
+	Details       []models.OrganizationDetail `json:"details"`
+	Designs       []models.InvoiceDesign      `json:"designs"`
+}
+
+func DescribeForInvoices(ctx context.Context, organization *models.Organization) (InvoiceOrganization, error) {
+	designs, err := model.Related[models.InvoiceDesign](organization, "invoice_designs").
+		OrderByDesc("is_default").OrderBy("id").
+		Get(ctx)
+
+	return InvoiceOrganization{
+		Type:          organization.Type,
+		Label:         organization.Type.Label(),
+		LogoPath:      organization.LogoPath,
+		SignaturePath: organization.SignaturePath,
+		Details:       organization.Details(),
+		Designs:       designs,
+	}, err
+}
+
 // MakeInvoiceDesignDefault makes the design the only default one of its organization.
 func MakeInvoiceDesignDefault(ctx context.Context, design *models.InvoiceDesign) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {

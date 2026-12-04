@@ -20,6 +20,10 @@ const companyDetails: Record<OrganizationType, string> = {
 const customerDetails = '{{customer.name}}\n{{customer.address}}\n{{customer.email}}';
 const invoiceDetails = 'Invoice {{invoice.number}}\nIssued {{invoice.date}}\nDue {{invoice.due_date}}';
 const paymentDetails = 'Write how you want to be paid, like your bank and account number.';
+const anyText = 'Write something here.';
+
+/** What new blocks ask for, which isn't for customers to read. */
+export const hints = [paymentDetails, anyText];
 
 const title = (text: string, settings?: Settings): Settings => ({
     text,
@@ -62,7 +66,7 @@ export const presetsFor = (organization: OrganizationType): { heading: string; p
         heading: 'Basic',
         presets: [
             { label: 'Title', icon: 'text-title', type: 'text', settings: title('Invoice') },
-            { ...basic('text'), settings: { text: 'Write something here.' } },
+            { ...basic('text'), settings: { text: anyText } },
             basic('logo'),
             basic('divider'),
             basic('spacer'),

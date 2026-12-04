@@ -15,7 +15,9 @@ export interface Income {
     amount: number;
     tax: number;
     received_on: string;
+    /** What it was for. */
     note: string | null;
+    invoice: { id: number; number: string };
 }
 
 /** What three months bring in and cost, in cents. */
@@ -41,11 +43,21 @@ export interface IncomeClient {
     name: string;
 }
 
+interface YearBefore {
+    /** With the revenue, in cents. */
+    months: number[];
+    quarters: Quarter[];
+    /** The quarters without what came in later than on the same day as today. */
+    soFar: Quarter[];
+}
+
 export interface Books {
     /** The number of the one that's shown. */
     quarter: number;
     quarters: Quarter[];
     entries: Income[];
+    /** The last year to compare this one with, if it had any income. */
+    before: YearBefore | null;
     clients: IncomeClient[];
     revenueLimit: number;
     clientLimit: number;
@@ -69,6 +81,11 @@ export function formatMonths(quarter: Quarter) {
 export function monthOf({ received_on }: Income) {
     return Number(received_on.slice(5, 7)) - 1;
 }
+
+export const quarterOf = (day: string) => Math.ceil(Number(day.slice(5, 7)) / 3);
+
+/** The page with the quarter that a day is in. */
+export const incomeUrl = (day: string) => `/income/self-employed/${day.slice(0, 4)}?quarter=${quarterOf(day)}`;
 
 /** The day to start with for new income: today, or the first day of a time that's over. */
 export function newDayIn(first: string, last: string) {

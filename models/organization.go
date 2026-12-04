@@ -72,6 +72,7 @@ type Organization struct {
 	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many"`
 	Loans          []Loan          `json:"-" model:"has_many"`
 	Incomes        []Income        `json:"-" model:"has_many"`
+	Invoices       []Invoice       `json:"-" model:"has_many"`
 	Declarations   []Declaration   `json:"-" model:"has_many"`
 }
 

@@ -18,16 +18,17 @@ import (
 )
 
 type SaveClient struct {
-	Type        models.ClientType  `json:"type"`
-	Name        string             `json:"name"`
-	Country     string             `json:"country"`
-	Identifiers map[string]*string `json:"identifiers"`
-	Email       *string            `json:"email"`
-	Phone       *string            `json:"phone"`
-	Address     *string            `json:"address"`
-	City        *string            `json:"city"`
-	State       *string            `json:"state"`
-	ZipCode     *string            `json:"zip_code"`
+	Type        models.ClientType   `json:"type"`
+	Status      models.ClientStatus `json:"status"`
+	Name        string              `json:"name"`
+	Country     string              `json:"country"`
+	Identifiers map[string]*string  `json:"identifiers"`
+	Email       *string             `json:"email"`
+	Phone       *string             `json:"phone"`
+	Address     *string             `json:"address"`
+	City        *string             `json:"city"`
+	State       *string             `json:"state"`
+	ZipCode     *string             `json:"zip_code"`
 }
 
 func (f *SaveClient) Rules() validation.Rules {
@@ -35,6 +36,7 @@ func (f *SaveClient) Rules() validation.Rules {
 
 	return validation.For(f,
 		rule.Field(&f.Type, rule.Required, rule.In(models.ClientTypes...)),
+		rule.Field(&f.Status, rule.Required, rule.In(models.ClientStatuses...)),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Country, rule.Required, rule.Regex(`^[A-Z]{2}$`)),
 		rule.Field(&f.Identifiers, rule.Each(rule.Func(f.validateIdentifier))),
@@ -73,6 +75,7 @@ func (f *SaveClient) validateIdentifier(_ context.Context, field validation.Fiel
 
 func (f *SaveClient) fill(client *models.Client) {
 	client.Type = f.Type
+	client.Status = f.Status
 	client.Name = f.Name
 	client.Country = f.Country
 	client.Email = f.Email
@@ -171,8 +174,15 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
-		// What they paid stays, with their name...
-		_, err := model.Related[models.Income](&client, "incomes").
+		// What they paid stays, with their name, and so do their details on the invoices...
+		_, err := model.Query[models.Invoice]().
+			WhereRelationEq("income", "client_id", client.ID).
+			Update(ctx, db.Values{"saved_customer": db.NewJSON(client.Customer())})
+		if err != nil {
+			return err
+		}
+
+		_, err = model.Related[models.Income](&client, "incomes").
 			Update(ctx, db.Values{"client_id": nil, "client_name": client.Name})
 		if err != nil {
 			return err

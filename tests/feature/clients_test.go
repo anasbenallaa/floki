@@ -62,7 +62,7 @@ func TestUsersCanAddClientsFromDifferentCountries(t *testing.T) {
 
 			client.ActingAs(&user).
 				PostJSON("/clients", db.Values{
-					"type": test.kind, "name": "Atlas Studio", "country": test.country, "identifiers": test.identifiers,
+					"type": test.kind, "status": "active", "name": "Atlas Studio", "country": test.country, "identifiers": test.identifiers,
 				}).
 				AssertRedirect("/clients").
 				AssertFlash("toast", "Client saved")
@@ -87,8 +87,8 @@ func TestClientsAreChecked(t *testing.T) {
 	browser := client.ActingAs(&user)
 
 	browser.
-		PostJSON("/clients", db.Values{"type": "friend", "name": "", "country": "Morocco", "email": "atlas"}).
-		AssertInvalid("type", "name", "country", "email")
+		PostJSON("/clients", db.Values{"type": "friend", "status": "great", "name": "", "country": "Morocco", "email": "atlas"}).
+		AssertInvalid("type", "status", "name", "country", "email")
 	browser.
 		PostJSON("/clients", db.Values{
 			"type": "company", "name": "Atlas Studio", "country": "MA",
@@ -138,25 +138,50 @@ func TestUsersCanChangeAndDeleteAClient(t *testing.T) {
 
 	browser.
 		PatchJSON(path, db.Values{
-			"type": "individual", "name": "Sam Doe", "country": "US", "email": "sam@example.com", "phone": "+1 555 0100",
-			"address": "1 Main St", "city": "New York", "state": "NY", "zip_code": "10001",
+			"type": "individual", "status": "flagged", "name": "Sam Doe", "country": "US", "email": "sam@example.com",
+			"phone": "+1 555 0100", "address": "1 Main St", "city": "New York", "state": "NY", "zip_code": "10001",
 			"identifiers": map[string]string{"ice": "001234567000089"},
 		}).
 		AssertRedirect(path).
 		AssertFlash("toast", "Client saved")
 	client.AssertDatabaseHas("clients", db.Values{
-		"id": saved.ID, "type": "individual", "name": "Sam Doe", "country": "US", "email": "sam@example.com",
+		"id": saved.ID, "type": "individual", "status": "flagged", "name": "Sam Doe", "country": "US", "email": "sam@example.com",
 		"phone": "+1 555 0100", "address": "1 Main St", "city": "New York", "state": "NY", "zip_code": "10001",
 	})
 	browser.Get(path).AssertProp("client.identifiers", map[string]any{})
 
 	// Only America has states...
-	browser.PatchJSON(path, db.Values{"type": "individual", "name": "Sam Doe", "country": "FR", "state": "NY"}).
+	browser.
+		PatchJSON(path, db.Values{"type": "individual", "status": "active", "name": "Sam Doe", "country": "FR", "state": "NY"}).
 		AssertRedirect(path)
 	client.AssertDatabaseHas("clients", db.Values{"id": saved.ID, "country": "FR", "state": nil})
 
 	browser.Delete(path).AssertRedirect("/clients").AssertFlash("toast", "Client deleted")
 	client.AssertModelMissing(&saved)
+}
+
+func TestSeveralClientsCanGetAStatus(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	saved := client.CreateMany(3, factories.Client.For("user", &user))
+	theirs := client.Create(factories.Client.For("user", factories.User))
+	browser := client.ActingAs(&user)
+
+	browser.
+		PatchJSON("/clients/statuses", map[string]any{
+			"clients": []int64{saved[0].ID, saved[1].ID, theirs.ID}, "status": "archived",
+		}).
+		AssertRedirect("/clients").
+		AssertFlash("toast", "Clients saved")
+
+	for id, status := range map[int64]string{
+		saved[0].ID: "archived", saved[1].ID: "archived", saved[2].ID: "active", theirs.ID: "active",
+	} {
+		client.AssertDatabaseHas("clients", db.Values{"id": id, "status": status})
+	}
+
+	browser.PatchJSON("/clients/statuses", map[string]any{"clients": []int64{}, "status": "gone"}).
+		AssertInvalid("clients", "status")
 }
 
 func TestUsersCannotReachTheClientsOfOthers(t *testing.T) {
@@ -180,6 +205,10 @@ func TestSearchFindsClients(t *testing.T) {
 		c.City = new("Rabat")
 		c.Identifiers.V["ice"] = "001234567000089"
 	})
+	client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+		c.Name = "Zellige"
+		c.Status = models.FlaggedClient
+	})
 	client.Create(factories.Client.For("user", factories.User), func(c *models.Client) { c.Name = "Atlas Shop" })
 	browser := client.ActingAs(&user)
 
@@ -187,6 +216,7 @@ func TestSearchFindsClients(t *testing.T) {
 		assertFinds(t, browser, text, "Clients: Atlas Studio, Company, Morocco")
 	}
 	assertFinds(t, browser, "atlas paris")
+	assertFinds(t, browser, "red flag", "Clients: Zellige, Company, Morocco, Red flag")
 
 	browser.GetJSON("/search?q=atlas").AssertJSONPath("5.entries.0.url", fmt.Sprintf("/clients/%d", saved.ID))
 }

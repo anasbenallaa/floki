@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { ClientFields } from '@/components/client-fields';
-import { DeleteClient } from '@/components/delete-client';
+import { ClientFields } from '@/components/clients/client-fields';
+import { DeleteClient } from '@/components/clients/delete-client';
 import { EditForm } from '@/components/edit-form';
 import { Page } from '@/components/page';
 import { type Client, type ClientData, clientData, type ClientRegion } from '@/lib/clients';
@@ -25,7 +25,7 @@ export default function EditClient({ client, regions }: { client: Client; region
         <Page
             heading={client.name}
             inlineSize="small"
-            secondaryActions={[{ label: 'Delete', onClick: () => setDeleting(true) }]}
+            secondaryActions={[{ label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) }]}
         >
             <EditForm form={form} onSave={save}>
                 <ClientFields form={form} regions={regions} />

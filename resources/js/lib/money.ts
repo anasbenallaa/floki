@@ -24,6 +24,13 @@ export function formatAmount(amount: number) {
         .replace('-', '−');
 }
 
+/** Writes amounts in a few digits, like MAD 36.4K. */
+export function formatShortMoney(amount: number, currency: string) {
+    return (amount / 100)
+        .toLocaleString('en-US', { style: 'currency', currency, notation: 'compact', maximumSignificantDigits: 3 })
+        .replace('-', '−');
+}
+
 export function formatMoney(amount: number, currency: string) {
     return (amount / 100).toLocaleString('en-US', { style: 'currency', currency }).replace('-', '−');
 }

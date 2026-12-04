@@ -1,105 +1,93 @@
-import { Avatar, Card, EmptyState, Link, SearchField, Segment, Table } from '@xco-agency/corex-ui';
+import { Card, EmptyState } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { ClientTable } from '@/components/clients/client-table';
+import { ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
-import { type Client, type ClientType, clientTypes } from '@/lib/clients';
+import { type ClientColumn, clientColumns, type ClientView, compareClients, findClients } from '@/lib/client-list';
+import { type Client, clientStatuses } from '@/lib/clients';
 import { countryName } from '@/lib/countries';
-import { initials } from '@/lib/initials';
-import { hasWords } from '@/lib/search';
+import { type ListSort, sortList, useColumns } from '@/lib/lists';
+import { useSaved } from '@/lib/use-saved';
 
-const filters = [
-    { value: 'all', label: 'All' },
-    { value: 'individual', label: 'Individuals' },
-    { value: 'company', label: 'Companies' },
-] satisfies { value: ClientType | 'all'; label: string }[];
+const tabs = [
+    { id: 'all', label: 'All' },
+    { id: 'individual', label: 'Individuals' },
+    { id: 'company', label: 'Companies' },
+] satisfies { id: ClientView['tab']; label: string }[];
 
-const typeLabels = Object.fromEntries(clientTypes.map(({ value, label }) => [value, label]));
+const everyone: ClientView = { tab: 'all', search: '', filters: [] };
 
 export default function Clients({ clients }: { clients: Client[] }) {
-    const [type, setType] = useState<ClientType | 'all'>('all');
-    const [search, setSearch] = useState('');
-    const found = clients.filter(
-        (client) =>
-            (type === 'all' || client.type === type) &&
-            hasWords(search, [
-                client.name,
-                client.email,
-                client.phone,
-                client.city,
-                countryName(client.country),
-                ...Object.values(client.identifiers),
-            ]),
-    );
-
     return (
-        <Page heading="Clients" primaryAction={{ label: 'New client', href: '/clients/create' }}>
-            <Card padding={clients.length === 0 ? undefined : 'none'}>
+        <Page heading="Clients" inlineSize="large" primaryAction={{ label: 'New client', href: '/clients/create' }}>
+            {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
+            <div className="flex flex-col gap-2 max-md:pt-2 md:pr-3">
                 {clients.length === 0 ? (
-                    <EmptyState heading="No clients yet">
-                        Add the people and companies you work for, with the details that their invoices need.
-                    </EmptyState>
+                    <Card>
+                        <EmptyState heading="No clients yet">
+                            Add the people and companies you work for, with the details that their invoices need.
+                        </EmptyState>
+                    </Card>
                 ) : (
-                    <>
-                        <div className="flex items-center gap-3 px-3 pt-3 max-sm:flex-col max-sm:items-stretch">
-                            <Segment
-                                accessibilityLabel="Client type"
-                                options={filters}
-                                value={type}
-                                onChange={setType}
-                            />
-                            <div className="flex-1">
-                                <SearchField
-                                    label="Search clients"
-                                    labelAccessibilityVisibility="exclusive"
-                                    placeholder="Search clients"
-                                    value={search}
-                                    onChange={setSearch}
-                                />
-                            </div>
-                        </div>
-                        {found.length === 0 ? (
-                            <EmptyState heading="No clients found">Try another name, city or number.</EmptyState>
-                        ) : (
-                            <ClientTable clients={found} />
-                        )}
-                    </>
+                    <ClientList clients={clients} />
                 )}
-            </Card>
+            </div>
         </Page>
     );
 }
 
-function ClientTable({ clients }: { clients: Client[] }) {
+function ClientList({ clients }: { clients: Client[] }) {
+    const [view, setView] = useState(everyone);
+    const [sort, setSort] = useState<ListSort<ClientColumn>>({ key: 'client', direction: 'ascending' });
+    const [columns, setColumns] = useColumns('client-columns', clientColumns);
+    const [hidesArchived, setHidesArchived] = useSaved('archived-clients-hidden', false);
+
     return (
-        <Table>
-            <Table.HeaderRow>
-                <Table.HeaderCell listSlot="primary">Client</Table.HeaderCell>
-                <Table.HeaderCell listSlot="inline">Type</Table.HeaderCell>
-                <Table.HeaderCell listSlot="inline">Country</Table.HeaderCell>
-                <Table.HeaderCell listSlot="secondary">Email</Table.HeaderCell>
-            </Table.HeaderRow>
-            <Table.Body>
-                {clients.map(({ id, type, name, country, email }) => (
-                    <Table.Row key={id} clickDelegate={`client-${id}`}>
-                        <Table.Cell>
-                            <div className="flex items-center gap-3">
-                                <Avatar name={name} initials={initials(name)} size="small" />
-                                <Link id={`client-${id}`} href={`/clients/${id}`}>
-                                    <span className="font-medium text-neutral-950">{name}</span>
-                                </Link>
-                            </div>
-                        </Table.Cell>
-                        <Table.Cell>{typeLabels[type]}</Table.Cell>
-                        <Table.Cell>
-                            <span className="sm:hidden">· </span>
-                            {countryName(country)}
-                        </Table.Cell>
-                        <Table.Cell>
-                            <span className="max-sm:hidden">{email}</span>
-                        </Table.Cell>
-                    </Table.Row>
-                ))}
-            </Table.Body>
-        </Table>
+        <>
+            <ListFilters
+                name="clients"
+                tabs={tabs}
+                filters={[
+                    {
+                        key: 'status',
+                        label: 'Status',
+                        options: clientStatuses.map(({ value, label }) => ({ value, label })),
+                    },
+                    { key: 'country', label: 'Country', options: countriesOf(clients) },
+                ]}
+                toggles={[
+                    {
+                        key: 'archived',
+                        label: 'Hide archived',
+                        icon: 'archive',
+                        checked: hidesArchived,
+                        onChange: setHidesArchived,
+                    },
+                ]}
+                view={view}
+                onViewChange={(changes) => setView((view) => ({ ...view, ...changes }))}
+                sort={sort}
+                onSort={setSort}
+                columns={columns}
+                onColumnsChange={setColumns}
+            />
+            <ClientTable
+                clients={sortList(findClients(clients, view, hidesArchived), sort, compareClients)}
+                columns={columns}
+                sort={sort}
+                onSort={setSort}
+                onShowAll={() => {
+                    setView(everyone);
+                    setHidesArchived(false);
+                }}
+            />
+        </>
     );
+}
+
+function countriesOf(clients: Client[]) {
+    return [...new Set(clients.map(({ country }) => country))]
+        .map((code) => ({ value: code, label: countryName(code) }))
+        .sort((a, b) => a.label.localeCompare(b.label, 'en'));
 }

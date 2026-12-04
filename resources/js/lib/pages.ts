@@ -47,6 +47,12 @@ export const mainPages: AppPage[] = [
         isTopLevel: true,
     },
     {
+        label: 'Invoices',
+        href: '/invoices',
+        icon: 'receipt',
+        keywords: ['facture', 'billing', 'clients', 'customers', 'pdf', 'print', 'income', 'self-employed'],
+    },
+    {
         label: 'Expenses',
         href: '/expenses',
         icon: 'wallet',

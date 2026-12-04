@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 
-import { ClientFields } from '@/components/client-fields';
+import { ClientFields } from '@/components/clients/client-fields';
 import { EditForm } from '@/components/edit-form';
 import { Page } from '@/components/page';
 import { type ClientData, clientData, type ClientRegion } from '@/lib/clients';

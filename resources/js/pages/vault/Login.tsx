@@ -38,7 +38,7 @@ export default function Login({ login }: { login: OpenedLogin }) {
         <Page
             heading={login.websites[0]}
             inlineSize="small"
-            secondaryActions={[{ label: 'Delete', onClick: () => setDeleting(true) }]}
+            secondaryActions={[{ label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) }]}
         >
             <Card heading="Login">
                 <EditForm form={form} onSave={save}>

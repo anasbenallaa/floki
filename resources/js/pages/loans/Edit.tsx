@@ -27,7 +27,7 @@ export default function EditLoan({ loan }: { loan: Loan }) {
             inlineSize="small"
             backTo={{ label: loanLabels[loan.type].list, href: loansUrl(loan.type) }}
             primaryAction={leftOf(loan) > 0 ? { label: 'Add payment', onClick: () => setPaying(true) } : undefined}
-            secondaryActions={[{ label: 'Delete', onClick: () => setDeleting(true) }]}
+            secondaryActions={[{ label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) }]}
         >
             <div className="flex flex-col gap-4">
                 <LoanSummary loans={[loan]} type={loan.type} />

@@ -2,7 +2,7 @@ import type { InertiaFormProps } from '@inertiajs/react';
 import { Card, EmailField, FormLayout, Icon, Segment, TextField } from '@xco-agency/corex-ui';
 
 import { CountryField } from '@/components/country-field';
-import { type ClientData, type ClientRegion, clientTypes, identifiersOf } from '@/lib/clients';
+import { type ClientData, type ClientRegion, clientStatuses, clientTypes, identifiersOf } from '@/lib/clients';
 
 interface Props {
     form: InertiaFormProps<ClientData>;
@@ -46,6 +46,13 @@ export function ClientFields({ form, regions }: Props) {
                         value={country}
                         onChange={(country) => form.setData('country', country)}
                         error={form.errors.country}
+                    />
+                    <Segment
+                        label="Status"
+                        inlineSize="fill"
+                        options={clientStatuses.map(({ value, label }) => ({ value, label }))}
+                        value={form.data.status}
+                        onChange={(status) => form.setData('status', status)}
                     />
                 </FormLayout>
             </Card>

@@ -5,7 +5,7 @@ import { TextIcon } from '@/components/invoices/text-icon';
 import { type BlockSettings, type BlockType, type PaperSettings, paperSizes } from '@/lib/invoices/blocks';
 import { type Format, formatMoney, type Invoice, subtotalOf, taxOf } from '@/lib/invoices/invoice';
 import { type Block, type Layout, type Part, parts } from '@/lib/invoices/layout';
-import { fillSample, type InvoiceOrganization, type VariableGroup } from '@/lib/invoices/variables';
+import { fillSample, type InvoiceOrganization, variable, type VariableGroup } from '@/lib/invoices/variables';
 
 import autoEntrepreneur from '../../../images/invoices/auto-entrepreneur.webp';
 import shapes from '../../../images/invoices/paper-shapes.webp';
@@ -26,19 +26,28 @@ interface Props {
     organization: InvoiceOrganization;
     invoice: Invoice;
     variables: VariableGroup[];
+    /** Puts the variables into a text. Samples also name the ones that are still empty. */
+    fill?: typeof fillSample;
     /** Puts something around a block. Its content is null when there's nothing to show. */
     frame?: (block: Block, content: ReactNode) => ReactNode;
 }
 
 /** An invoice in the size of its paper, at 96 pixels per inch. */
-export function InvoicePaper({ layout, organization, invoice, variables, frame = (_, content) => content }: Props) {
+export function InvoicePaper({
+    layout,
+    organization,
+    invoice,
+    variables,
+    fill = fillSample,
+    frame = (_, content) => content,
+}: Props) {
     const settings = layout.settings as PaperSettings;
     const { width, height } = paperSizes[settings.size];
     const context: Context = {
         organization,
         invoice,
         format: settings,
-        fill: (text) => fillSample(text, variables),
+        fill: (text) => fill(text, variables),
     };
 
     return (
@@ -141,7 +150,8 @@ const renderers: Renderers = {
     text(settings, { fill }) {
         const heading = fill(settings.heading);
         const text = fill(settings.text);
-        if (!heading && !text) return null;
+        // A heading like "Phone" says nothing without its value, unlike one that is a value itself...
+        if (!text && (!heading || (settings.text && settings.heading.search(variable) < 0))) return null;
 
         const Line = settings.sameLine ? 'span' : 'div';
 

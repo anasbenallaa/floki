@@ -4,14 +4,15 @@ import { useState } from 'react';
 
 import { ExpenseTable } from '@/components/expenses/expense-table';
 import { LineDialog } from '@/components/expenses/line-dialog';
-import { OrganizationYear } from '@/components/organization-year';
 import { Page } from '@/components/page';
 import { useSaveBar } from '@/components/save-bar';
 import { UnsavedChanges } from '@/components/unsaved-changes';
+import { YearBar } from '@/components/year-bar';
 import { type Line, type LineType, months, startYear, totals } from '@/lib/expenses';
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
 import type { LoanType } from '@/lib/loans';
 import { formatMoney, sum } from '@/lib/money';
+import { organizationViews } from '@/lib/organizations';
 
 interface Props {
     organization: OrganizationType;
@@ -66,18 +67,13 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
     return (
         <Page
             heading="Expenses"
+            views={organizationViews('/expenses', year)}
             inlineSize="large"
-            primaryAction={{ label: 'Add expense', onClick: () => open('fixed') }}
+            primaryAction={{ label: 'Add expense', phoneIcon: 'plus', onClick: () => open('fixed') }}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <OrganizationYear
-                    page="/expenses"
-                    organization={organization}
-                    year={year}
-                    firstYear={firstYear}
-                    lastYear={lastYear}
-                />
+                <YearBar page={`/expenses/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear} />
                 {lines.length === 0 && latest && latest.year !== year && !startsEmpty ? (
                     <Card>
                         <EmptyState

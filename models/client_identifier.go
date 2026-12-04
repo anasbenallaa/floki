@@ -27,6 +27,19 @@ func (i ClientIdentifier) Parse(text string) (number string, ok bool) {
 	return number, i.pattern.MatchString(number)
 }
 
+func (i ClientIdentifier) isAccount() bool {
+	return i.Key == rib.Key || i.Key == iban.Key || i.Key == bankAccount.Key
+}
+
+// onInvoice leaves out labels like "VAT number", which would be in English on every invoice.
+func (i ClientIdentifier) onInvoice(number string) string {
+	if isAbbreviation := i.Label == strings.ToUpper(i.Label); !isAbbreviation {
+		return number
+	}
+
+	return i.Label + " " + number
+}
+
 // ClientRegion is where clients have the same identifiers.
 type ClientRegion struct {
 	Countries  []string           `json:"countries"`

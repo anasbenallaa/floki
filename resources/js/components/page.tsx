@@ -4,7 +4,13 @@ import type { ComponentProps, ReactNode } from 'react';
 
 import { sidebarPage } from '@/lib/pages';
 
-type PageAction = { label: string } & Pick<ComponentProps<typeof Button>, 'icon' | 'href' | 'disabled' | 'onClick'>;
+type ButtonProps = ComponentProps<typeof Button>;
+
+interface PageAction extends Pick<ButtonProps, 'icon' | 'tone' | 'href' | 'disabled' | 'onClick'> {
+    label: string;
+    /** Takes the place of the label on phones, when the header has no room for it. */
+    phoneIcon?: ButtonProps['icon'];
+}
 
 interface PageLink {
     label: string;
@@ -14,6 +20,8 @@ interface PageLink {
 
 interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'> {
     heading: string;
+    /** What the page can show, to choose from beside the heading. */
+    views?: { label: string; href: string }[];
     primaryAction?: PageAction;
     secondaryActions?: PageAction[];
     /** The page of a sidebar that this one belongs to, unless it's another. */
@@ -21,7 +29,7 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
 }
 
 /** A page with a header that stays at the top, unlike the one of Corex, which only shows the heading after scrolling. */
-export function Page({ heading, primaryAction, secondaryActions = [], backTo, ...page }: Props) {
+export function Page({ heading, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
     const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed);
@@ -35,6 +43,7 @@ export function Page({ heading, primaryAction, secondaryActions = [], backTo, ..
                         {listed && <Icon source={listed.icon} />}
                         <h1 className="truncate font-medium">{heading}</h1>
                     </div>
+                    <Views views={views} path={path} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                     {secondaryActions.length > 0 && (
@@ -42,7 +51,10 @@ export function Page({ heading, primaryAction, secondaryActions = [], backTo, ..
                             <div className="flex gap-1.5 max-md:hidden">
                                 {secondaryActions.map((action) => (
                                     <Pill key={action.label}>
-                                        <ActionButton variant="tertiary" {...action} />
+                                        <ActionButton
+                                            variant={action.tone === 'critical' ? 'secondary' : 'tertiary'}
+                                            {...action}
+                                        />
                                     </Pill>
                                 ))}
                             </div>
@@ -92,8 +104,41 @@ function BackButton({ label, href, visit }: PageLink) {
     );
 }
 
-function ActionButton({ label, ...button }: PageAction & { variant?: 'primary' | 'tertiary' }) {
-    return <Button {...button}>{label}</Button>;
+function Views({ views, path }: { views: { label: string; href: string }[]; path: string }) {
+    const current = views.find(({ href }) => href === path);
+    if (!current) return null;
+
+    return (
+        <>
+            <Pill>
+                <Button variant="tertiary" commandFor="page-views">
+                    {current.label}
+                </Button>
+            </Pill>
+            <Menu id="page-views" accessibilityLabel="Views">
+                {views.map(({ label, href }) => (
+                    <Button key={href} href={href} icon={href === path ? 'check' : undefined}>
+                        {label}
+                    </Button>
+                ))}
+            </Menu>
+        </>
+    );
+}
+
+function ActionButton({ label, phoneIcon, ...button }: PageAction & Pick<ButtonProps, 'variant'>) {
+    if (!phoneIcon) return <Button {...button}>{label}</Button>;
+
+    return (
+        <>
+            <div className="max-sm:hidden">
+                <Button {...button}>{label}</Button>
+            </div>
+            <div className="sm:hidden">
+                <Button {...button} icon={phoneIcon} accessibilityLabel={label} />
+            </div>
+        </>
+    );
 }
 
 /** Secondary buttons are gray in Corex, except in its own header, where they look like this. */

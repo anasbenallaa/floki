@@ -194,5 +194,5 @@ func TestSearchFindsCreditsAndDebts(t *testing.T) {
 	browser := client.ActingAs(&user)
 
 	assertFinds(t, browser, "sara", "Credits and debts: Sara Amrani, Credit")
-	browser.GetJSON("/search?q=lent+sara").AssertJSONPath("8.entries.0.url", fmt.Sprintf("/loans/%d", loan.ID))
+	browser.GetJSON("/search?q=lent+sara").AssertJSONPath("9.entries.0.url", fmt.Sprintf("/loans/%d", loan.ID))
 }

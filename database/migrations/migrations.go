@@ -22,4 +22,6 @@ var All = []db.Migration{
 	{Name: "2026_12_04_203608_create_accounts_table", Run: createAccountsTable},
 	{Name: "2026_12_04_211316_create_incomes_table", Run: createIncomesTable},
 	{Name: "2026_12_04_211319_create_declarations_table", Run: createDeclarationsTable},
+	{Name: "2026_12_04_212959_add_status_to_clients_table", Run: addStatusToClientsTable},
+	{Name: "2026_12_04_221146_create_invoices_table", Run: createInvoicesTable},
 }

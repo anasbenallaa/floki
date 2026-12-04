@@ -43,7 +43,11 @@ export function ImageSetting({ label, value, imagesURL, onChange }: Props) {
                 <p aria-live="polite" className={`leading-4 ${error ? 'text-red-700' : 'text-neutral-600'}`}>
                     {http.processing ? 'Uploading…' : (error ?? 'Drop an image here, or click to choose one.')}
                 </p>
-                {value && <Button onClick={() => onChange('')}>Remove</Button>}
+                {value && (
+                    <Button tone="critical" onClick={() => onChange('')}>
+                        Remove
+                    </Button>
+                )}
             </div>
         </div>
     );

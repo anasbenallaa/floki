@@ -1,6 +1,9 @@
 package incomes
 
 import (
+	"context"
+	"slices"
+
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -15,6 +18,8 @@ type books struct {
 	Quarter  int              `json:"quarter"`
 	Quarters []models.Quarter `json:"quarters"`
 	Entries  []entry          `json:"entries"`
+	// Before has the last year to compare this one with, if it had any income.
+	Before *yearBefore `json:"before"`
 	// Clients are the saved ones, to choose from.
 	Clients      []client `json:"clients"`
 	RevenueLimit int64    `json:"revenueLimit"`
@@ -23,10 +28,19 @@ type books struct {
 	ClientsAboveLimit []string `json:"clientsAboveLimit"`
 }
 
+type yearBefore struct {
+	// Months have the revenue.
+	Months   [12]int64        `json:"months"`
+	Quarters []models.Quarter `json:"quarters"`
+	// SoFar has the quarters without what came in later than on the same day as today.
+	SoFar []models.Quarter `json:"soFar"`
+}
+
 type entry struct {
 	models.Income
-	Name string `json:"name"`
-	Tax  int64  `json:"tax"`
+	Name    string          `json:"name"`
+	Tax     int64           `json:"tax"`
+	Invoice *models.Invoice `json:"invoice"`
 }
 
 type client struct {
@@ -40,11 +54,12 @@ func readBooks(r *web.Request, year int) (b books, err error) {
 		return b, err
 	}
 
-	incomes, err := model.Related[models.Income](&organization, "incomes").
-		With("client").
-		WhereBetween("received_on", date.Date{Year: year, Month: 1, Day: 1}, date.Date{Year: year, Month: 12, Day: 31}).
-		OrderBy("received_on").OrderBy("id").
-		Get(r)
+	incomes, err := incomesOf(r, &organization, year)
+	if err != nil {
+		return b, err
+	}
+
+	before, err := incomesOf(r, &organization, year-1)
 	if err != nil {
 		return b, err
 	}
@@ -72,15 +87,40 @@ func readBooks(r *web.Request, year int) (b books, err error) {
 
 	b.Quarter = filters.Quarter
 	b.Quarters = quartersOf(year, incomes, declarations)
+	b.Before = compareWith(year-1, before, date.Today(r).AddYears(-1))
 	b.RevenueLimit = models.RevenueLimit
 	b.ClientLimit = models.ClientLimit
 	b.ClientsAboveLimit = clientsAboveLimit(incomes)
 	b.Entries = make([]entry, len(incomes))
 	for i, income := range incomes {
-		b.Entries[i] = entry{Income: income, Name: income.Name(), Tax: models.TaxOn(income.Amount)}
+		b.Entries[i] = entry{Income: income, Name: income.Name(), Tax: models.TaxOn(income.Amount), Invoice: income.Invoice}
 	}
 
 	return b, nil
+}
+
+func incomesOf(ctx context.Context, organization *models.Organization, year int) ([]models.Income, error) {
+	return model.Related[models.Income](organization, "incomes").
+		With("client", "invoice").
+		WhereBetween("received_on", date.Date{Year: year, Month: 1, Day: 1}, date.Date{Year: year, Month: 12, Day: 31}).
+		OrderBy("received_on").OrderBy("id").
+		Get(ctx)
+}
+
+func compareWith(year int, incomes []models.Income, sameDay date.Date) *yearBefore {
+	if len(incomes) == 0 {
+		return nil
+	}
+
+	before := yearBefore{Quarters: quartersOf(year, incomes, nil)}
+	for _, income := range incomes {
+		before.Months[income.ReceivedOn.Month-1] += income.Amount
+	}
+
+	soFar := slices.DeleteFunc(incomes, func(income models.Income) bool { return income.ReceivedOn.After(sameDay) })
+	before.SoFar = quartersOf(year, soFar, nil)
+
+	return &before
 }
 
 func quartersOf(year int, incomes []models.Income, declarations []models.Declaration) []models.Quarter {

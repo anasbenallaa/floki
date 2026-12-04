@@ -10,8 +10,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { logOut } from '@/lib/log-out';
 import { mainPages, settings } from '@/lib/pages';
 import { commandKey, useShortcut } from '@/lib/shortcuts';
-
-const storageKey = 'sidebar-collapsed';
+import { useSaved } from '@/lib/use-saved';
 
 interface Props {
     inSettings: boolean;
@@ -22,9 +21,7 @@ interface Props {
 
 export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
     const { url, props } = usePage();
-    const [prefersCollapsed, setPrefersCollapsed] = useState(
-        () => typeof window !== 'undefined' && localStorage.getItem(storageKey) === 'true',
-    );
+    const [prefersCollapsed, setPrefersCollapsed] = useSaved('sidebar-collapsed', false);
     const [expandedAnyway, setExpandedAnyway] = useState(false);
     const collapsed = makesRoom ? !expandedAnyway : prefersCollapsed;
     const toggleLabel = collapsed ? 'Expand navigation' : 'Collapse navigation';
@@ -40,7 +37,6 @@ export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
             return;
         }
 
-        localStorage.setItem(storageKey, String(!collapsed));
         setPrefersCollapsed(!collapsed);
     }
 

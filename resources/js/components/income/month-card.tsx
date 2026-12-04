@@ -1,4 +1,4 @@
-import { Button, Card, Table, Text } from '@xco-agency/corex-ui';
+import { Button, Card, Link, Table, Text } from '@xco-agency/corex-ui';
 
 import { formatDate, today } from '@/lib/dates';
 import { months } from '@/lib/expenses';
@@ -46,6 +46,7 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                         <Table.HeaderRow>
                             <Table.HeaderCell listSlot="primary">Client</Table.HeaderCell>
                             <Table.HeaderCell listSlot="inline">Received on</Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled">Invoice</Table.HeaderCell>
                             <Table.HeaderCell listSlot="labeled" format="currency">
                                 Amount
                             </Table.HeaderCell>
@@ -69,6 +70,12 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                                         )}
                                     </Table.Cell>
                                     <Table.Cell>{formatDate(income.received_on)}</Table.Cell>
+                                    <Table.Cell>
+                                        {/* The row opens the income instead... */}
+                                        <span onClick={(event) => event.stopPropagation()}>
+                                            <Link href={`/invoices/${income.invoice.id}`}>{income.invoice.number}</Link>
+                                        </span>
+                                    </Table.Cell>
                                     <Table.Cell>{formatAmount(income.amount)}</Table.Cell>
                                     <Table.Cell>{formatAmount(income.tax)}</Table.Cell>
                                     <Table.Cell>{formatAmount(income.amount - income.tax)}</Table.Cell>

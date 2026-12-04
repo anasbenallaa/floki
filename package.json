@@ -25,6 +25,8 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",
         "@xco-agency/corex-ui": "^2.4.1",
+        "jspdf": "^4.2.1",
+        "modern-screenshot": "^4.7.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "signature_pad": "^5.1.8",

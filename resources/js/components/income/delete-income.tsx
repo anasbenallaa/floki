@@ -27,7 +27,7 @@ export function DeleteIncome({ income, onClose }: Props) {
         >
             <Text>
                 {income &&
-                    `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore. This can't be undone.`}
+                    `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore, and its invoice ${income.invoice.number} is deleted too. This can't be undone.`}
             </Text>
         </Modal>
     );

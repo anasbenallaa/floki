@@ -1,10 +1,9 @@
 import { router } from '@inertiajs/react';
-import { Badge, Banner, Card, MetricCard, ProgressBar, Selectable } from '@xco-agency/corex-ui';
+import { Badge, Banner, Card, ProgressBar, Selectable } from '@xco-agency/corex-ui';
 
 import { MonthCard } from '@/components/income/month-card';
 import { PaymentCard } from '@/components/income/payment-card';
 import { formatDate, today } from '@/lib/dates';
-import { months } from '@/lib/expenses';
 import {
     type Books,
     formatMonths,
@@ -41,7 +40,6 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
 
     return (
         <>
-            <YearSummary books={books} year={year} />
             {clientsAboveLimit.length > 0 && (
                 <Banner
                     tone="warning"
@@ -50,70 +48,34 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
                     A company in Morocco withholds 30% of what it pays you above that. The numbers here don't count it.
                 </Banner>
             )}
-            <QuarterCards quarters={quarters} selected={quarter} onSelect={select} />
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
-                <div className="lg:col-start-2">
-                    <PaymentCard key={quarter.number} quarter={quarter} year={year} />
+            <div className="@container">
+                <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+                    <div className="@container flex flex-col gap-4">
+                        <QuarterCards quarters={quarters} selected={quarter} onSelect={select} />
+                        {hasStarted ? (
+                            monthsOf(quarter).map((month) => (
+                                <MonthCard
+                                    key={month}
+                                    month={month}
+                                    year={year}
+                                    incomes={entries.filter((income) => monthOf(income) === month)}
+                                    onAdd={onAdd}
+                                    onEdit={onEdit}
+                                />
+                            ))
+                        ) : (
+                            <Card>
+                                Q{quarter.number} starts on {formatDate(quarter.starts_on)}.
+                            </Card>
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-4">
+                        <PaymentCard key={quarter.number} quarter={quarter} year={year} />
+                        <RevenueLimit books={books} />
+                    </div>
                 </div>
-                <div className="flex flex-col gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-                    {hasStarted ? (
-                        monthsOf(quarter).map((month) => (
-                            <MonthCard
-                                key={month}
-                                month={month}
-                                year={year}
-                                incomes={entries.filter((income) => monthOf(income) === month)}
-                                onAdd={onAdd}
-                                onEdit={onEdit}
-                            />
-                        ))
-                    ) : (
-                        <Card>
-                            Q{quarter.number} starts on {formatDate(quarter.starts_on)}.
-                        </Card>
-                    )}
-                </div>
-                <RevenueLimit books={books} />
             </div>
         </>
-    );
-}
-
-function YearSummary({ books: { quarters, entries }, year }: { books: Books; year: number }) {
-    const isCurrent = today().startsWith(String(year));
-    const started = quarters.filter(({ starts_on }) => starts_on <= today());
-    const lastMonth = isCurrent ? Number(today().slice(5, 7)) : 12;
-    const byMonth = months
-        .slice(0, lastMonth)
-        .map((_, month) => sum(entries.filter((income) => monthOf(income) === month).map(({ amount }) => amount)));
-    const metrics = [
-        { title: 'Revenue', tooltip: 'All that clients paid, by month', amounts: byMonth },
-        { title: 'Tax (1%)', tooltip: 'By quarter', amounts: started.map(({ tax }) => tax) },
-        {
-            title: 'CNSS',
-            tooltip: 'A fixed amount for every quarter with revenue, which goes by its tax',
-            amounts: started.map(({ cnss }) => cnss),
-        },
-        {
-            title: 'Profit',
-            tooltip: 'What tax, CNSS and declaration fees leave of the revenue, by quarter',
-            amounts: started.map(({ profit }) => profit),
-        },
-    ];
-
-    return (
-        <div className="metrics grid grid-cols-2 gap-3 max-xl:[&_svg]:hidden! lg:grid-cols-4">
-            {metrics.map(({ title, tooltip, amounts }) => (
-                <div key={title}>
-                    <MetricCard
-                        title={title + (isCurrent ? ' so far' : '')}
-                        tooltip={tooltip}
-                        value={formatMoney(sum(amounts), incomeCurrency)}
-                        sparklineData={amounts}
-                    />
-                </div>
-            ))}
-        </div>
     );
 }
 
@@ -130,7 +92,7 @@ function QuarterCards({ quarters, selected, onSelect }: QuarterCardsProps) {
             value={[String(selected.number)]}
             onChange={([number]) => onSelect(Number(number ?? selected.number))}
         >
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 @min-[53rem]:grid-cols-4">
                 {quarters.map((quarter) => {
                     const status = statusOf(quarter);
 
@@ -142,7 +104,7 @@ function QuarterCards({ quarters, selected, onSelect }: QuarterCardsProps) {
                             borderRadius="large"
                         >
                             <div className="flex h-full flex-col gap-2 rounded-2xl p-4 text-[13px] leading-5 ring-1 ring-neutral-200 ring-inset">
-                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
                                     <span>
                                         <span className="font-semibold text-neutral-950">Q{quarter.number}</span>{' '}
                                         <span className="text-neutral-500">{formatMonths(quarter)}</span>

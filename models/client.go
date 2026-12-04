@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -26,13 +27,39 @@ func (t ClientType) Label() string {
 	return "Individual"
 }
 
+type ClientStatus string
+
+const (
+	ActiveClient ClientStatus = "active"
+	// FlaggedClient is for someone to be careful with, like a client who doesn't pay.
+	FlaggedClient  ClientStatus = "flagged"
+	InactiveClient ClientStatus = "inactive"
+	ArchivedClient ClientStatus = "archived"
+)
+
+var ClientStatuses = []ClientStatus{ActiveClient, FlaggedClient, InactiveClient, ArchivedClient}
+
+func (s ClientStatus) Label() string {
+	switch s {
+	case FlaggedClient:
+		return "Red flag"
+	case InactiveClient:
+		return "Inactive"
+	case ArchivedClient:
+		return "Archived"
+	default:
+		return "Active"
+	}
+}
+
 // Client is who the user works for.
 type Client struct {
-	ID      int64      `json:"id"`
-	UserID  int64      `json:"-"`
-	Type    ClientType `json:"type"`
-	Name    string     `json:"name"`
-	Country string     `json:"country"`
+	ID      int64        `json:"id"`
+	UserID  int64        `json:"-"`
+	Type    ClientType   `json:"type"`
+	Status  ClientStatus `json:"status"`
+	Name    string       `json:"name"`
+	Country string       `json:"country"`
 	// Identifiers has the ones that are filled in, by the key of their ClientIdentifier.
 	Identifiers db.JSON[map[string]string] `json:"identifiers"`
 	Email       *string                    `json:"email"`
@@ -49,6 +76,35 @@ type Client struct {
 	Incomes []Income `json:"-" model:"has_many"`
 }
 
+// Customer has what an invoice says about the client.
+func (c Client) Customer() Customer {
+	customer := Customer{
+		Name:    c.Name,
+		Address: c.postalAddress(),
+		Country: c.Country,
+		Email:   text(c.Email),
+	}
+
+	for _, identifier := range ClientIdentifiers(c.Type, c.Country) {
+		if number, ok := c.Identifiers.V[identifier.Key]; ok && !identifier.isAccount() {
+			customer.Identifier = identifier.onInvoice(number)
+
+			break
+		}
+	}
+
+	return customer
+}
+
+func (c Client) postalAddress() string {
+	city := text(c.ZipCode) + " " + text(c.City)
+	if c.Country == "US" {
+		city = strings.Trim(text(c.City)+", "+text(c.State), ", ") + " " + text(c.ZipCode)
+	}
+
+	return strings.TrimSpace(text(c.Address) + "\n" + strings.TrimSpace(city))
+}
+
 // SearchEntries has one for the client, who can also be found by everything else that is known about them.
 func (c Client) SearchEntries() []search.Entry {
 	entry := search.Entry{
@@ -56,6 +112,10 @@ func (c Client) SearchEntries() []search.Entry {
 		Detail:   c.Type.Label() + ", " + country(&c.Country),
 		Keywords: []string{text(c.Email), text(c.Phone), text(c.Address), text(c.City), text(c.State), text(c.ZipCode)},
 		URL:      fmt.Sprintf("/clients/%d", c.ID),
+	}
+
+	if c.Status != ActiveClient {
+		entry.Detail += ", " + c.Status.Label()
 	}
 
 	for _, identifier := range ClientIdentifiers(c.Type, c.Country) {

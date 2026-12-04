@@ -200,7 +200,7 @@ function SortableRow({ block, summary, selected, onSelect, onToggle, onRemove }:
                 className={`flex shrink-0 pr-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 ${block.hidden ? 'opacity-100' : ''} max-md:opacity-100`}
             >
                 <RowButton label={`Remove ${blocks[block.type].label}`} onClick={onRemove}>
-                    <Icon source="delete" />
+                    <Icon source="delete" tone={selected ? undefined : 'critical'} />
                 </RowButton>
                 <RowButton label={`${block.hidden ? 'Show' : 'Hide'} ${blocks[block.type].label}`} onClick={onToggle}>
                     <Icon source={block.hidden ? 'hide' : 'view'} />

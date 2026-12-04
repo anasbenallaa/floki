@@ -26,41 +26,6 @@ func (f *Filters) Rules() validation.Rules {
 	)
 }
 
-type SaveIncome struct {
-	ClientID   *int64    `json:"client_id"`
-	ClientName *string   `json:"client_name"`
-	Amount     int64     `json:"amount"`
-	ReceivedOn date.Date `json:"received_on"`
-	Note       *string   `json:"note"`
-}
-
-func (f *SaveIncome) Rules(r *web.Request) (validation.Rules, error) {
-	firstDay := date.Date{Year: models.FirstYear, Month: 1, Day: 1}
-
-	return validation.For(f,
-		rule.Field(&f.ClientID, model.Exists[models.Client]().Where("user_id", models.CurrentUser(r).ID)).Label("client"),
-		rule.Field(&f.ClientName, rule.When(f.ClientID == nil, rule.Required), rule.Max(255)).Label("client"),
-		rule.Field(&f.Amount, rule.Required, rule.Message(rule.Between(1, models.MaxAmount), "Write an amount above zero.")),
-		rule.Field(&f.ReceivedOn,
-			rule.Required,
-			rule.AfterOrEqual(firstDay),
-			rule.Message(rule.BeforeOrEqual(actions.LatestDay(r)), "Add the money once you have it.")).Label("date"),
-		rule.Field(&f.Note, rule.Max(255)),
-	), nil
-}
-
-func (f *SaveIncome) fill(income *models.Income) {
-	income.ClientID = f.ClientID
-	income.ClientName = f.ClientName
-	income.Amount = f.Amount
-	income.ReceivedOn = f.ReceivedOn
-	income.Note = f.Note
-
-	if f.ClientID != nil {
-		income.ClientName = nil
-	}
-}
-
 func Index(r *web.Request) *web.Response {
 	return web.RedirectRoute("income.show", "organization", models.SelfEmployed, "year", date.Now(r).Year())
 }
@@ -97,7 +62,7 @@ func Show(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[SaveIncome]()
+	details, err := r.Validate[actions.IncomeDetails]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -107,16 +72,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var income models.Income
-	form.fill(&income)
-
-	if err := model.CreateRelated(r, &organization, "incomes", &income); err != nil {
+	var invoice models.Invoice
+	if err := actions.AddIncome(r, &organization, details, &invoice); err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Income added")
+	inertia.Flash(r, "toast", "Income added with invoice "+invoice.Number)
 
-	return redirectTo(income.ReceivedOn)
+	return redirectTo(details.ReceivedOn)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -125,14 +88,12 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form, err := r.Validate[SaveIncome]()
+	details, err := r.Validate[actions.IncomeDetails]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	form.fill(&income)
-
-	if err := model.Save(r, &income); err != nil {
+	if err := actions.UpdateIncome(r, &income, details); err != nil {
 		return web.Fail(err)
 	}
 

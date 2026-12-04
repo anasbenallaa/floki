@@ -22,12 +22,14 @@ type Income struct {
 	// Amount is in cents.
 	Amount     int64     `json:"amount"`
 	ReceivedOn date.Date `json:"received_on"`
-	Note       *string   `json:"note"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	// Note is what the client paid for, as the invoice says it.
+	Note      *string   `json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Organization *Organization `json:"-" model:"belongs_to"`
 	Client       *Client       `json:"-" model:"belongs_to"`
+	Invoice      *Invoice      `json:"-" model:"has_one"`
 }
 
 // Name is who paid, and needs the client to be loaded.

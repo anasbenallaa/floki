@@ -93,6 +93,22 @@
     }
 }
 
+/* What gets printed instead of the page, like an invoice. */
+.printed {
+    display: none;
+}
+
+@media print {
+    body:has(> .printed) > :not(.printed) {
+        display: none !important;
+    }
+
+    .printed {
+        display: block;
+        print-color-adjust: exact;
+    }
+}
+
 /* The alerts panel rises out of the bell and sinks back into it. On phones, the bell is above it. */
 #alerts {
     --slide: 32px;

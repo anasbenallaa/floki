@@ -39,16 +39,6 @@ func (f *UpdateInvoiceDesign) Rules() validation.Rules {
 	)
 }
 
-// organization has what the designs can show about it.
-type organization struct {
-	Type          models.OrganizationType     `json:"type"`
-	Label         string                      `json:"label"`
-	LogoPath      *string                     `json:"logo_path"`
-	SignaturePath *string                     `json:"signature_path"`
-	Details       []models.OrganizationDetail `json:"details"`
-	Designs       []models.InvoiceDesign      `json:"designs"`
-}
-
 func Index(r *web.Request) *web.Response {
 	organizations, err := findOrganizations(r)
 	if err != nil {
@@ -170,29 +160,17 @@ func find(r *web.Request) (models.InvoiceDesign, error) {
 		FromRoute(r, "design")
 }
 
-func findOrganizations(ctx context.Context) ([]organization, error) {
-	organizations := make([]organization, len(models.OrganizationTypes))
+func findOrganizations(ctx context.Context) ([]actions.InvoiceOrganization, error) {
+	organizations := make([]actions.InvoiceOrganization, len(models.OrganizationTypes))
 
 	for i, kind := range models.OrganizationTypes {
-		found, err := actions.FindOrganization(ctx, kind)
+		organization, err := actions.FindOrganization(ctx, kind)
 		if err != nil {
 			return nil, err
 		}
 
-		designs, err := model.Related[models.InvoiceDesign](&found, "invoice_designs").
-			OrderByDesc("is_default").OrderBy("id").
-			Get(ctx)
-		if err != nil {
+		if organizations[i], err = actions.DescribeForInvoices(ctx, &organization); err != nil {
 			return nil, err
-		}
-
-		organizations[i] = organization{
-			Type:          kind,
-			Label:         kind.Label(),
-			LogoPath:      found.LogoPath,
-			SignaturePath: found.SignaturePath,
-			Details:       found.Details(),
-			Designs:       designs,
 		}
 	}
 
