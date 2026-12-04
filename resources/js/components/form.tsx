@@ -10,6 +10,9 @@ interface Props {
 export function Form({ processing, onSubmit, children }: Props) {
     // Browsers don't submit a form on Enter when its inputs are inside web components...
     function submitOnEnter(event: KeyboardEvent<HTMLFormElement>) {
+        // A list that's open chooses with Enter...
+        if (event.defaultPrevented) return;
+
         const field = event.nativeEvent.composedPath()[0];
 
         if (event.key === 'Enter' && !event.nativeEvent.isComposing && field instanceof HTMLInputElement) {

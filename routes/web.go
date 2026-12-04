@@ -12,6 +12,7 @@ import (
 
 	"app/handlers/alerts"
 	"app/handlers/avatars"
+	"app/handlers/clients"
 	"app/handlers/dashboard"
 	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
@@ -86,6 +87,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/search", searchresults.Index)
+
+		route.Get("/clients", clients.Index).Name("clients.index")
+		route.Get("/clients/create", clients.Create)
+		route.Post("/clients", clients.Store)
+		route.Get("/clients/{client}", clients.Edit).Name("clients.edit")
+		route.Patch("/clients/{client}", clients.Update)
+		route.Delete("/clients/{client}", clients.Destroy)
 
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")

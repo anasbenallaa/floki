@@ -22,6 +22,12 @@ interface SettingsSection {
 export const mainPages: AppPage[] = [
     { label: 'Home', href: '/dashboard', icon: 'home' },
     {
+        label: 'Clients',
+        href: '/clients',
+        icon: 'person',
+        keywords: ['customers', 'companies', 'individuals', 'people', 'contacts'],
+    },
+    {
         label: 'Uptime',
         href: '/uptime',
         icon: 'status-active',

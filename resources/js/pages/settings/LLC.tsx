@@ -1,13 +1,13 @@
 import { useForm } from '@inertiajs/react';
-import { BlockStack, Card, FormLayout, Select, TextField } from '@xco-agency/corex-ui';
+import { BlockStack, Card, FormLayout, TextField } from '@xco-agency/corex-ui';
 
+import { CountryField } from '@/components/country-field';
 import { DateField } from '@/components/date-field';
 import { type Document, DocumentsCard, type DocumentType } from '@/components/documents-card';
 import { EditForm } from '@/components/edit-form';
 import { LogoCard } from '@/components/logo-card';
 import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
-import { countries } from '@/lib/countries';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import type { Organization } from '@/types';
 
@@ -153,10 +153,7 @@ export default function LLC({ organization, documents, documentTypes }: Props) {
                                     error={form.errors.owner_name}
                                     autoComplete="off"
                                 />
-                                <Select
-                                    label="Country"
-                                    placeholder="Choose a country"
-                                    options={countries}
+                                <CountryField
                                     value={form.data.owner_country}
                                     onChange={(country) => form.setData('owner_country', country)}
                                     error={form.errors.owner_country}

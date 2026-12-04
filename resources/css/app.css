@@ -185,3 +185,55 @@ body > [data-slot='command-dialog-viewport'] {
         cursor: pointer;
     }
 }
+
+/* Corex's combobox in the size of its text fields, which have their label inside on phones. */
+.combobox-field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    & > label {
+        color: #101010;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 20px;
+    }
+
+    .combobox-box {
+        margin: -1px;
+
+        & > s-box > div {
+            min-height: 30px !important;
+        }
+    }
+
+    input::placeholder {
+        color: #616161;
+        opacity: 1;
+    }
+
+    @media (width < 48rem) and (pointer: coarse) {
+        & > label {
+            position: absolute;
+            z-index: 1;
+            top: 11px;
+            left: 12px;
+            color: #4a4a4a;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 16px;
+            pointer-events: none;
+        }
+
+        .combobox-box {
+            border-radius: 16px !important;
+        }
+
+        input {
+            height: 62px !important;
+            padding: 27px 5px 11px !important;
+            font-size: 16px !important;
+        }
+    }
+}

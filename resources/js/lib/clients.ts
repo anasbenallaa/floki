@@ -1,0 +1,57 @@
+export type ClientType = 'individual' | 'company';
+
+export interface Client {
+    id: number;
+    type: ClientType;
+    name: string;
+    country: string;
+    /** The ones that are filled in. */
+    identifiers: Record<string, string>;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    zip_code: string | null;
+}
+
+/** A number that some clients have, like the one of their identity card. */
+export interface ClientIdentifier {
+    key: string;
+    label: string;
+    example: string;
+}
+
+/** Countries whose clients have the same identifiers. The last region is for every other country. */
+export type ClientRegion = { countries: string[] } & Record<ClientType, ClientIdentifier[]>;
+
+export const clientTypes = [
+    { value: 'individual', label: 'Individual', icon: 'person' },
+    { value: 'company', label: 'Company', icon: 'store' },
+] as const;
+
+export type ClientData = ReturnType<typeof clientData>;
+
+/** What a form starts with, where a new client is a person in Morocco. */
+export function clientData(regions: ClientRegion[], client?: Client) {
+    const identifiers = regions.flatMap(({ individual, company }) => [...individual, ...company]);
+
+    return {
+        type: client?.type ?? 'individual',
+        name: client?.name ?? '',
+        country: client?.country ?? 'MA',
+        identifiers: Object.fromEntries(identifiers.map(({ key }) => [key, client?.identifiers[key] ?? ''])),
+        email: client?.email ?? '',
+        phone: client?.phone ?? '',
+        address: client?.address ?? '',
+        city: client?.city ?? '',
+        state: client?.state ?? '',
+        zip_code: client?.zip_code ?? '',
+    };
+}
+
+export function identifiersOf({ type, country }: ClientData, regions: ClientRegion[]) {
+    const region = regions.find(({ countries }) => countries.includes(country)) ?? regions[regions.length - 1];
+
+    return region[type];
+}
