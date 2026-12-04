@@ -9,7 +9,7 @@ import { DeleteDesign } from '@/components/invoices/delete-design';
 import { EditorBar, type Panel } from '@/components/invoices/editor-bar';
 import { RenameDesign } from '@/components/invoices/rename-design';
 import { SettingGroups } from '@/components/invoices/setting-groups';
-import { UnsavedChanges } from '@/components/invoices/unsaved-changes';
+import { UnsavedChanges } from '@/components/unsaved-changes';
 import { paper, type PaperSettings } from '@/lib/invoices/blocks';
 import { sampleInvoice } from '@/lib/invoices/invoice';
 import {
@@ -195,7 +195,12 @@ function DesignEditor({ design, organizations }: Props) {
             )}
             <RenameDesign design={design} open={dialog === 'rename'} onClose={() => setDialog(undefined)} />
             <DeleteDesign design={design} open={dialog === 'delete'} onClose={() => setDialog(undefined)} />
-            <UnsavedChanges layout={changed ? layout : null} />
+            <UnsavedChanges
+                of="this design"
+                changed={changed}
+                // A copy of the design has the changes as well...
+                keeps={({ data }) => 'layout' in data && data.layout === layout}
+            />
         </div>
     );
 }

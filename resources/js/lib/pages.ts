@@ -10,8 +10,8 @@ export interface AppPage {
     icon: PageIcon;
     /** Other words that find the page in a search. */
     keywords?: string[];
-    /** A second sidebar links to the pages under it, so they don't need a way back. */
-    hasSidebar?: boolean;
+    /** The pages under it link to each other, so they don't need a way back. */
+    isTopLevel?: boolean;
 }
 
 interface SettingsSection {
@@ -28,11 +28,29 @@ export const mainPages: AppPage[] = [
         keywords: ['customers', 'companies', 'individuals', 'people', 'contacts'],
     },
     {
+        label: 'Expenses',
+        href: '/expenses',
+        icon: 'wallet',
+        keywords: [
+            'income',
+            'budget',
+            'money',
+            'costs',
+            'spending',
+            'fixed',
+            'variable',
+            'recurring',
+            'llc',
+            'self-employed',
+        ],
+        isTopLevel: true,
+    },
+    {
         label: 'Uptime',
         href: '/uptime',
         icon: 'status-active',
         keywords: ['server', 'status', 'monitors', 'websites', 'up', 'down', 'kuma'],
-        hasSidebar: true,
+        isTopLevel: true,
     },
     { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
 ];

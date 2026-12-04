@@ -24,7 +24,7 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
 export function Page({ heading, primaryAction, secondaryActions = [], backTo, ...page }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
-    const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.hasSidebar ? undefined : listed);
+    const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed);
 
     return (
         <>

@@ -27,6 +27,7 @@ type User struct {
 	Organizations  []Organization  `json:"-" model:"has_many"`
 	Documents      []Document      `json:"-" model:"has_many_through,through=organizations.documents"`
 	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many_through,through=organizations.invoice_designs"`
+	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many_through,through=organizations.expense_sheets"`
 	Clients        []Client        `json:"-" model:"has_many"`
 	Logins         []Login         `json:"-" model:"has_many"`
 }

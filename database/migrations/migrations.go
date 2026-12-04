@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_04_143000_create_invoice_designs_table", Run: createInvoiceDesignsTable},
 	{Name: "2026_12_04_160000_add_invoice_details_to_organizations_table", Run: addInvoiceDetailsToOrganizationsTable},
 	{Name: "2026_12_04_165902_create_clients_table", Run: createClientsTable},
+	{Name: "2026_12_04_180018_create_expense_sheets_table", Run: createExpenseSheetsTable},
 }

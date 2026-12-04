@@ -16,6 +16,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
+	"app/handlers/expenses"
 	"app/handlers/invoicedesigns"
 	"app/handlers/invoiceimages"
 	"app/handlers/llc"
@@ -94,6 +95,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/clients/{client}", clients.Edit).Name("clients.edit")
 		route.Patch("/clients/{client}", clients.Update)
 		route.Delete("/clients/{client}", clients.Destroy)
+
+		route.Get("/expenses", expenses.Index).Name("expenses.index")
+		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")
+		route.Put("/expenses/{organization}/{year}", expenses.Update)
 
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")

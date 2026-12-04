@@ -237,3 +237,8 @@ body > [data-slot='command-dialog-viewport'] {
         }
     }
 }
+
+/* Corex's metric cards have their title a bit to the left of their value. */
+.metrics div[style*='margin-inline-start: -4px'] {
+    margin-inline-start: 0 !important;
+}

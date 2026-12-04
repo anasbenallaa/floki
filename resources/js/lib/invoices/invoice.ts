@@ -2,6 +2,8 @@ import type { PaperSettings } from '@/lib/invoices/blocks';
 
 export type OrganizationType = 'self-employed' | 'llc';
 
+export const currencies = { 'self-employed': 'MAD', llc: 'USD' } as const;
+
 export interface Invoice {
     number: string;
     date: Date;
@@ -30,7 +32,7 @@ export function sampleInvoice(organization: OrganizationType, { locale }: Format
         number: isLLC ? 'INV-0001' : `${new Date().getFullYear()}001`,
         date: new Date(),
         dueDate: new Date(Date.now() + 30 * day),
-        currency: isLLC ? 'USD' : 'MAD',
+        currency: currencies[organization],
         customer: {
             name: 'Northwind Studio',
             identifier: isLLC ? '98-7654321' : 'ICE 009876543000021',
