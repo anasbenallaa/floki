@@ -15,26 +15,28 @@ const storageKey = 'sidebar-collapsed';
 
 interface Props {
     inSettings: boolean;
+    /** Whether a second sidebar is open. */
+    makesRoom: boolean;
     onSearch: () => void;
 }
 
-export function AppSidebar({ inSettings, onSearch }: Props) {
+export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
     const { url, props } = usePage();
     const [prefersCollapsed, setPrefersCollapsed] = useState(
         () => typeof window !== 'undefined' && localStorage.getItem(storageKey) === 'true',
     );
-    const [expandedInSettings, setExpandedInSettings] = useState(false);
-    const collapsed = inSettings ? !expandedInSettings : prefersCollapsed;
+    const [expandedAnyway, setExpandedAnyway] = useState(false);
+    const collapsed = makesRoom ? !expandedAnyway : prefersCollapsed;
     const toggleLabel = collapsed ? 'Expand navigation' : 'Collapse navigation';
     const path = url.split('?')[0];
     const user = props.auth.user;
 
-    // Every visit to the settings starts with the sidebar collapsed...
-    if (!inSettings && expandedInSettings) setExpandedInSettings(false);
+    // A second sidebar always opens with this one collapsed...
+    if (!makesRoom && expandedAnyway) setExpandedAnyway(false);
 
     function toggle() {
-        if (inSettings) {
-            setExpandedInSettings(collapsed);
+        if (makesRoom) {
+            setExpandedAnyway(collapsed);
             return;
         }
 

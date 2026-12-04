@@ -7,12 +7,15 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+
+	"app/uptimekuma"
 )
 
 type Services struct {
 	// WebAuthn is built on first use, so a bad APP_URL breaks only passkeys.
-	WebAuthn func() (*webauthn.WebAuthn, error)
-	SeedUser SeedUser
+	WebAuthn   func() (*webauthn.WebAuthn, error)
+	SeedUser   SeedUser
+	UptimeKuma *uptimekuma.Client
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -32,6 +35,10 @@ func New(env *config.Env, app *laravel.App) Services {
 			Email:    env.String("SEED_USER_EMAIL", ""),
 			Password: env.String("SEED_USER_PASSWORD", ""),
 		},
+		UptimeKuma: uptimekuma.NewClient(
+			env.String("UPTIME_KUMA_URL", ""),
+			env.String("UPTIME_KUMA_API_KEY", ""),
+		),
 	}
 }
 

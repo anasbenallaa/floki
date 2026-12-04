@@ -10,6 +10,8 @@ export interface AppPage {
     icon: PageIcon;
     /** Other words that find the page in a search. */
     keywords?: string[];
+    /** A second sidebar links to the pages under it, so they don't need a way back. */
+    hasSidebar?: boolean;
 }
 
 interface SettingsSection {
@@ -19,6 +21,13 @@ interface SettingsSection {
 
 export const mainPages: AppPage[] = [
     { label: 'Home', href: '/dashboard', icon: 'home' },
+    {
+        label: 'Uptime',
+        href: '/uptime',
+        icon: 'status-active',
+        keywords: ['server', 'status', 'monitors', 'websites', 'up', 'down', 'kuma'],
+        hasSidebar: true,
+    },
     { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
 ];
 
@@ -77,7 +86,7 @@ export const settingsPages = settingsSections.flatMap((section) => section.pages
 /** The settings open on their first page. */
 export const settings: AppPage = { label: 'Settings', href: settingsPages[0].href, icon: 'settings' };
 
-/** The page of a sidebar that a path is under, which going back leads to. */
-export function parentPage(path: string) {
-    return [...mainPages, ...settingsPages].find(({ href }) => path.startsWith(`${href}/`));
+/** The page of a sidebar that a path belongs to. */
+export function sidebarPage(path: string) {
+    return [...mainPages, ...settingsPages].find(({ href }) => path === href || path.startsWith(`${href}/`));
 }

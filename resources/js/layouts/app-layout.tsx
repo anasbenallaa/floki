@@ -7,12 +7,14 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { MobileHeader } from '@/components/mobile-header';
 import { SaveBar } from '@/components/save-bar';
 import { SettingsSidebar } from '@/components/settings-sidebar';
+import { UptimeSidebar } from '@/components/uptime-sidebar';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-    const { url } = usePage();
+    const { url, component } = usePage();
     const [searching, setSearching] = useState(false);
     const [lastPage, setLastPage] = useState('/dashboard');
     const inSettings = url.startsWith('/settings/');
+    const inUptime = component === 'uptime/Index';
 
     if (!inSettings && url !== lastPage) setLastPage(url);
 
@@ -22,8 +24,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <MobileHeader onSearch={() => setSearching(true)} />
             </div>
             <div className="p-partial-theme-admin-next-dark group/sidebars hidden md:flex">
-                <AppSidebar inSettings={inSettings} onSearch={() => setSearching(true)} />
+                <AppSidebar
+                    inSettings={inSettings}
+                    makesRoom={inSettings || inUptime}
+                    onSearch={() => setSearching(true)}
+                />
                 <SettingsSidebar open={inSettings} backTo={lastPage} />
+                <UptimeSidebar open={inUptime} />
             </div>
             <div
                 scroll-region=""

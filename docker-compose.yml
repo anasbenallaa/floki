@@ -1,4 +1,4 @@
-# Postgres, Valkey, S3 and Mailpit come from the shared dev-commons stack, reached through its host ports.
+# Postgres, Valkey, S3, Mailpit and Uptime Kuma come from the shared dev-commons stack, reached through its host ports.
 x-app: &app
     build: .
     image: floki-app
@@ -13,6 +13,7 @@ x-app: &app
         MAIL_MAILER: smtp
         MAIL_HOST: host.docker.internal
         MAIL_PORT: 11025
+        UPTIME_KUMA_URL: http://host.docker.internal:18001
     extra_hosts:
         # Browsers resolve *.localhost too, so signed S3 links open on the host.
         - s3.localhost:host-gateway

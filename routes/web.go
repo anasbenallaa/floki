@@ -16,6 +16,7 @@ import (
 	"app/handlers/documents"
 	"app/handlers/llc"
 	"app/handlers/logins"
+	"app/handlers/monitors"
 	"app/handlers/organizationfiles"
 	"app/handlers/passkeylogins"
 	"app/handlers/passkeys"
@@ -78,6 +79,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+
+		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
+		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
 
 		route.Get("/vault", logins.Index).Name("vault.index")
 		route.Post("/vault/unlock", vaultunlocks.Store).
