@@ -18,11 +18,15 @@ export function YearBar({ page, year, firstYear, lastYear, children }: Props) {
         <div className="@container relative z-10">
             <div className="flex flex-wrap items-center justify-end gap-3">
                 {children && (
-                    <div className="order-last w-full @4xl:order-none @4xl:mr-auto @4xl:w-auto">{children}</div>
+                    <>
+                        {/* As wide as the year, so what's between them is in the center... */}
+                        <div className="flex-1 @max-4xl:hidden" />
+                        <div className="@max-4xl:order-last @max-4xl:w-full">{children}</div>
+                    </>
                 )}
                 <nav
                     aria-label="Year"
-                    className="flex items-center justify-between gap-1 text-[13px] font-medium tabular-nums max-sm:w-full"
+                    className="flex items-center justify-between gap-1 text-[13px] font-medium tabular-nums max-sm:w-full @4xl:flex-1 @4xl:justify-end"
                 >
                     <Button
                         variant="tertiary"

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Badge, Banner, Card, ProgressBar, Selectable } from '@xco-agency/corex-ui';
+import { Banner, Card, MetricCard, ProgressBar, useBreakpoints } from '@xco-agency/corex-ui';
 
 import { MonthCard } from '@/components/income/month-card';
 import { PaymentCard } from '@/components/income/payment-card';
@@ -9,6 +9,7 @@ import {
     formatMonths,
     type Income,
     incomeCurrency,
+    monthlyRevenue,
     monthOf,
     monthsOf,
     type Quarter,
@@ -51,7 +52,7 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
             <div className="@container">
                 <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
                     <div className="@container flex flex-col gap-4">
-                        <QuarterCards quarters={quarters} selected={quarter} onSelect={select} />
+                        <QuarterCards quarters={quarters} entries={entries} selected={quarter} onSelect={select} />
                         {hasStarted ? (
                             monthsOf(quarter).map((month) => (
                                 <MonthCard
@@ -81,52 +82,38 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
 
 interface QuarterCardsProps {
     quarters: Quarter[];
+    entries: Income[];
     selected: Quarter;
     onSelect: (number: number) => void;
 }
 
-function QuarterCards({ quarters, selected, onSelect }: QuarterCardsProps) {
-    return (
-        <Selectable.Group
-            accessibilityLabel="Quarter"
-            value={[String(selected.number)]}
-            onChange={([number]) => onSelect(Number(number ?? selected.number))}
-        >
-            <div className="grid grid-cols-2 gap-2 @min-[53rem]:grid-cols-4">
-                {quarters.map((quarter) => {
-                    const status = statusOf(quarter);
+function QuarterCards({ quarters, entries, selected, onSelect }: QuarterCardsProps) {
+    const { smDown } = useBreakpoints();
 
-                    return (
-                        <Selectable
-                            key={quarter.number}
-                            value={String(quarter.number)}
-                            accessibilityLabel={`Q${quarter.number}, ${status.label}`}
-                            borderRadius="large"
-                        >
-                            <div className="flex h-full flex-col gap-2 rounded-2xl p-4 text-[13px] leading-5 ring-1 ring-neutral-200 ring-inset">
-                                <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
-                                    <span>
-                                        <span className="font-semibold text-neutral-950">Q{quarter.number}</span>{' '}
-                                        <span className="text-neutral-500">{formatMonths(quarter)}</span>
-                                    </span>
-                                    <Badge tone={status.tone}>{status.label}</Badge>
-                                </div>
-                                <div>
-                                    <p className="text-[16px] leading-6 font-semibold text-neutral-950 tabular-nums">
-                                        {formatMoney(quarter.revenue, incomeCurrency)}
-                                    </p>
-                                    <p className="text-neutral-500">
-                                        {quarter.declaration
-                                            ? `Declared on ${formatDate(quarter.declaration.declared_on)}`
-                                            : `Declare by ${formatDate(quarter.due_on)}`}
-                                    </p>
-                                </div>
-                            </div>
-                        </Selectable>
-                    );
-                })}
-            </div>
-        </Selectable.Group>
+    return (
+        <div role="group" aria-label="Quarter" className="metrics grid grid-cols-2 gap-2 @min-[53rem]:grid-cols-4">
+            {quarters.map((quarter) => {
+                const { label, tone } = statusOf(quarter);
+
+                return (
+                    <div key={quarter.number} aria-current={quarter === selected || undefined}>
+                        <MetricCard
+                            title={smDown ? `Q${quarter.number}` : `Q${quarter.number} ${formatMonths(quarter)}`}
+                            tooltip={
+                                quarter.declaration
+                                    ? `Declared on ${formatDate(quarter.declaration.declared_on)}`
+                                    : `Declare by ${formatDate(quarter.due_on)}`
+                            }
+                            badge={{ value: label, tone }}
+                            value={formatMoney(quarter.revenue, incomeCurrency)}
+                            sparklineData={smDown ? undefined : monthlyRevenue(quarter, entries)}
+                            pressed={quarter === selected}
+                            onClick={() => onSelect(quarter.number)}
+                        />
+                    </div>
+                );
+            })}
+        </div>
     );
 }
 

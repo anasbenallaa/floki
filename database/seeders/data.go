@@ -13,6 +13,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -26,7 +27,15 @@ type personalData struct {
 		Year  int                  `json:"year"`
 		Lines []models.ExpenseLine `json:"lines"`
 	} `json:"expenses"`
-	Loans []models.Loan `json:"loans"`
+	Loans   []models.Loan   `json:"loans"`
+	Clients []models.Client `json:"clients"`
+	Incomes []struct {
+		// Client is the name of a saved client, or of someone who isn't one.
+		Client     string    `json:"client"`
+		Amount     int64     `json:"amount"`
+		ReceivedOn date.Date `json:"received_on"`
+		Note       *string   `json:"note"`
+	} `json:"incomes"`
 }
 
 // readData returns no data if there's no file, so the other seeders still run.
@@ -50,15 +59,19 @@ func readData(ctx context.Context) (data personalData, err error) {
 	return data, nil
 }
 
-// selfEmployed returns the organization of the seeded user that has their personal data.
-func selfEmployed(ctx context.Context) (organization models.Organization, err error) {
+func seededUser(ctx context.Context) (user models.User, err error) {
 	if err := laravel.CallSeeder(ctx, "users"); err != nil {
-		return organization, err
+		return user, err
 	}
 
-	user, err := model.Query[models.User]().
+	return model.Query[models.User]().
 		WhereEq("email", strings.ToLower(services.From(ctx).SeedUser.Email)).
 		Sole(ctx)
+}
+
+// selfEmployed returns the organization of the seeded user that has their personal data.
+func selfEmployed(ctx context.Context) (organization models.Organization, err error) {
+	user, err := seededUser(ctx)
 	if err != nil {
 		return organization, err
 	}

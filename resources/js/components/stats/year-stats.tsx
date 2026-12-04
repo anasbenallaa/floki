@@ -70,7 +70,7 @@ export function YearStats({ stats, ...props }: Props) {
             </div>
             <div
                 id={boxId}
-                className={`absolute top-full left-1/2 w-full -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-150 @2xl:w-155 @4xl:left-0 @4xl:translate-x-0 ${isOpen ? 'visible opacity-100 delay-100' : 'invisible opacity-0'}`}
+                className={`absolute top-full left-1/2 w-full -translate-x-1/2 pt-2 transition-[opacity,visibility] duration-150 @2xl:w-155 ${isOpen ? 'visible opacity-100 delay-100' : 'invisible opacity-0'}`}
             >
                 <div className="rounded-3xl bg-white p-5 shadow-[0_0_0_1px_#00000012,0_5px_20px_#0000000d,0_16px_60px_#0000001a] sm:p-6">
                     <StatDetails key={shown} stat={stats[shown]} side={side} {...props} />

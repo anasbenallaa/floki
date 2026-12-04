@@ -15,7 +15,7 @@ type Services struct {
 	// WebAuthn is built on first use, so a bad APP_URL breaks only passkeys.
 	WebAuthn func() (*webauthn.WebAuthn, error)
 	SeedUser SeedUser
-	// SeedFile has the data of the expenses and loans seeders, and its path starts at the root of the application.
+	// SeedFile has the data of the seeders, except for the user, and its path starts at the root of the application.
 	SeedFile   string
 	UptimeKuma *uptimekuma.Client
 }

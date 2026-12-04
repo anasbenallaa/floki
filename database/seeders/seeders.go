@@ -6,4 +6,6 @@ var All = []laravel.Seeder{
 	{Name: "users", Run: users},
 	{Name: "expenses", Run: expenses},
 	{Name: "loans", Run: loans},
+	{Name: "clients", Run: clients},
+	{Name: "incomes", Run: incomes},
 }

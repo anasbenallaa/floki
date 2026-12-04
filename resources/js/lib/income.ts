@@ -1,9 +1,9 @@
-import type { Badge } from '@xco-agency/corex-ui';
-import type { ComponentProps } from 'react';
+import type { ToneType } from '@xco-agency/corex-ui';
 
 import { today } from '@/lib/dates';
 import { months } from '@/lib/expenses';
 import { currencies } from '@/lib/invoices/invoice';
+import { sum } from '@/lib/money';
 
 /** Money that a client paid. */
 export interface Income {
@@ -82,6 +82,15 @@ export function monthOf({ received_on }: Income) {
     return Number(received_on.slice(5, 7)) - 1;
 }
 
+/** What came in during each month of a quarter that has started. */
+export function monthlyRevenue(quarter: Quarter, entries: Income[]) {
+    const now = today();
+
+    return monthsOf(quarter)
+        .filter((month) => `${quarter.starts_on.slice(0, 4)}-${String(month + 1).padStart(2, '0')}-01` <= now)
+        .map((month) => sum(entries.filter((income) => monthOf(income) === month).map(({ amount }) => amount)));
+}
+
 export const quarterOf = (day: string) => Math.ceil(Number(day.slice(5, 7)) / 3);
 
 /** The page with the quarter that a day is in. */
@@ -96,7 +105,7 @@ export function newDayIn(first: string, last: string) {
 
 interface Status {
     label: string;
-    tone: ComponentProps<typeof Badge>['tone'];
+    tone: ToneType;
 }
 
 export function statusOf({ declaration, starts_on, ends_on, due_on }: Quarter): Status {

@@ -30,5 +30,29 @@
                 { "amount": 50000, "date": "2026-03-15", "note": "Transfer" }
             ]
         }
+    ],
+    "clients": [
+        {
+            "type": "company",
+            "status": "active",
+            "name": "Northwind Studio",
+            "country": "MA",
+            "identifiers": { "ice": "001234567000089", "trade_register": "12345" },
+            "email": "billing@northwind.example",
+            "address": "12 Rue des Exemples",
+            "city": "Rabat"
+        },
+        {
+            "type": "individual",
+            "status": "active",
+            "name": "Sara",
+            "country": "MA",
+            "identifiers": { "cin": "AB123456" }
+        }
+    ],
+    "incomes": [
+        { "client": "Northwind Studio", "amount": 1200000, "received_on": "2026-01-05", "note": "Website" },
+        { "client": "Sara", "amount": 50000, "received_on": "2026-02-10" },
+        { "client": "Someone else", "amount": 120000, "received_on": "2026-02-12" }
     ]
 }

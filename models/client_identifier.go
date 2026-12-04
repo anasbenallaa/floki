@@ -51,6 +51,7 @@ var (
 	cin     = ClientIdentifier{"cin", "CIN", "AB123456", regexp.MustCompile(`^[A-Z]{1,2}\d{3,7}[A-Z]?$`)}
 	ice     = ClientIdentifier{"ice", "ICE", "001234567000089", regexp.MustCompile(`^\d{15}$`)}
 	fiscal  = ClientIdentifier{"fiscal_id", "IF", "12345678", regexp.MustCompile(`^\d{1,10}$`)}
+	rc      = ClientIdentifier{"trade_register", "RC", "12345", regexp.MustCompile(`^\d{1,10}$`)}
 	cnss    = ClientIdentifier{"cnss", "CNSS", "1234567", regexp.MustCompile(`^\d{1,10}$`)}
 	patente = ClientIdentifier{"patente", "Patente", "12345678", regexp.MustCompile(`^\d{1,10}$`)}
 	rib     = ClientIdentifier{"rib", "Bank account (RIB)", "022780000012345678901234", regexp.MustCompile(`^\d{24}$`)}
@@ -71,7 +72,7 @@ var ClientRegions = []ClientRegion{
 	{
 		Countries:  []string{"MA"},
 		Individual: []ClientIdentifier{cin, rib},
-		Company:    []ClientIdentifier{ice, fiscal, cnss, patente, rib},
+		Company:    []ClientIdentifier{ice, fiscal, rc, cnss, patente, rib},
 	},
 	{
 		Countries:  []string{"US"},
