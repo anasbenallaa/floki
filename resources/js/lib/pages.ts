@@ -77,6 +77,12 @@ export const settingsSections: SettingsSection[] = [
                     'address',
                 ],
             },
+            {
+                label: 'Invoice designs',
+                href: '/settings/invoices',
+                icon: 'receipt',
+                keywords: ['organization', 'invoices', 'template', 'editor', 'style', 'logo'],
+            },
         ],
     },
 ];

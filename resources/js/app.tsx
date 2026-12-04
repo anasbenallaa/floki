@@ -3,6 +3,7 @@ import { createInertiaApp } from '@inertiajs/react';
 
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import EditorLayout from '@/layouts/editor-layout';
 import { openLinksWithInertia } from '@/lib/links';
 
 void createInertiaApp({
@@ -10,6 +11,7 @@ void createInertiaApp({
     layout: (name) => {
         if (name === 'Welcome' || name === 'Error') return null;
         if (name.startsWith('auth/')) return AuthLayout;
+        if (name === 'invoices/Editor') return EditorLayout;
 
         return AppLayout;
     },

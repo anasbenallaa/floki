@@ -16,9 +16,13 @@ export interface Organization {
     zip_code: string | null;
     logo_path: string | null;
     signature_path: string | null;
+    profession: string | null;
     ice: string | null;
     fiscal_id: string | null;
     cnss: string | null;
+    patente: string | null;
+    phone: string | null;
+    email: string | null;
     ein: string | null;
     formed_on: string | null;
     state: string | null;

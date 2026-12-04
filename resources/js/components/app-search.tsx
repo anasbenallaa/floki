@@ -3,28 +3,50 @@ import { Command, Icon, type IconType } from '@xco-agency/corex-ui';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
 import { logOut } from '@/lib/log-out';
-import { type AppPage, mainPages, settingsPages } from '@/lib/pages';
+import { type AppPage, mainPages, settingsPages, sidebarPage } from '@/lib/pages';
+import { type Entry, hasWords, useEntries } from '@/lib/search';
 import { useShortcut } from '@/lib/shortcuts';
 
 interface Result {
+    /** Labels may repeat, like the city of each organization. */
+    id: string;
     label: string;
+    detail?: string;
     icon: IconType;
     keywords?: string[];
     open: () => void;
 }
 
-const toResult = ({ label, icon, keywords, href }: AppPage): Result => ({
+interface Group {
+    heading: string;
+    results: Result[];
+}
+
+const fromPage = ({ label, icon, keywords, href }: AppPage): Result => ({
+    id: href,
     label,
     icon,
     keywords,
     open: () => router.visit(href),
 });
 
-const groups: { heading: string; results: Result[] }[] = [
-    { heading: 'Pages', results: mainPages.map(toResult) },
-    { heading: 'Settings', results: settingsPages.map(toResult) },
-    { heading: 'Account', results: [{ label: 'Log out', icon: 'exit', open: logOut }] },
+const fromEntry = ({ label, detail, keywords, url, isFile }: Entry): Result => ({
+    id: `${url} ${label}`,
+    label,
+    detail,
+    icon: isFile ? 'file' : (sidebarPage(url)?.icon ?? 'search'),
+    keywords,
+    open: () => (isFile ? window.open(url, '_blank', 'noopener') : router.visit(url)),
+});
+
+const appGroups: Group[] = [
+    { heading: 'Pages', results: mainPages.map(fromPage) },
+    { heading: 'Settings', results: settingsPages.map(fromPage) },
+    { heading: 'Account', results: [{ id: 'log-out', label: 'Log out', icon: 'exit', open: logOut }] },
 ];
+
+/** The keywords have all the texts of a result, as its value is only an ID. */
+const filterResults = (_: string, search: string, keywords: string[] = []) => (hasWords(search, keywords) ? 1 : 0);
 
 interface Props {
     open: boolean;
@@ -46,7 +68,15 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     const input = useRef<HTMLInputElement>(null);
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<string>();
-    const idle = search.trim() === '' && !filter;
+    const words = search.trim();
+    const idle = words === '' && !filter;
+    const entries = useEntries(words);
+
+    // Until the next answer comes, the last one is filtered like the pages...
+    const groups = [
+        ...appGroups,
+        ...entries.groups.map(({ heading, entries }) => ({ heading, results: entries.map(fromEntry) })),
+    ];
 
     function filterBy(heading?: string) {
         setFilter(heading);
@@ -68,7 +98,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <Command label="Search">
+        <Command label="Search" filter={filterResults}>
             <div className="flex h-15.25 shrink-0 items-center gap-2 border-b border-neutral-100 px-3">
                 <Icon source="search" />
                 {filter && (
@@ -139,23 +169,24 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             <Command.List hidden={idle} className="transition-opacity duration-200 starting:opacity-0">
                 {!idle && (
                     <>
-                        <Command.Empty>No results found.</Command.Empty>
+                        <Command.Empty>{emptyText(entries)}</Command.Empty>
                         {groups
                             .filter(({ heading }) => !filter || heading === filter)
                             .map(({ heading, results }) => (
                                 <Command.Group key={heading} heading={filter ? undefined : heading}>
-                                    {results.map(({ label, icon, keywords, open }) => (
+                                    {results.map(({ id, label, detail = '', icon, keywords = [], open }) => (
                                         <Command.Item
-                                            key={label}
-                                            value={label}
-                                            keywords={keywords}
+                                            key={id}
+                                            value={id}
+                                            keywords={[heading, label, detail, ...keywords]}
                                             onSelect={() => {
                                                 onClose();
                                                 open();
                                             }}
                                         >
                                             <Icon source={icon} />
-                                            {label}
+                                            <span className="max-w-3/5 shrink-0 truncate">{label}</span>
+                                            <span className="min-w-0 truncate text-neutral-500">{detail}</span>
                                         </Command.Item>
                                     ))}
                                 </Command.Group>
@@ -185,4 +216,10 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             </div>
         </Command>
     );
+}
+
+function emptyText({ pending, failed }: ReturnType<typeof useEntries>) {
+    if (pending) return 'Searching…';
+
+    return failed ? "Search isn't working right now. Try again in a moment." : 'No results found.';
 }

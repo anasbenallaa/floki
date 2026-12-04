@@ -1,6 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import { Button } from '@xco-agency/corex-ui';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+
+import { useWidth } from '@/lib/use-width';
 
 interface Changes {
     saving: boolean;
@@ -111,19 +113,4 @@ function Content({ ref, shown, children }: ContentProps) {
             {children}
         </div>
     );
-}
-
-function useWidth() {
-    const [width, setWidth] = useState(0);
-
-    const ref = useCallback((element: HTMLElement | null) => {
-        if (!element) return;
-
-        const observer = new ResizeObserver(() => setWidth(element.offsetWidth));
-        observer.observe(element);
-
-        return () => observer.disconnect();
-    }, []);
-
-    return [ref, width] as const;
 }

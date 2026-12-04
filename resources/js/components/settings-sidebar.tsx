@@ -1,11 +1,12 @@
 import { router, usePage } from '@inertiajs/react';
-import { Icon } from '@xco-agency/corex-ui';
+import { SearchField } from '@xco-agency/corex-ui';
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 
 import { SecondSidebar, SidebarHeading } from '@/components/second-sidebar';
 import { SidebarLink } from '@/components/sidebar-link';
 import { UserAvatar } from '@/components/user-avatar';
-import { type AppPage, settingsPages, settingsSections } from '@/lib/pages';
+import { settingsPages, settingsSections, sidebarPage } from '@/lib/pages';
+import { hasWords } from '@/lib/search';
 
 interface Props {
     open: boolean;
@@ -15,13 +16,13 @@ interface Props {
 export function SettingsSidebar({ open, backTo }: Props) {
     const { url, props } = usePage();
     const [search, setSearch] = useState('');
-    const path = url.split('?')[0];
+    const current = sidebarPage(url.split('?')[0]);
     const user = props.auth.user;
 
     // Every visit to the settings starts with an empty search...
     if (!open && search) setSearch('');
 
-    const results = settingsPages.filter((page) => matches(page, search));
+    const results = settingsPages.filter(({ label, keywords = [] }) => hasWords(search, [label, ...keywords]));
 
     function onSearchKey(event: KeyboardEvent) {
         if (event.key === 'Escape') setSearch('');
@@ -34,20 +35,16 @@ export function SettingsSidebar({ open, backTo }: Props) {
 
     return (
         <SecondSidebar open={open} heading="Settings" backTo={backTo}>
-            <label className="sidebar-glow mx-3.5 flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] bg-[#383838] px-1.5 outline-[1.5px] -outline-offset-[1.5px] outline-transparent transition-[outline-color] duration-200 focus-within:outline-[#eee]">
-                <Icon source="search" color="subdued" />
-                <input
-                    type="text"
-                    aria-label="Search settings"
+            <div className="settings-search mx-3.5" onKeyDown={onSearchKey}>
+                <SearchField
+                    label="Search settings"
+                    labelAccessibilityVisibility="exclusive"
                     placeholder="Search settings"
-                    autoComplete="off"
-                    spellCheck={false}
+                    autocomplete="off"
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    onKeyDown={onSearchKey}
-                    className="settings-search min-w-0 flex-1 outline-none placeholder:text-[#a6a6a6]"
+                    onChange={setSearch}
                 />
-            </label>
+            </div>
 
             <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto px-3.5 pb-4.75">
                 {settingsSections.map(({ heading, pages }) => (
@@ -62,7 +59,7 @@ export function SettingsSidebar({ open, backTo }: Props) {
                                         label={page.label}
                                         href={page.href}
                                         icon={page.icon}
-                                        active={path === page.href}
+                                        active={page === current}
                                     />
                                 </div>
                             </Result>
@@ -106,10 +103,4 @@ function Result({ shown, children }: { shown: boolean; children: ReactNode }) {
             <div className="min-h-0 overflow-hidden">{children}</div>
         </div>
     );
-}
-
-function matches({ label, keywords = [] }: AppPage, search: string) {
-    const query = search.trim().toLowerCase();
-
-    return [label, ...keywords].some((text) => text.toLowerCase().includes(query));
 }

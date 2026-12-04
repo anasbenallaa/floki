@@ -2,12 +2,15 @@ package uptimekuma
 
 import (
 	"cmp"
+	"fmt"
 	"net"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"app/search"
 )
 
 type Status string
@@ -39,6 +42,23 @@ type Monitor struct {
 	DayUptime   *float64 `json:"dayUptime"`
 	MonthUptime *float64 `json:"monthUptime"`
 	YearUptime  *float64 `json:"yearUptime"`
+}
+
+// databases are the types that are also found as a database.
+var databases = []string{"mongodb", "mysql", "oracledb", "postgres", "redis", "sqlserver"}
+
+// Page is where Floki shows the monitor.
+func (m Monitor) Page() string {
+	return fmt.Sprintf("/uptime/%s/%s", m.Type, url.PathEscape(m.ID))
+}
+
+func (m Monitor) SearchEntries() []search.Entry {
+	entry := search.Entry{Label: m.Name, Detail: m.Address, Keywords: []string{m.Type}, URL: m.Page()}
+	if slices.Contains(databases, m.Type) {
+		entry.Keywords = append(entry.Keywords, "database", "db")
+	}
+
+	return []search.Entry{entry}
 }
 
 var (

@@ -1,0 +1,81 @@
+import type { PaperSettings } from '@/lib/invoices/blocks';
+
+export type OrganizationType = 'self-employed' | 'llc';
+
+export interface Invoice {
+    number: string;
+    date: Date;
+    dueDate: Date;
+    currency: string;
+    /** The identifier is the number of an identity card, or of a company. */
+    customer: { name: string; identifier: string; address: string; email: string };
+    items: { description: string; quantity: number; price: number }[];
+    /** From 0 to 1. */
+    taxRate: number;
+}
+
+/** How a design writes dates and amounts. */
+export type Format = Pick<PaperSettings, 'locale' | 'dates' | 'currency'>;
+
+const day = 24 * 60 * 60 * 1000;
+
+/** Shows what a design looks like. */
+export function sampleInvoice(organization: OrganizationType, { locale }: Format): Invoice {
+    const isLLC = organization === 'llc';
+    const descriptions = locale.startsWith('fr')
+        ? ['Création de site web', 'Développement, par jour', 'Hébergement, par mois']
+        : ['Website design', 'Development, per day', 'Hosting, per month'];
+
+    return {
+        number: isLLC ? 'INV-0001' : `${new Date().getFullYear()}001`,
+        date: new Date(),
+        dueDate: new Date(Date.now() + 30 * day),
+        currency: isLLC ? 'USD' : 'MAD',
+        customer: {
+            name: 'Northwind Studio',
+            identifier: isLLC ? '98-7654321' : 'ICE 009876543000021',
+            address: '48 Harbour Street\nLondon SE1 2PX',
+            email: 'billing@northwind.example',
+        },
+        items: [
+            { description: descriptions[0], quantity: 1, price: 2400 },
+            { description: descriptions[1], quantity: 5, price: 450 },
+            { description: descriptions[2], quantity: 12, price: 25 },
+        ],
+        taxRate: 0.2,
+    };
+}
+
+export function subtotalOf({ items }: Invoice) {
+    return items.reduce((sum, { quantity, price }) => sum + quantity * price, 0);
+}
+
+export function taxOf(invoice: Invoice) {
+    return subtotalOf(invoice) * invoice.taxRate;
+}
+
+export function formatMoney(
+    amount: number,
+    { currency: code }: Invoice,
+    { locale, currency }: Format,
+    { hideZeroCents = false } = {},
+) {
+    const options: Intl.NumberFormatOptions = {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+        trailingZeroDisplay: hideZeroCents ? 'stripIfInteger' : 'auto',
+    };
+    const formatted = currency
+        ? `${amount.toLocaleString(locale, options)}\u00a0${currency}`
+        : amount.toLocaleString(locale, { ...options, style: 'currency', currency: code });
+
+    // French has narrow spaces between thousands, which are hard to see in some fonts...
+    return formatted.replaceAll('\u202f', '\u00a0');
+}
+
+export function formatDate(date: Date, { locale, dates }: Format) {
+    return date.toLocaleDateString(
+        locale,
+        dates === 'numbers' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { dateStyle: 'long' },
+    );
+}

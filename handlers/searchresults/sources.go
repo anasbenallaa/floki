@@ -1,0 +1,71 @@
+package searchresults
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"go.laravel.com/cache"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/search"
+	"app/services"
+	"app/uptimekuma"
+)
+
+// sources are in the order of their groups. Whatever has a SearchEntries method can be added.
+var sources = []search.Source{
+	search.In(models.SelfEmployed.Label(), organizations(models.SelfEmployed)),
+	search.In(models.LLC.Label(), organizations(models.LLC)),
+	search.In("Documents", documents),
+	search.In("Invoice designs", invoiceDesigns),
+	search.In("Vault", logins),
+	search.In("Uptime", monitors),
+}
+
+func organizations(kind models.OrganizationType) func(context.Context) ([]models.Organization, error) {
+	return func(ctx context.Context) ([]models.Organization, error) {
+		return model.Related[models.Organization](models.CurrentUser(ctx), "organizations").
+			WhereEq("type", kind).
+			Get(ctx)
+	}
+}
+
+func documents(ctx context.Context) ([]models.Document, error) {
+	return model.Related[models.Document](models.CurrentUser(ctx), "documents").Latest("id").Get(ctx)
+}
+
+func invoiceDesigns(ctx context.Context) ([]models.InvoiceDesign, error) {
+	return model.Related[models.InvoiceDesign](models.CurrentUser(ctx), "invoice_designs").
+		With("organization").
+		OrderBy("id").
+		Get(ctx)
+}
+
+// logins leaves out the passwords and notes, which only the unlocked vault may read.
+func logins(ctx context.Context) ([]models.Login, error) {
+	return model.Related[models.Login](models.CurrentUser(ctx), "logins").
+		OrderByRaw("websites->>0").OrderBy("id").
+		Select("id", "websites", "username").
+		Get[models.Login](ctx)
+}
+
+// monitors remembers them for a while, as the search asks again with almost every letter.
+func monitors(ctx context.Context) ([]uptimekuma.Monitor, error) {
+	kuma := services.From(ctx).UptimeKuma
+	if !kuma.IsConnected() {
+		return nil, nil
+	}
+
+	return cache.Flexible(ctx, "search:monitors", time.Minute, 24*time.Hour,
+		func(ctx context.Context) ([]uptimekuma.Monitor, error) {
+			monitors, err := kuma.Monitors(ctx)
+			if err != nil {
+				// Everything else can still be found...
+				slog.WarnContext(ctx, "The monitors couldn't be read from Uptime Kuma.", "error", err)
+			}
+
+			return monitors, nil
+		})
+}

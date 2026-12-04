@@ -145,3 +145,43 @@ body > [data-slot='command-dialog-viewport'] {
         max-height: none;
     }
 }
+
+/* Corex's editor in the looks of its text fields. */
+.variables-field[data-slot='rich-text-editor'] {
+    border: 0;
+    border-radius: 12px;
+    corner-shape: superellipse(1.333);
+    box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.13),
+        0 2px 3px -1px rgb(0 0 0 / 0.04),
+        0 3px 4px -1.5px rgb(0 0 0 / 0.04);
+
+    &:focus-within {
+        box-shadow:
+            0 0 0 1px #5083f0,
+            0 0 0 3px rgb(53 115 246 / 0.06),
+            0 4px 20px 2px rgb(53 115 246 / 0.06),
+            0 2px 3px -1px rgb(0 0 0 / 0.04),
+            0 3px 4px -1.5px rgb(0 0 0 / 0.04);
+    }
+
+    [data-slot='rich-text-toolbar'] {
+        display: none;
+    }
+
+    [data-slot='rich-text-surface'] {
+        max-height: 320px;
+        padding: 4px 12px;
+        box-shadow: none;
+        color: inherit;
+        font: inherit;
+        line-height: 22px;
+    }
+
+    [data-variable] {
+        display: inline-block;
+        vertical-align: top;
+        margin: 1px;
+        cursor: pointer;
+    }
+}

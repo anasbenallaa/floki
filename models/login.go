@@ -1,10 +1,14 @@
 package models
 
 import (
+	"fmt"
+	"strings"
 	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+
+	"app/search"
 )
 
 // Login is how the user logs in to one or more websites.
@@ -19,4 +23,17 @@ type Login struct {
 	UpdatedAt time.Time                `json:"updated_at"`
 
 	User *User `json:"-" model:"belongs_to"`
+}
+
+// SearchEntries has only what the vault lists while it's locked.
+func (l Login) SearchEntries() []search.Entry {
+	entry := search.Entry{
+		Label: strings.Join(l.Websites.V, ", "),
+		URL:   fmt.Sprintf("/vault/logins/%d", l.ID),
+	}
+	if l.Username != nil {
+		entry.Detail = *l.Username
+	}
+
+	return []search.Entry{entry}
 }

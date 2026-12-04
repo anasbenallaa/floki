@@ -13,11 +13,11 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
     const top = ticks[ticks.length - 1];
     const x = (index: number) => ((index + 0.5) / parts.length) * 100;
     const y = (responseTime: number) => 100 - (responseTime / top) * 100;
-    const lines = splitByDowntime(parts).map(({ down, points }) => ({
+    const lines = splitByDowntime(parts, toPoints(parts)).map(({ down, points }) => ({
         color: down ? 'text-red-600' : 'text-blue-600',
         start: x(points[0].index),
         end: x(points[points.length - 1].index),
-        path: points.map(({ index, value }) => `${x(index)} ${y(value)}`).join('L'),
+        path: points.map((point, i) => curveTo(point, points[i - 1], x, y)).join(''),
         // A part on its own becomes a dot...
         isDot: points.length === 1,
     }));
@@ -104,35 +104,65 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
     );
 }
 
-interface Line {
-    down: boolean;
-    points: { index: number; value: number }[];
+interface Point {
+    index: number;
+    value: number;
+    slope: number;
 }
 
-/** Connects the responses, with lines of their own for when the monitor was down in between. */
-function splitByDowntime(parts: Part[]) {
+interface Line {
+    down: boolean;
+    points: Point[];
+}
+
+/** The responses, with how steep a curve through all of them is at each. */
+function toPoints(parts: Part[]): Point[] {
     const first = parts.findIndex(({ responseTime }) => responseTime !== null);
     const last = parts.findLastIndex(({ responseTime }) => responseTime !== null);
-    const lines: Line[] = [];
 
-    parts.forEach(({ status, responseTime }, index) => {
+    const points = parts.flatMap(({ status, responseTime }, index) => {
         // Downtime without a response on both sides stays as high as the one that's there...
         const isAtTheSide = status === 'down' && (index < first || index > last);
         const value = responseTime ?? (isAtTheSide ? parts[index < first ? first : last].responseTime : null);
-        if (value === null) return;
 
-        const line = lines.at(-1);
-        const previous = line?.points.at(-1);
-        if (!line || !previous) {
-            lines.push({ down: false, points: [{ index, value }] });
-            return;
-        }
+        return value === null ? [] : [{ index, value }];
+    });
 
-        const down = parts.slice(previous.index, index + 1).some(({ status }) => status === 'down');
+    const slopes = points.slice(1).map(({ index, value }, i) => (value - points[i].value) / (index - points[i].index));
+
+    return points.map((point, i) => {
+        const before = slopes[i - 1] ?? slopes[i] ?? 0;
+        const after = slopes[i] ?? before;
+
+        // It's level at the peaks, and their harmonic mean elsewhere, so it never goes beyond the responses...
+        return { ...point, slope: before * after > 0 ? (2 * before * after) / (before + after) : 0 };
+    });
+}
+
+type Scale = (value: number) => number;
+
+function curveTo({ index, value, slope }: Point, previous: Point | undefined, x: Scale, y: Scale) {
+    if (!previous) return `${x(index)} ${y(value)}`;
+
+    const third = (index - previous.index) / 3;
+    const leaving = `${x(previous.index + third)} ${y(previous.value + previous.slope * third)}`;
+    const arriving = `${x(index - third)} ${y(value - slope * third)}`;
+
+    return `C${leaving} ${arriving} ${x(index)} ${y(value)}`;
+}
+
+/** Connects the points, with lines of their own for when the monitor was down in between. */
+function splitByDowntime(parts: Part[], points: Point[]) {
+    const lines: Line[] = [{ down: false, points: points.slice(0, 1) }];
+
+    points.slice(1).forEach((point, i) => {
+        const previous = points[i];
+        const line = lines[lines.length - 1];
+        const down = parts.slice(previous.index, point.index + 1).some(({ status }) => status === 'down');
         if (line.points.length === 1) line.down = down;
 
-        if (line.down === down) line.points.push({ index, value });
-        else lines.push({ down, points: [previous, { index, value }] });
+        if (line.down === down) line.points.push(point);
+        else lines.push({ down, points: [previous, point] });
     });
 
     return lines;

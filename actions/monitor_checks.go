@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"time"
 
 	"go.laravel.com/date"
@@ -104,7 +103,7 @@ func alertAbout(ctx context.Context, monitors []uptimekuma.Monitor) error {
 				Category:    "Uptime",
 				Title:       monitor.Name + " is down",
 				Description: fmt.Sprintf("Uptime Kuma's %s failed.", check),
-				URL:         fmt.Sprintf("/uptime/%s/%s", monitor.Type, url.PathEscape(monitor.ID)),
+				URL:         monitor.Page(),
 			})
 		}
 	}

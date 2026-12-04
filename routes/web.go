@@ -13,7 +13,10 @@ import (
 	"app/handlers/alerts"
 	"app/handlers/avatars"
 	"app/handlers/dashboard"
+	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
+	"app/handlers/invoicedesigns"
+	"app/handlers/invoiceimages"
 	"app/handlers/llc"
 	"app/handlers/logins"
 	"app/handlers/monitors"
@@ -25,6 +28,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
+	"app/handlers/searchresults"
 	"app/handlers/selfemployed"
 	"app/handlers/sessions"
 	"app/handlers/unreadalerts"
@@ -81,6 +85,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+		route.Get("/search", searchresults.Index)
 
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
@@ -116,8 +121,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("document-upload"))
 		route.Get("/settings/llc/documents/{document}", documents.Show).Name("documents.show")
 		route.Delete("/settings/llc/documents/{document}", documents.Destroy)
+		route.Get("/settings/invoices", invoicedesigns.Index).Name("invoice-designs.index")
+		route.Get("/settings/invoices/create", invoicedesigns.Create)
+		route.Post("/settings/invoices", invoicedesigns.Store)
+		route.Get("/settings/invoices/{design}", invoicedesigns.Edit).Name("invoice-designs.edit")
+		route.Patch("/settings/invoices/{design}", invoicedesigns.Update)
+		route.Delete("/settings/invoices/{design}", invoicedesigns.Destroy)
+		route.Post("/settings/invoices/{design}/default", defaultinvoicedesigns.Store)
+		route.Post("/settings/invoices/{design}/images", invoiceimages.Store).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("invoice-image-upload"))
 		// Like photos, a new logo or signature gets a new name...
 		route.Get("/organizations/{organization}/{file}", organizationfiles.Show).
+			Middleware(middleware.CacheHeaders{Private: true, MaxAge: 365 * 24 * time.Hour, Immutable: true})
+		route.Get("/organizations/{organization}/invoices/{image}", invoiceimages.Show).
 			Middleware(middleware.CacheHeaders{Private: true, MaxAge: 365 * 24 * time.Hour, Immutable: true})
 	})
 

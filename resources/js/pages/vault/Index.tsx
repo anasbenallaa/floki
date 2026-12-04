@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AddLogin } from '@/components/add-login';
 import { Page } from '@/components/page';
 import { WebsiteIcon } from '@/components/website-icon';
+import { hasWords } from '@/lib/search';
 
 interface Login {
     id: number;
@@ -14,12 +15,7 @@ interface Login {
 export default function Vault({ logins }: { logins: Login[] }) {
     const [adding, setAdding] = useState(false);
     const [search, setSearch] = useState('');
-    const words = search.toLowerCase().split(/\s+/);
-    const found = logins.filter(({ websites, username }) => {
-        const text = [...websites, username].join(' ').toLowerCase();
-
-        return words.every((word) => text.includes(word));
-    });
+    const found = logins.filter(({ websites, username }) => hasWords(search, [...websites, username]));
 
     return (
         <Page heading="Vault" inlineSize="small" primaryAction={{ label: 'New login', onClick: () => setAdding(true) }}>

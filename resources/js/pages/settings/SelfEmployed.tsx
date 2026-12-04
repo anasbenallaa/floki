@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Card, FormLayout, TextField } from '@xco-agency/corex-ui';
+import { Card, EmailField, FormLayout, TextField } from '@xco-agency/corex-ui';
 
 import { EditForm } from '@/components/edit-form';
 import { LogoCard } from '@/components/logo-card';
@@ -13,9 +13,13 @@ export default function SelfEmployed({ organization }: { organization: Organizat
         logo: organization.logo_path as ImageValue,
         signature: organization.signature_path as ImageValue,
         name: organization.name ?? '',
+        profession: organization.profession ?? '',
         ice: organization.ice ?? '',
         fiscal_id: organization.fiscal_id ?? '',
         cnss: organization.cnss ?? '',
+        patente: organization.patente ?? '',
+        phone: organization.phone ?? '',
+        email: organization.email ?? '',
         address: organization.address ?? '',
         city: organization.city ?? '',
         zip_code: organization.zip_code ?? '',
@@ -40,6 +44,14 @@ export default function SelfEmployed({ organization }: { organization: Organizat
                             required
                         />
                         <TextField
+                            label="Profession"
+                            details="Your invoices can show it below your name."
+                            value={form.data.profession}
+                            onChange={(profession) => form.setData('profession', profession)}
+                            error={form.errors.profession}
+                            autoComplete="off"
+                        />
+                        <TextField
                             label="ICE"
                             details="The 15 digits of your Identifiant Commun de l'Entreprise."
                             value={form.data.ice}
@@ -60,6 +72,33 @@ export default function SelfEmployed({ organization }: { organization: Organizat
                                 value={form.data.cnss}
                                 onChange={(cnss) => form.setData('cnss', cnss)}
                                 error={form.errors.cnss}
+                                autoComplete="off"
+                            />
+                        </FormLayout.Group>
+                        <TextField
+                            label="Patente"
+                            value={form.data.patente}
+                            onChange={(patente) => form.setData('patente', patente)}
+                            error={form.errors.patente}
+                            autoComplete="off"
+                        />
+                    </FormLayout>
+                </Card>
+                <Card heading="Contact">
+                    <FormLayout>
+                        <FormLayout.Group>
+                            <TextField
+                                label="Phone"
+                                value={form.data.phone}
+                                onChange={(phone) => form.setData('phone', phone)}
+                                error={form.errors.phone}
+                                autoComplete="off"
+                            />
+                            <EmailField
+                                label="Email"
+                                value={form.data.email}
+                                onChange={(email) => form.setData('email', email)}
+                                error={form.errors.email}
                                 autoComplete="off"
                             />
                         </FormLayout.Group>

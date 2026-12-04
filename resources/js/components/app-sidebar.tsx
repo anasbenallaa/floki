@@ -80,7 +80,7 @@ export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
                 </div>
             </div>
 
-            <div className="pt-3 pb-3.5 transition-opacity group-has-[.settings-search:focus]/sidebars:opacity-60">
+            <div className="pt-3 pb-3.5 transition-opacity group-has-[.settings-search:focus-within]/sidebars:opacity-60">
                 <SidebarTooltip label="Search" keys={[commandKey, 'K']} disabled={!collapsed}>
                     <button
                         type="button"
@@ -96,7 +96,7 @@ export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
                 </SidebarTooltip>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-px transition-opacity group-has-[.settings-search:focus]/sidebars:opacity-60">
+            <div className="flex min-h-0 flex-1 flex-col gap-px transition-opacity group-has-[.settings-search:focus-within]/sidebars:opacity-60">
                 {mainPages.map(({ label, href, icon }) => (
                     <SidebarTooltip key={href} label={label} disabled={!collapsed}>
                         <SidebarLink

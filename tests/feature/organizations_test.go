@@ -21,13 +21,17 @@ func TestUsersCanUpdateTheirSelfEmployedOrganization(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	details := db.Values{
-		"name":      "Atlas Studio",
-		"ice":       "001234567000089",
-		"fiscal_id": "12345678",
-		"cnss":      "1234567",
-		"address":   "12 Rue des Orangers",
-		"city":      "Meknes",
-		"zip_code":  "50000",
+		"name":       "Atlas Studio",
+		"profession": "Software engineer",
+		"ice":        "001234567000089",
+		"fiscal_id":  "12345678",
+		"cnss":       "1234567",
+		"patente":    "12345678",
+		"phone":      "+212 600 000 000",
+		"email":      "hello@atlas.example",
+		"address":    "12 Rue des Orangers",
+		"city":       "Meknes",
+		"zip_code":   "50000",
 	}
 
 	client.ActingAs(&user).Get("/settings/self-employed").AssertOK().
@@ -79,8 +83,10 @@ func TestOrganizationDetailsAreChecked(t *testing.T) {
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).
-		PatchJSON("/settings/self-employed", db.Values{"name": "", "ice": "123", "fiscal_id": "12A", "cnss": "x", "zip_code": "5"}).
-		AssertInvalid("name", "ice", "fiscal_id", "cnss", "zip_code")
+		PatchJSON("/settings/self-employed", db.Values{
+			"name": "", "ice": "123", "fiscal_id": "12A", "cnss": "x", "patente": "x", "email": "atlas", "zip_code": "5",
+		}).
+		AssertInvalid("name", "ice", "fiscal_id", "cnss", "patente", "email", "zip_code")
 	client.ActingAs(&user).
 		PatchJSON("/settings/llc", db.Values{
 			"name": "", "ein": "123456789", "formed_on": "soon", "state": "Wyoming",

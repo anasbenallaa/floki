@@ -1,6 +1,12 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"strconv"
+	"time"
+
+	"app/search"
+)
 
 type DocumentType string
 
@@ -40,4 +46,18 @@ type Document struct {
 	UpdatedAt      time.Time    `json:"-"`
 
 	Organization *Organization `json:"-" model:"belongs_to"`
+}
+
+func (d Document) SearchEntries() []search.Entry {
+	entry := search.Entry{
+		Label:  d.Title,
+		Detail: d.Type.Label(),
+		URL:    fmt.Sprintf("/settings/llc/documents/%d", d.ID),
+		IsFile: true,
+	}
+	if d.Year != nil {
+		entry.Keywords = []string{strconv.Itoa(*d.Year)}
+	}
+
+	return []search.Entry{entry}
 }
