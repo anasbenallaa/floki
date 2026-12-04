@@ -13,11 +13,14 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
     const top = ticks[ticks.length - 1];
     const x = (index: number) => ((index + 0.5) / parts.length) * 100;
     const y = (responseTime: number) => 100 - (responseTime / top) * 100;
-    // The line goes on over the parts without a response, which the status bar tells about...
-    const points = parts.flatMap(({ responseTime }, index) =>
-        responseTime === null ? [] : [[x(index), y(responseTime)]],
-    );
-    const line = points.map((point) => point.join(' ')).join('L');
+    const lines = splitByDowntime(parts).map(({ down, points }) => ({
+        color: down ? 'text-red-600' : 'text-blue-600',
+        start: x(points[0].index),
+        end: x(points[points.length - 1].index),
+        path: points.map(({ index, value }) => `${x(index)} ${y(value)}`).join('L'),
+        // A part on its own becomes a dot...
+        isDot: points.length === 1,
+    }));
     const value = picked === undefined ? null : parts[picked].responseTime;
 
     return (
@@ -43,21 +46,32 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
                         aria-hidden
                         viewBox="0 0 100 100"
                         preserveAspectRatio="none"
-                        className="absolute inset-0 size-full overflow-visible text-blue-600 *:[vector-effect:non-scaling-stroke]"
+                        className="absolute inset-0 size-full overflow-visible *:[vector-effect:non-scaling-stroke]"
                     >
                         {ticks.map((tick) => (
                             <path key={tick} d={`M0 ${y(tick)}H100`} className="stroke-neutral-200" />
                         ))}
-                        <path d={`M${points[0][0]} 100L${line}V100Z`} fill="currentColor" opacity={0.1} />
-                        {/* A part on its own becomes a dot... */}
-                        <path
-                            d={`M${line}${points.length === 1 ? 'h0' : ''}`}
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth={points.length === 1 ? 5 : 2}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        />
+                        {lines.map(({ color, start, end, path }) => (
+                            <path
+                                key={start}
+                                d={`M${start} 100L${path}L${end} 100Z`}
+                                fill="currentColor"
+                                opacity={0.1}
+                                className={color}
+                            />
+                        ))}
+                        {lines.map(({ color, start, path, isDot }) => (
+                            <path
+                                key={start}
+                                d={`M${path}${isDot ? 'h0' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth={isDot ? 5 : 2}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className={color}
+                            />
+                        ))}
                         {picked !== undefined && <path d={`M${x(picked)} 0V100`} className="stroke-neutral-400" />}
                     </svg>
                     {picked !== undefined && value !== null && (
@@ -88,6 +102,40 @@ export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'pa
             </div>
         </div>
     );
+}
+
+interface Line {
+    down: boolean;
+    points: { index: number; value: number }[];
+}
+
+/** Connects the responses, with lines of their own for when the monitor was down in between. */
+function splitByDowntime(parts: Part[]) {
+    const first = parts.findIndex(({ responseTime }) => responseTime !== null);
+    const last = parts.findLastIndex(({ responseTime }) => responseTime !== null);
+    const lines: Line[] = [];
+
+    parts.forEach(({ status, responseTime }, index) => {
+        // Downtime without a response on both sides stays as high as the one that's there...
+        const isAtTheSide = status === 'down' && (index < first || index > last);
+        const value = responseTime ?? (isAtTheSide ? parts[index < first ? first : last].responseTime : null);
+        if (value === null) return;
+
+        const line = lines.at(-1);
+        const previous = line?.points.at(-1);
+        if (!line || !previous) {
+            lines.push({ down: false, points: [{ index, value }] });
+            return;
+        }
+
+        const down = parts.slice(previous.index, index + 1).some(({ status }) => status === 'down');
+        if (line.points.length === 1) line.down = down;
+
+        if (line.down === down) line.points.push({ index, value });
+        else lines.push({ down, points: [previous, { index, value }] });
+    });
+
+    return lines;
 }
 
 function noResponse({ status }: Part) {
