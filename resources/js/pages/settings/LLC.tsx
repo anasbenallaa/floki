@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { BlockStack, Card, FormLayout, TextField } from '@xco-agency/corex-ui';
 
+import { AccountsCard } from '@/components/accounts/accounts-card';
 import { CountryField } from '@/components/country-field';
 import { DateField } from '@/components/date-field';
 import { type Document, DocumentsCard, type DocumentType } from '@/components/documents-card';
@@ -8,16 +9,19 @@ import { EditForm } from '@/components/edit-form';
 import { LogoCard } from '@/components/logo-card';
 import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
+import type { Account, Rates } from '@/lib/accounts';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import type { Organization } from '@/types';
 
 interface Props {
     organization: Organization;
+    accounts: Account[];
+    rates?: Rates;
     documents: Document[];
     documentTypes: DocumentType[];
 }
 
-export default function LLC({ organization, documents, documentTypes }: Props) {
+export default function LLC({ organization, accounts, rates, documents, documentTypes }: Props) {
     const form = useForm({
         logo: organization.logo_path as ImageValue,
         signature: organization.signature_path as ImageValue,
@@ -191,6 +195,7 @@ export default function LLC({ organization, documents, documentTypes }: Props) {
                         onChange={(signature) => form.setData('signature', signature)}
                     />
                 </EditForm>
+                <AccountsCard accounts={accounts} rates={rates} />
                 <DocumentsCard documents={documents} types={documentTypes} />
             </BlockStack>
         </Page>

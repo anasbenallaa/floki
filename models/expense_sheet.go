@@ -12,7 +12,7 @@ import (
 	"app/search"
 )
 
-// ExpenseSheet has what an organization spends and earns in a year. Every year has lines of its own.
+// ExpenseSheet has what an organization spends in a year. Every year has lines of its own.
 type ExpenseSheet struct {
 	ID             int64                  `json:"id"`
 	OrganizationID int64                  `json:"-"`
@@ -44,10 +44,9 @@ type ExpenseLineType string
 const (
 	FixedExpense    ExpenseLineType = "fixed"
 	VariableExpense ExpenseLineType = "variable"
-	Income          ExpenseLineType = "income"
 )
 
-var ExpenseLineTypes = []ExpenseLineType{FixedExpense, VariableExpense, Income}
+var ExpenseLineTypes = []ExpenseLineType{FixedExpense, VariableExpense}
 
 type ExpenseLine struct {
 	ID   string          `json:"id"`
@@ -59,15 +58,15 @@ type ExpenseLine struct {
 	Repeats *ExpenseRepetition `json:"repeats"`
 }
 
-// maxAmount is still exact in JavaScript.
-const maxAmount = 1_000_000_000_000_000
+// MaxAmount is still exact in JavaScript.
+const MaxAmount = 1_000_000_000_000_000
 
 func (l *ExpenseLine) Rules() validation.Rules {
 	return validation.For(l,
 		rule.Field(&l.ID, rule.Required, rule.Max(50)),
 		rule.Field(&l.Type, rule.Required, rule.In(ExpenseLineTypes...)),
 		rule.Field(&l.Name, rule.Required, rule.Max(100)),
-		rule.Field(&l.Amounts, rule.Required, rule.Size(12), rule.Each(rule.Between(-maxAmount, maxAmount))),
+		rule.Field(&l.Amounts, rule.Required, rule.Size(12), rule.Each(rule.Between(-MaxAmount, MaxAmount))),
 	)
 }
 
@@ -82,7 +81,7 @@ type ExpenseRepetition struct {
 
 func (r *ExpenseRepetition) Rules() validation.Rules {
 	return validation.For(r,
-		rule.Field(&r.Amount, rule.Between(-maxAmount, maxAmount)),
+		rule.Field(&r.Amount, rule.Between(-MaxAmount, MaxAmount)),
 		rule.Field(&r.Every, rule.Between(1, 12)),
 		rule.Field(&r.From, rule.Between(0, 11)),
 	)

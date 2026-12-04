@@ -188,5 +188,5 @@ func TestSearchFindsClients(t *testing.T) {
 	}
 	assertFinds(t, browser, "atlas paris")
 
-	browser.GetJSON("/search?q=atlas").AssertJSONPath("4.entries.0.url", fmt.Sprintf("/clients/%d", saved.ID))
+	browser.GetJSON("/search?q=atlas").AssertJSONPath("5.entries.0.url", fmt.Sprintf("/clients/%d", saved.ID))
 }

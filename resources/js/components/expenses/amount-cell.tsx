@@ -1,7 +1,7 @@
 import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { formatAmount, parseAmount } from '@/lib/expenses';
+import { formatAmount, parseAmount } from '@/lib/money';
 
 interface Props {
     label: string;

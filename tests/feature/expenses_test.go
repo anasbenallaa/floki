@@ -150,5 +150,5 @@ func TestSearchFindsExpenses(t *testing.T) {
 
 	assertFinds(t, browser, "cloud", "Expenses: Cloud hosting, LLC, 2026")
 	assertFinds(t, browser, "variable 2026", "Expenses: Cloud hosting, LLC, 2026")
-	browser.GetJSON("/search?q=cloud").AssertJSONPath("5.entries.0.url", "/expenses/llc/2026")
+	browser.GetJSON("/search?q=cloud").AssertJSONPath("6.entries.0.url", "/expenses/llc/2026")
 }

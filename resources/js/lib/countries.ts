@@ -7,15 +7,10 @@ const names = new Intl.DisplayNames('en', { type: 'region' });
 
 export const countryName = (code: string) => names.of(code) ?? code;
 
-export interface Country {
-    code: string;
-    name: string;
-}
-
-const countries: Country[] = codes
+const countries = codes
     .split(' ')
-    .map((code) => ({ code, name: countryName(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+    .map((code) => ({ value: code, label: countryName(code) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en'));
 
 /** What people also call them. */
 const otherNames: Record<string, string[]> = {
@@ -34,7 +29,7 @@ export function findCountries(search: string) {
 
     return countries
         .map((country) => {
-            const names = [country.name, country.code, ...(otherNames[country.code] ?? [])].map(withoutAccents);
+            const names = [country.label, country.value, ...(otherNames[country.value] ?? [])].map(withoutAccents);
 
             return { country, names, starting: names.findIndex((name) => name.toLowerCase().startsWith(start)) };
         })

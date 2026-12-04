@@ -58,13 +58,22 @@ func Edit(r *web.Request) *web.Response {
 
 	head.Merge(r, head.Head{Title: "Expenses"})
 
-	return inertia.Render("expenses/Edit", inertia.Props{
+	props := inertia.Props{
 		"organization": organization.Type,
 		"year":         year,
 		"firstYear":    firstYear,
 		"lastYear":     lastYear(r),
 		"latest":       latest,
-	})
+	}
+
+	if organization.Type == models.SelfEmployed {
+		props["loans"], err = loanExpenses(r, int(year))
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	return inertia.Render("expenses/Edit", props)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -89,6 +98,23 @@ func Update(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Expenses saved")
 
 	return web.RedirectRoute("expenses.edit", "organization", organization.Type, "year", year)
+}
+
+// loanExpenses returns what credits and debts add to the expenses of every month in a year.
+func loanExpenses(ctx context.Context, year int) (map[models.LoanType][]int64, error) {
+	loans, err := model.Related[models.Loan](models.CurrentUser(ctx), "loans").With("payments").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	expenses := map[models.LoanType][]int64{models.Lent: make([]int64, 12), models.Borrowed: make([]int64, 12)}
+	for _, loan := range loans {
+		for month, amount := range loan.ExpensesIn(year) {
+			expenses[loan.Type][month] += amount
+		}
+	}
+
+	return expenses, nil
 }
 
 // find returns the organization and the year of the sheet, which may not exist yet.

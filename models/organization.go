@@ -67,8 +67,10 @@ type Organization struct {
 
 	User           *User           `json:"-" model:"belongs_to"`
 	Documents      []Document      `json:"-" model:"has_many"`
+	Accounts       []Account       `json:"-" model:"has_many"`
 	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many"`
 	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many"`
+	Loans          []Loan          `json:"-" model:"has_many"`
 }
 
 // Directory holds all of the organization's files, so they can be found and deleted together.

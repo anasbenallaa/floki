@@ -13,8 +13,10 @@ import (
 
 type Services struct {
 	// WebAuthn is built on first use, so a bad APP_URL breaks only passkeys.
-	WebAuthn   func() (*webauthn.WebAuthn, error)
-	SeedUser   SeedUser
+	WebAuthn func() (*webauthn.WebAuthn, error)
+	SeedUser SeedUser
+	// SeedFile has the data of the expenses and loans seeders, and its path starts at the root of the application.
+	SeedFile   string
 	UptimeKuma *uptimekuma.Client
 }
 
@@ -35,6 +37,7 @@ func New(env *config.Env, app *laravel.App) Services {
 			Email:    env.String("SEED_USER_EMAIL", ""),
 			Password: env.String("SEED_USER_PASSWORD", ""),
 		},
+		SeedFile: env.String("SEED_FILE", "database/seeders/data.json"),
 		UptimeKuma: uptimekuma.NewClient(
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),

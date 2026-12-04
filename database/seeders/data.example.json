@@ -1,0 +1,34 @@
+{
+    "expenses": {
+        "year": 2026,
+        "lines": [
+            {
+                "type": "fixed",
+                "name": "Rent",
+                "amounts": [
+                    300000, 300000, 300000, 300000, 300000, 300000, 300000, 300000, 300000, 300000, 300000, 300000
+                ]
+            },
+            {
+                "type": "variable",
+                "name": "Travel",
+                "amounts": [0, 0, 45050, 0, 0, 120000, 0, 0, 0, 0, 0, 0]
+            }
+        ]
+    },
+    "loans": [
+        { "type": "lent", "name": "Sara", "amount": 100000, "date": "2026-03-10", "due_on": "2026-12-31" },
+        {
+            "type": "borrowed",
+            "name": "Bank",
+            "amount": 500000,
+            "date": "2026-01-15",
+            "due_on": "2027-01-31",
+            "note": "For a laptop",
+            "payments": [
+                { "amount": 50000, "date": "2026-02-15" },
+                { "amount": 50000, "date": "2026-03-15", "note": "Transfer" }
+            ]
+        }
+    ]
+}

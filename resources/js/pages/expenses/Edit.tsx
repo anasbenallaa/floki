@@ -7,8 +7,10 @@ import { LineDialog } from '@/components/expenses/line-dialog';
 import { Page } from '@/components/page';
 import { useSaveBar } from '@/components/save-bar';
 import { UnsavedChanges } from '@/components/unsaved-changes';
-import { formatMoney, type Line, type LineType, months, startYear, sum, totals } from '@/lib/expenses';
+import { type Line, type LineType, months, startYear, totals } from '@/lib/expenses';
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
+import type { LoanType } from '@/lib/loans';
+import { formatMoney, sum } from '@/lib/money';
 
 const organizations: { value: OrganizationType; label: string }[] = [
     { value: 'self-employed', label: 'Self-employed' },
@@ -22,9 +24,11 @@ interface Props {
     lastYear: number;
     /** The sheet of the year, or of the last one before it that isn't empty. */
     latest: { year: number; lines: Line[] } | null;
+    /** What credits and debts add to the months, in cents. They're personal, so the LLC has none. */
+    loans?: Record<LoanType, number[]>;
 }
 
-export default function Expenses({ organization, year, firstYear, lastYear, latest }: Props) {
+export default function Expenses({ organization, year, firstYear, lastYear, latest, loans }: Props) {
     const form = useForm({ lines: latest?.year === year ? latest.lines : [] });
     const [dialog, setDialog] = useState<{ of: Line | LineType; open: boolean; key: number }>({
         of: 'fixed',
@@ -116,10 +120,11 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
                     </Card>
                 ) : (
                     <>
-                        <Summary lines={lines} currency={currency} startedMonths={startedMonths} />
+                        <Summary lines={lines} loans={loans} currency={currency} startedMonths={startedMonths} />
                         <Card padding="none">
                             <ExpenseTable
                                 lines={lines}
+                                loans={loans}
                                 currentMonth={currentMonth}
                                 startedMonths={startedMonths}
                                 onChange={(lines) => form.setData('lines', lines)}
@@ -153,35 +158,38 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
 
 interface SummaryProps {
     lines: Line[];
+    loans?: Record<LoanType, number[]>;
     currency: string;
     startedMonths: number;
 }
 
 /** Leaves out the months that are only planned, unless all of them are. */
-function Summary({ lines, currency, startedMonths }: SummaryProps) {
-    const ofType = (type: LineType) => totals(lines.filter((line) => line.type === type));
-    const [fixed, variable, income] = [ofType('fixed'), ofType('variable'), ofType('income')];
-    const net = income.map((amount, month) => amount - fixed[month] - variable[month]);
+function Summary({ lines, loans, currency, startedMonths }: SummaryProps) {
     const soFar = startedMonths > 0 && startedMonths < 12 ? ' so far' : '';
+    const loanLines = Object.values(loans ?? {}).map((amounts) => ({ amounts }));
+    const groups = {
+        'Fixed expenses': lines.filter(({ type }) => type === 'fixed'),
+        'Variable expenses': lines.filter(({ type }) => type === 'variable'),
+        ...(loans && { 'Credits and debts': loanLines }),
+        'Total expenses': [...lines, ...loanLines],
+    };
 
     return (
-        <div className="metrics grid grid-cols-2 gap-3 lg:grid-cols-4 max-sm:[&_svg]:hidden! lg:max-xl:[&_svg]:hidden!">
-            {Object.entries({ 'Fixed expenses': fixed, 'Variable expenses': variable, Income: income, Net: net }).map(
-                ([title, amounts]) => {
-                    const shown = amounts.slice(0, startedMonths || 12);
+        <div className="metrics grid grid-cols-2 gap-3 max-xl:[&_svg]:hidden! lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+            {Object.entries(groups).map(([title, lines]) => {
+                const amounts = totals(lines).slice(0, startedMonths || 12);
 
-                    return (
+                return (
+                    <div key={title} className="max-lg:last:odd:col-span-2">
                         <MetricCard
-                            key={title}
                             title={title + soFar}
-                            tooltip={`January to ${months[shown.length - 1]}`}
-                            value={formatMoney(sum(shown), currency)}
-                            // Its line doesn't go below zero...
-                            sparklineData={shown.map((amount) => amount - Math.min(0, ...shown))}
+                            tooltip={`January to ${months[amounts.length - 1]}`}
+                            value={formatMoney(sum(amounts), currency)}
+                            sparklineData={amounts}
                         />
-                    );
-                },
-            )}
+                    </div>
+                );
+            })}
         </div>
     );
 }

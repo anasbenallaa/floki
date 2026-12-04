@@ -19,9 +19,11 @@ var sources = []search.Source{
 	search.In(models.SelfEmployed.Label(), organizations(models.SelfEmployed)),
 	search.In(models.LLC.Label(), organizations(models.LLC)),
 	search.In("Documents", documents),
+	search.In("Banks and payment processors", accounts),
 	search.In("Invoice designs", invoiceDesigns),
 	search.In("Clients", clients),
 	search.In("Expenses", expenseSheets),
+	search.In("Credits and debts", loans),
 	search.In("Vault", logins),
 	search.In("Uptime", monitors),
 }
@@ -36,6 +38,13 @@ func organizations(kind models.OrganizationType) func(context.Context) ([]models
 
 func documents(ctx context.Context) ([]models.Document, error) {
 	return model.Related[models.Document](models.CurrentUser(ctx), "documents").Latest("id").Get(ctx)
+}
+
+func accounts(ctx context.Context) ([]models.Account, error) {
+	return model.Related[models.Account](models.CurrentUser(ctx), "accounts").
+		OrderByRaw("lower(accounts.name)").
+		OrderBy("id").
+		Get(ctx)
 }
 
 func invoiceDesigns(ctx context.Context) ([]models.InvoiceDesign, error) {
@@ -55,6 +64,12 @@ func expenseSheets(ctx context.Context) ([]models.ExpenseSheet, error) {
 	return model.Related[models.ExpenseSheet](models.CurrentUser(ctx), "expense_sheets").
 		With("organization").
 		OrderByDesc("year").OrderBy("organization_id").
+		Get(ctx)
+}
+
+func loans(ctx context.Context) ([]models.Loan, error) {
+	return model.Related[models.Loan](models.CurrentUser(ctx), "loans").
+		OrderByDesc("date").OrderByDesc("id").
 		Get(ctx)
 }
 

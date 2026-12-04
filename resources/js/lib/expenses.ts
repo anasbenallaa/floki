@@ -1,3 +1,5 @@
+import { sum } from '@/lib/money';
+
 /** How an amount comes back in a year, which has twelve months. */
 export interface Repetition {
     /** In cents. */
@@ -8,7 +10,7 @@ export interface Repetition {
     from: number;
 }
 
-export type LineType = 'fixed' | 'variable' | 'income';
+export type LineType = 'fixed' | 'variable';
 
 export interface Line {
     id: string;
@@ -58,36 +60,7 @@ export function startYear(lines: Line[]) {
     });
 }
 
-export function sum(amounts: number[]) {
-    return amounts.reduce((total, amount) => total + amount, 0);
-}
-
 /** What the lines come to in every month. */
-export function totals(lines: Line[]) {
+export function totals(lines: Pick<Line, 'amounts'>[]) {
     return months.map((_, month) => sum(lines.map(({ amounts }) => amounts[month])));
-}
-
-const largest = 1_000_000_000_000_000;
-
-/** Reads amounts like 1,189.50 and 1.189,50 in cents, and no text as zero. Returns null for any other text. */
-export function parseAmount(text: string) {
-    const [, whole, cents = ''] = text.replace(/[^\d.,]/g, '').match(/^(.*?)(?:[.,](\d{1,2}))?$/)!;
-    const digits = whole.replace(/\D/g, '');
-
-    if (!digits && !cents) return /^[\s–—−-]*$/.test(text) ? 0 : null;
-
-    const amount = Number(digits + cents.padEnd(2, '0'));
-    if (amount > largest) return null;
-
-    return /^\D*[−-]/.test(text) ? -amount : amount;
-}
-
-export function formatAmount(amount: number) {
-    return (amount / 100)
-        .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        .replace('-', '−');
-}
-
-export function formatMoney(amount: number, currency: string) {
-    return (amount / 100).toLocaleString('en-US', { style: 'currency', currency }).replace('-', '−');
 }

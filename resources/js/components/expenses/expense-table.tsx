@@ -18,20 +18,23 @@ import {
     useSortable,
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { Link } from '@inertiajs/react';
 import { Icon } from '@xco-agency/corex-ui';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AmountCell } from '@/components/expenses/amount-cell';
-import { formatAmount, type Line, type LineType, months, sum, totals } from '@/lib/expenses';
+import { type Line, type LineType, months, totals } from '@/lib/expenses';
+import { loanLabels, loansUrl, type LoanType, loanTypes } from '@/lib/loans';
+import { formatAmount, sum } from '@/lib/money';
 
 const sections: { type: LineType; heading: string; add: string }[] = [
     { type: 'fixed', heading: 'Fixed expenses', add: 'Add fixed expense' },
     { type: 'variable', heading: 'Variable expenses', add: 'Add variable expense' },
-    { type: 'income', heading: 'Income', add: 'Add income' },
 ];
 
 interface Props {
     lines: Line[];
+    loans?: Record<LoanType, number[]>;
     /** The current month, if the year has it. */
     currentMonth?: number;
     /** How many months aren't just planned. */
@@ -41,12 +44,9 @@ interface Props {
     onEdit: (line: Line) => void;
 }
 
-export function ExpenseTable({ lines, currentMonth, startedMonths, onChange, onAdd, onEdit }: Props) {
+export function ExpenseTable({ lines, loans, currentMonth, startedMonths, onChange, onAdd, onEdit }: Props) {
     const container = useRef<HTMLDivElement>(null);
     const shown = sections.flatMap(({ type }) => lines.filter((line) => line.type === type));
-    const income = totals(lines.filter(({ type }) => type === 'income'));
-    const expenses = totals(lines.filter(({ type }) => type !== 'income'));
-    const net = income.map((amount, month) => amount - expenses[month]);
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -171,9 +171,31 @@ export function ExpenseTable({ lines, currentMonth, startedMonths, onChange, onA
                             </tbody>
                         );
                     })}
+                    {loans && (
+                        <tbody>
+                            {loanTypes.map((type) => (
+                                <TotalRow
+                                    key={type}
+                                    heading={
+                                        <Link
+                                            href={loansUrl(type)}
+                                            title={loanLabels[type].expenses}
+                                            className="focus-ring rounded-md hover:underline"
+                                        >
+                                            <span className="max-md:hidden">{loanLabels[type].list}</span>
+                                            <span className="md:hidden">{loanLabels[type].shortList}</span>
+                                        </Link>
+                                    }
+                                    amounts={loans[type]}
+                                />
+                            ))}
+                        </tbody>
+                    )}
                     <tfoot className="sticky bottom-0 z-2 *:*:bg-[#f7f7f7]! *:first:*:border-t *:first:*:border-t-neutral-200">
-                        <TotalRow heading="Total expenses" amounts={expenses} />
-                        <TotalRow heading="Net" amounts={net} />
+                        <TotalRow
+                            heading="Total expenses"
+                            amounts={totals([...lines, ...Object.values(loans ?? {}).map((amounts) => ({ amounts }))])}
+                        />
                     </tfoot>
                 </table>
             </div>
@@ -236,7 +258,7 @@ function LineRow({ line, onEdit, children }: { line: Line; onEdit: () => void; c
     );
 }
 
-function TotalRow({ heading, amounts }: { heading: string; amounts: number[] }) {
+function TotalRow({ heading, amounts }: { heading: ReactNode; amounts: number[] }) {
     return (
         <tr className="text-neutral-950 *:h-9 *:border-b *:border-neutral-100 *:bg-white *:font-semibold *:tabular-nums">
             <th scope="row" className={`${nameColumn} truncate px-4 text-[13px] max-md:px-3`}>
@@ -257,5 +279,5 @@ function TotalRow({ heading, amounts }: { heading: string; amounts: number[] }) 
 function Total({ amount }: { amount: number }) {
     if (amount === 0) return <span className="font-normal text-neutral-400">–</span>;
 
-    return <span className={amount < 0 ? 'text-[#c5280c]' : ''}>{formatAmount(amount)}</span>;
+    return formatAmount(amount);
 }

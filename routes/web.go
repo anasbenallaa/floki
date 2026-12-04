@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/accounts"
 	"app/handlers/alerts"
 	"app/handlers/avatars"
 	"app/handlers/clients"
@@ -20,6 +21,8 @@ import (
 	"app/handlers/invoicedesigns"
 	"app/handlers/invoiceimages"
 	"app/handlers/llc"
+	"app/handlers/loanpayments"
+	"app/handlers/loans"
 	"app/handlers/logins"
 	"app/handlers/monitors"
 	"app/handlers/organizationfiles"
@@ -100,6 +103,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")
 		route.Put("/expenses/{organization}/{year}", expenses.Update)
 
+		route.Get("/loans", loans.Index).Name("loans.index")
+		route.Post("/loans", loans.Store)
+		route.Get("/loans/{loan}", loans.Edit).Name("loans.edit")
+		route.Patch("/loans/{loan}", loans.Update)
+		route.Delete("/loans/{loan}", loans.Destroy)
+		route.Post("/loans/{loan}/payments", loanpayments.Store)
+		route.Delete("/loans/{loan}/payments/{payment}", loanpayments.Destroy)
+
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
 
@@ -134,6 +145,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("document-upload"))
 		route.Get("/settings/llc/documents/{document}", documents.Show).Name("documents.show")
 		route.Delete("/settings/llc/documents/{document}", documents.Destroy)
+		route.Post("/settings/llc/accounts", accounts.Store)
+		route.Patch("/settings/llc/accounts/{account}", accounts.Update)
+		route.Delete("/settings/llc/accounts/{account}", accounts.Destroy)
 		route.Get("/settings/invoices", invoicedesigns.Index).Name("invoice-designs.index")
 		route.Get("/settings/invoices/create", invoicedesigns.Create)
 		route.Post("/settings/invoices", invoicedesigns.Store)

@@ -26,8 +26,10 @@ type User struct {
 	Alerts         []Alert         `json:"-" model:"has_many"`
 	Organizations  []Organization  `json:"-" model:"has_many"`
 	Documents      []Document      `json:"-" model:"has_many_through,through=organizations.documents"`
+	Accounts       []Account       `json:"-" model:"has_many_through,through=organizations.accounts"`
 	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many_through,through=organizations.invoice_designs"`
 	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many_through,through=organizations.expense_sheets"`
+	Loans          []Loan          `json:"-" model:"has_many_through,through=organizations.loans"`
 	Clients        []Client        `json:"-" model:"has_many"`
 	Logins         []Login         `json:"-" model:"has_many"`
 }

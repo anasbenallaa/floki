@@ -1,6 +1,12 @@
 package llc
 
 import (
+	"context"
+	"log/slog"
+	"slices"
+	"time"
+
+	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/head"
@@ -11,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/exchangerates"
 	"app/models"
 )
 
@@ -70,6 +77,13 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	accounts, err := model.Related[models.Account](&organization, "accounts").
+		OrderByDesc("is_active").OrderByRaw("lower(name)").OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	types := make([]documentType, len(models.DocumentTypes))
 	for i, value := range models.DocumentTypes {
 		types[i] = documentType{Value: value, Label: value.Label()}
@@ -77,11 +91,28 @@ func Edit(r *web.Request) *web.Response {
 
 	head.Merge(r, head.Head{Title: "LLC settings"})
 
-	return inertia.Render("settings/LLC", inertia.Props{
+	props := inertia.Props{
 		"organization":  organization,
+		"accounts":      accounts,
 		"documents":     documents,
 		"documentTypes": types,
-	})
+	}
+
+	if slices.ContainsFunc(accounts, func(a models.Account) bool { return a.Currency != "USD" }) {
+		props["rates"] = inertia.Defer(findRates)
+	}
+
+	return inertia.Render("settings/LLC", props)
+}
+
+// findRates has what the currencies are worth in dollars. Without them, only the totals in dollars are missing.
+func findRates(ctx context.Context) (map[string]float64, error) {
+	rates, err := cache.Flexible(ctx, "exchange-rates", 6*time.Hour, 7*24*time.Hour, exchangerates.InDollars)
+	if err != nil {
+		slog.WarnContext(ctx, "The exchange rates couldn't be read from the European Central Bank.", "error", err)
+	}
+
+	return rates, nil
 }
 
 func Update(r *web.Request) *web.Response {

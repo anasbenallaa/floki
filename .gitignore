@@ -5,3 +5,4 @@
 /public/hot
 /bootstrap/ssr
 .env
+/database/seeders/data.json

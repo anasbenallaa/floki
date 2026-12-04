@@ -11,6 +11,17 @@ export function hasWords(search: string, texts: (string | null)[]) {
         .every((word) => all.includes(word));
 }
 
+/** Makes a function that finds options by their label, with the ones that start with the search first. */
+export const findIn =
+    <T extends { label: string }>(options: T[]) =>
+    (search: string) => {
+        const starts = ({ label }: T) => label.toLowerCase().startsWith(search.trim().toLowerCase());
+
+        return options
+            .filter(({ label }) => hasWords(search, [label]))
+            .sort((a, b) => Number(starts(b)) - Number(starts(a)));
+    };
+
 /** Something that was found in the user's records. */
 export interface Entry {
     label: string;

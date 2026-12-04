@@ -19,6 +19,8 @@ x-app: &app
         - s3.localhost:host-gateway
     volumes:
         - storage:/srv/storage
+        # The data of the seeders is private, so it isn't in the image.
+        - ./database/seeders:/srv/database/seeders:ro
 
 services:
     app:
