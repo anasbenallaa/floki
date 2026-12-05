@@ -37,7 +37,7 @@ export function DetailsFields({ clientRef, clients, data, dateLabel, onChange, e
                 label={dateLabel}
                 value={data.issued_on}
                 onChange={(issued_on) => onChange({ issued_on })}
-                error={errors.issued_on}
+                error={errors.issued_on ?? errors.received_on}
                 required
             />
         </>

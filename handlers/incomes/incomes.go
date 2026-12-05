@@ -96,9 +96,19 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	// Income always has its invoice, but one without it mustn't bring the request down...
 	if income.Invoice == nil {
-		return web.Abort(http.StatusNotFound)
+		details, err := r.Validate[actions.IncomeDetails]()
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		if err := actions.UpdateBareIncome(r, &income, details); err != nil {
+			return web.Fail(err)
+		}
+
+		inertia.Flash(r, "toast", "Income saved")
+
+		return redirectTo(income.ReceivedOn)
 	}
 
 	details, err := r.Validate[actions.InvoiceDetails]()

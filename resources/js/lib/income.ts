@@ -17,7 +17,7 @@ export interface Income {
     received_on: string;
     /** What its invoice is for. */
     note: string | null;
-    invoice: { id: number; number: string; lines: InvoiceLine[] };
+    invoice: { id: number; number: string; lines: InvoiceLine[] } | null;
 }
 
 /** What three months bring in and cost, in cents. */

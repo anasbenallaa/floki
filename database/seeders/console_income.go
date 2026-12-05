@@ -3,7 +3,6 @@ package seeders
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -33,15 +32,16 @@ type consoleIncome struct {
 		VATNumber     *string `json:"vat_number"`
 		BankAccount   *string `json:"bank_account"`
 	} `json:"clients"`
-	Entries []struct {
-		ID        int64           `json:"id"`
-		EntryDate date.Date       `json:"entry_date"`
-		Name      string          `json:"client_name"`
-		Amount    Cents           `json:"amount"`
-		Invoice   *consoleInvoice `json:"invoice"`
-	} `json:"self_employed_income"`
-	// Unmatched are the invoices that no entry was for.
-	Unmatched []consoleInvoice `json:"unmatched_invoices"`
+	Entries   []consoleIncomeEntry `json:"self_employed_income"`
+	Unmatched []consoleInvoice     `json:"unmatched_invoices"`
+}
+
+type consoleIncomeEntry struct {
+	ID        int64           `json:"id"`
+	EntryDate date.Date       `json:"entry_date"`
+	Name      string          `json:"client_name"`
+	Amount    Cents           `json:"amount"`
+	Invoice   *consoleInvoice `json:"invoice"`
 }
 
 type consoleInvoice struct {
@@ -161,8 +161,7 @@ func clientKey(name string) string {
 // there already is left alone, with its income.
 //
 // The income keeps the amount that was in the books, which differs by some cents from its invoice in a few cases, as
-// the amount was rounded. An entry without an invoice isn't added, as the income of this app always has one and the
-// numbers of invoices are legal, which a seeder can't make up.
+// the amount was rounded. An entry without an invoice is added as income alone, so that its number isn't made up.
 func consoleIncomes(ctx context.Context) error {
 	var data consoleIncome
 	if found, err := readConsole(ctx, consoleIncomeFile, &data); err != nil || !found {
@@ -181,29 +180,85 @@ func consoleIncomes(ctx context.Context) error {
 		}
 
 		for _, entry := range data.Entries {
-			if entry.Invoice == nil {
-				slog.WarnContext(ctx, "Skipped income without an invoice.",
-					"entry", entry.ID, "client", entry.Name, "date", entry.EntryDate.String(), "amount", int64(entry.Amount))
-
-				continue
-			}
-
-			err := saveConsoleInvoice(ctx, &organization, clients, *entry.Invoice, &consoleEntry{
-				ReceivedOn: entry.EntryDate, Amount: int64(entry.Amount),
-			})
-			if err != nil {
+			if err := saveConsoleEntry(ctx, &organization, clients, data, entry); err != nil {
 				return err
 			}
 		}
 
 		for _, invoice := range data.Unmatched {
-			if err := saveConsoleInvoice(ctx, &organization, clients, invoice, nil); err != nil {
+			if err := saveConsoleInvoice(ctx, &organization, clients, data, invoice, nil); err != nil {
 				return err
 			}
 		}
 
 		return nil
 	})
+}
+
+const consoleIncomeKind = "console.self_employed_income"
+
+// saveConsoleEntry adds the income of an entry, with its invoice when it has one.
+func saveConsoleEntry(ctx context.Context, organization *models.Organization, clients map[int64]int64, data consoleIncome, entry consoleIncomeEntry) error {
+	if entry.Invoice != nil {
+		return saveConsoleInvoice(ctx, organization, clients, data, *entry.Invoice, &consoleEntry{
+			ReceivedOn: entry.EntryDate, Amount: int64(entry.Amount),
+		})
+	}
+
+	return saveConsoleBareIncome(ctx, organization, clients, data, entry)
+}
+
+// saveConsoleBareIncome adds income that has no invoice. One that was added before is left alone, and made again if it
+// was deleted.
+func saveConsoleBareIncome(ctx context.Context, organization *models.Organization, clients map[int64]int64, data consoleIncome, entry consoleIncomeEntry) error {
+	id, found, err := recorded(ctx, organization, consoleIncomeKind, entry.ID)
+	if err != nil {
+		return err
+	}
+
+	if found {
+		exists, err := model.Related[models.Income](organization, "incomes").WhereEq("id", id).Exists(ctx)
+		if err != nil || exists {
+			return err
+		}
+	}
+
+	income := models.Income{
+		OrganizationID: organization.ID,
+		ClientID:       consoleClientID(clients, data, nil, entry.Name),
+		Amount:         int64(entry.Amount),
+		ReceivedOn:     entry.EntryDate,
+	}
+	if income.ClientID == nil {
+		if name := strings.TrimSpace(entry.Name); name != "" {
+			income.ClientName = &name
+		}
+	}
+
+	if err := model.Create(ctx, &income); err != nil {
+		return err
+	}
+
+	return record(ctx, organization, consoleIncomeKind, entry.ID, income.ID)
+}
+
+// consoleClientID is the saved client of a row, by the ID or the name that it has in the export.
+func consoleClientID(clients map[int64]int64, data consoleIncome, sourceID *int64, name string) *int64 {
+	if sourceID != nil {
+		if id, ok := clients[*sourceID]; ok {
+			return &id
+		}
+	}
+
+	for _, client := range data.Clients {
+		if clientKey(client.Name) == clientKey(name) {
+			if id, ok := clients[client.ID]; ok {
+				return &id
+			}
+		}
+	}
+
+	return nil
 }
 
 // consoleEntry is the money that an invoice was paid with.
@@ -214,7 +269,7 @@ type consoleEntry struct {
 
 // saveConsoleInvoice adds the invoice with the income of its entry. Without an entry, an invoice that was paid gets
 // income of its total on its day, and one that wasn't stays a proforma.
-func saveConsoleInvoice(ctx context.Context, organization *models.Organization, clients map[int64]int64, source consoleInvoice, entry *consoleEntry) error {
+func saveConsoleInvoice(ctx context.Context, organization *models.Organization, clients map[int64]int64, data consoleIncome, source consoleInvoice, entry *consoleEntry) error {
 	exists, err := model.Related[models.Invoice](organization, "invoices").WhereEq("number", source.Number).Exists(ctx)
 	if err != nil || exists {
 		return err
@@ -225,12 +280,7 @@ func saveConsoleInvoice(ctx context.Context, organization *models.Organization, 
 	}
 
 	invoice := models.Invoice{OrganizationID: organization.ID, Number: source.Number, IssuedOn: source.IssuedOn}
-
-	if source.ClientID != nil {
-		if id, ok := clients[*source.ClientID]; ok {
-			invoice.ClientID = &id
-		}
-	}
+	invoice.ClientID = consoleClientID(clients, data, source.ClientID, source.Name)
 	if invoice.ClientID == nil {
 		invoice.ClientName = &source.Name
 	}

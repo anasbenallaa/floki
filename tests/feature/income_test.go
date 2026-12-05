@@ -119,16 +119,34 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 	client.AssertDatabaseCount("incomes", 2)
 }
 
-func TestIncomeWithoutAnInvoiceIsNotFoundInsteadOfBreaking(t *testing.T) {
+func TestIncomeWithoutAnInvoiceCanBeSeenAndChanged(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	income := createIncome(client, &organization, "2026-03-10", 100000)
+	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	income := createIncome(client, &organization, "2026-11-02", 120000)
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+	path := fmt.Sprintf("/income/%d", income.ID)
 
-	client.ActingAs(&user).
-		PatchJSON(fmt.Sprintf("/income/%d", income.ID), incomeInput(nil)).
-		AssertNotFound()
-	client.AssertDatabaseHas("incomes", db.Values{"id": income.ID, "amount": 100000})
+	browser.Get("/income/self-employed/2026?quarter=4").
+		AssertOK().
+		AssertProp("books.entries.0.id", income.ID).
+		AssertProp("books.entries.0.amount", 120000).
+		AssertProp("books.entries.0.invoice", nil).
+		AssertProp("books.quarters.3.revenue", 120000)
+
+	browser.PatchJSON(path, map[string]any{
+		"client_id": acme.ID, "received_on": "2026-11-10", "amount": 150000, "note": "Without an invoice",
+	}).AssertRedirect("/income/self-employed/2026?quarter=4")
+	client.AssertDatabaseHas("incomes", db.Values{
+		"id": income.ID, "client_id": acme.ID, "client_name": nil, "amount": 150000, "received_on": "2026-11-10",
+		"note": "Without an invoice",
+	})
+	client.AssertDatabaseCount("invoices", 0)
+
+	browser.Delete(path).AssertRedirect("/income/self-employed/2026?quarter=4")
+	client.AssertDatabaseCount("incomes", 0)
 }
 
 func TestIncomeIsChecked(t *testing.T) {
