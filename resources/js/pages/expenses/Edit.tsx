@@ -21,7 +21,7 @@ interface Props {
     lastYear: number;
     /** The sheet of the year, or of the last one before it that isn't empty. */
     latest: { year: number; lines: Line[] } | null;
-    /** What credits and debts add to the months, in cents. They're personal, so the LLC has none. */
+    /** What loans add to the months, in cents. They're personal, so the LLC has none. */
     loans?: Record<LoanType, number[]>;
 }
 
@@ -140,7 +140,7 @@ function Summary({ lines, loans, currency, startedMonths }: SummaryProps) {
     const groups = {
         'Fixed expenses': lines.filter(({ type }) => type === 'fixed'),
         'Variable expenses': lines.filter(({ type }) => type === 'variable'),
-        ...(loans && { 'Credits and debts': loanLines }),
+        ...(loans && { Loans: loanLines }),
         'Total expenses': [...lines, ...loanLines],
     };
 

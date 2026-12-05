@@ -69,7 +69,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	head.Merge(r, head.Head{Title: "Credits and debts"})
+	head.Merge(r, head.Head{Title: "Loans"})
 
 	return inertia.Render("loans/Index", inertia.Props{"type": filters.Type, "loans": loans})
 }

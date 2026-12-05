@@ -31,7 +31,7 @@ func TestLoansNeedAVerifiedUser(t *testing.T) {
 	client.ActingAs(&user).Get("/loans").AssertRedirect("/email/verify")
 }
 
-func TestCreditsAndDebtsAreListedApart(t *testing.T) {
+func TestLoansAreListedApart(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	browser := client.ActingAs(&user)
@@ -151,7 +151,7 @@ func TestLoansOfOthersCantBeOpened(t *testing.T) {
 	client.AssertDatabaseCount("loan_payments", 1)
 }
 
-func TestSelfEmployedExpensesCountCreditsAndDebts(t *testing.T) {
+func TestSelfEmployedExpensesCountLoans(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
@@ -185,7 +185,7 @@ func TestSelfEmployedExpensesCountCreditsAndDebts(t *testing.T) {
 	browser.Get("/expenses/llc/2026").AssertPropMissing("loans")
 }
 
-func TestSearchFindsCreditsAndDebts(t *testing.T) {
+func TestSearchFindsLoans(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	named := func(name string) func(*models.Loan) { return func(l *models.Loan) { l.Name = name } }
@@ -193,6 +193,6 @@ func TestSearchFindsCreditsAndDebts(t *testing.T) {
 	client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", factories.User)), named("Sara Other"))
 	browser := client.ActingAs(&user)
 
-	assertFinds(t, browser, "sara", "Credits and debts: Sara Amrani, Credit")
+	assertFinds(t, browser, "sara", "Loans: Sara Amrani, Credit")
 	browser.GetJSON("/search?q=lent+sara").AssertJSONPath("10.entries.0.url", fmt.Sprintf("/loans/%d", loan.ID))
 }

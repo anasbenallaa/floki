@@ -8,7 +8,7 @@ import (
 	"app/models"
 )
 
-// loans adds the credits and debts with their payments, unless there are some already.
+// loans adds the loans with their payments, unless there are some already.
 func loans(ctx context.Context) error {
 	data, err := readData(ctx)
 	if err != nil || len(data.Loans) == 0 {
