@@ -9,12 +9,8 @@ import { ElectricityBreakdown } from '@/components/electricity/breakdown';
 import { DeleteElectricityStatement } from '@/components/electricity/delete-statement';
 import { DownloadElectricityReceipt } from '@/components/electricity/download-receipt';
 import { ElectricityPayment } from '@/components/electricity/payment';
-import {
-    ElectricityPrintedReceipt,
-    electricityReceiptPageSize,
-    receiptFileName,
-} from '@/components/electricity/printed-receipt';
-import { Printed } from '@/components/invoices/printed';
+import { receiptFileName } from '@/components/electricity/printed-receipt';
+import { ElectricityReceiptSheet } from '@/components/electricity/receipt-sheet';
 import { Page } from '@/components/page';
 import { formatDate } from '@/lib/dates';
 import {
@@ -345,22 +341,20 @@ export default function EditElectricity(props: Props) {
                         {preview.error && <p className="mt-3 text-[13px] text-red-700">{preview.error}</p>}
                     </Card>
                     {preview.calculation && (
-                        <Printed
+                        <ElectricityReceiptSheet
                             title={statement ? receiptFileName(statement.reference) : 'Electricity receipt'}
-                            size={electricityReceiptPageSize}
-                        >
-                            <ElectricityPrintedReceipt
-                                calculation={preview.calculation}
-                                accountName={accountName}
-                                month={statement ?? form.data}
-                                reference={statement?.reference}
-                                previousIndex={previousIndex}
-                                currentIndex={parseScaled(form.data.current_index, 3) ?? statement?.current_index ?? 0}
-                                previousReadOn={form.data.previous_read_on}
-                                readOn={form.data.read_on}
-                                paidOn={statement?.paid_on}
-                            />
-                        </Printed>
+                            receipt={{
+                                calculation: preview.calculation,
+                                accountName,
+                                month: statement ?? form.data,
+                                reference: statement?.reference,
+                                previousIndex,
+                                currentIndex: parseScaled(form.data.current_index, 3) ?? statement?.current_index ?? 0,
+                                previousReadOn: form.data.previous_read_on,
+                                readOn: form.data.read_on,
+                                paidOn: statement?.paid_on,
+                            }}
+                        />
                     )}
                 </div>
             </div>

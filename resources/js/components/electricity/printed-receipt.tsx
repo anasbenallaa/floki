@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, forwardRef } from 'react';
 
 import { formatDate } from '@/lib/dates';
 import {
@@ -13,8 +13,18 @@ import {
     monthLabel,
 } from '@/lib/electricity';
 
-/** A compact ticket, 80 mm wide and 230 mm tall, so a full breakdown stays on one page. */
-export const electricityReceiptPageSize = '80mm 230mm';
+/** The ticket is this wide. Its height follows the content. */
+export const electricityReceiptWidthMm = 80;
+
+/** Page size that matches the ticket, with a little slack so the last line isn't clipped. */
+export function receiptPageSize(element: HTMLElement) {
+    const { width, height } = element.getBoundingClientRect();
+    if (width === 0) return `${electricityReceiptWidthMm}mm auto`;
+
+    const heightMm = (height / width) * electricityReceiptWidthMm + 0.5;
+
+    return `${electricityReceiptWidthMm}mm ${heightMm.toFixed(2)}mm`;
+}
 
 export interface ElectricityReceiptProps {
     calculation: ElectricityCalculation;
@@ -52,120 +62,115 @@ export function canDownloadElectricityReceipt(statement: Pick<ElectricityStateme
 }
 
 /** The compact receipt that is printed and saved as a PDF. */
-export function ElectricityPrintedReceipt({
-    calculation: c,
-    accountName,
-    month,
-    reference,
-    previousIndex,
-    currentIndex,
-    previousReadOn,
-    readOn,
-    paidOn,
-}: ElectricityReceiptProps) {
-    const tariff = c.tariff;
+export const ElectricityPrintedReceipt = forwardRef<HTMLDivElement, ElectricityReceiptProps>(
+    function ElectricityPrintedReceipt(
+        { calculation: c, accountName, month, reference, previousIndex, currentIndex, previousReadOn, readOn, paidOn },
+        ref,
+    ) {
+        const tariff = c.tariff;
 
-    return (
-        <div className="electricity-receipt box-border bg-white text-[10px] leading-[1.4] text-black">
-            <h1 className="m-0 text-[13px] leading-[1.25] font-semibold tracking-tight">Electricity receipt</h1>
-            {reference && <p className="mt-0.5 mb-0 font-mono text-[11px] tabular-nums">{reference}</p>}
-            <p className="mt-0 mb-0">{monthLabel(month)}</p>
+        return (
+            <div ref={ref} className="electricity-receipt box-border bg-white text-[10px] leading-[1.4] text-black">
+                <h1 className="m-0 text-[13px] leading-[1.25] font-semibold tracking-tight">Electricity receipt</h1>
+                {reference && <p className="mt-0.5 mb-0 font-mono text-[11px] tabular-nums">{reference}</p>}
+                <p className="mt-0 mb-0">{monthLabel(month)}</p>
 
-            <dl className="mt-3 mb-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5">
-                <dt>Period</dt>
-                <dd className="m-0 text-right tabular-nums">
-                    {formatDate(previousReadOn)} – {formatDate(readOn)}
-                </dd>
-                <dt>Previous index</dt>
-                <dd className="m-0 text-right tabular-nums">{formatScaled(previousIndex, 3)} kWh</dd>
-                <dt>New index</dt>
-                <dd className="m-0 text-right tabular-nums">{formatScaled(currentIndex, 3)} kWh</dd>
-                <dt>{accountName}&apos;s consumption</dt>
-                <dd className="m-0 text-right tabular-nums">{formatKWh(c.consumption)}</dd>
-                <dt>Household</dt>
-                <dd className="m-0 text-right tabular-nums">{formatKWh(c.household)}</dd>
-                <dt>Days</dt>
-                <dd className="m-0 text-right tabular-nums">{c.days}</dd>
-            </dl>
+                <dl className="mt-3 mb-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5">
+                    <dt>Period</dt>
+                    <dd className="m-0 text-right tabular-nums">
+                        {formatDate(previousReadOn)} – {formatDate(readOn)}
+                    </dd>
+                    <dt>Previous index</dt>
+                    <dd className="m-0 text-right tabular-nums">{formatScaled(previousIndex, 3)} kWh</dd>
+                    <dt>New index</dt>
+                    <dd className="m-0 text-right tabular-nums">{formatScaled(currentIndex, 3)} kWh</dd>
+                    <dt>{accountName}&apos;s consumption</dt>
+                    <dd className="m-0 text-right tabular-nums">{formatKWh(c.consumption)}</dd>
+                    <dt>Household</dt>
+                    <dd className="m-0 text-right tabular-nums">{formatKWh(c.household)}</dd>
+                    <dt>Days</dt>
+                    <dd className="m-0 text-right tabular-nums">{c.days}</dd>
+                </dl>
 
-            <div className="mt-3 flex items-end justify-between gap-2 border-t border-black pt-2">
-                <div>
-                    <p className="m-0">{accountName} owes</p>
-                    <p className="m-0 text-[16px] leading-tight font-semibold tabular-nums">{formatDH(c.total)}</p>
+                <div className="mt-3 flex items-end justify-between gap-2 border-t border-black pt-2">
+                    <div>
+                        <p className="m-0">{accountName} owes</p>
+                        <p className="m-0 text-[16px] leading-tight font-semibold tabular-nums">{formatDH(c.total)}</p>
+                    </div>
+                    {paidOn && <p className="m-0">Paid {formatDate(paidOn)}</p>}
                 </div>
-                {paidOn && <p className="m-0">Paid {formatDate(paidOn)}</p>}
-            </div>
 
-            <p className="mt-2 mb-0">
-                The household used {formatKWh(c.household)}
-                {c.household_source ? ', worked out from its bill' : ''}, which reaches {c.tranche_label}.{' '}
-                {c.selective
-                    ? `It's selective, so all of ${accountName}'s kWh are priced at its rate.`
-                    : `It's progressive, so ${accountName}'s kWh are priced tranche by tranche.`}
-            </p>
+                <p className="mt-2 mb-0">
+                    The household used {formatKWh(c.household)}
+                    {c.household_source ? ', worked out from its bill' : ''}, which reaches {c.tranche_label}.{' '}
+                    {c.selective
+                        ? `It's selective, so all of ${accountName}'s kWh are priced at its rate.`
+                        : `It's progressive, so ${accountName}'s kWh are priced tranche by tranche.`}
+                </p>
 
-            {c.household_source && <HouseholdBill source={c.household_source} />}
+                {c.household_source && <HouseholdBill source={c.household_source} />}
 
-            <Section heading="Energy">
-                {c.energy.length === 0 && <Row label="No consumption" amount={0} />}
-                {c.energy.map((line, index) => (
-                    <Row
-                        key={index}
-                        label={line.label}
-                        detail={`${formatKWh(line.quantity)} × ${formatRate(line.rate)}`}
-                        amount={line.ttc}
-                    />
-                ))}
-            </Section>
-
-            <Section heading="Fixed fees">
-                {c.fees.map((fee, index) => (
-                    <Row key={index} label={fee.label} detail={`${formatDH(fee.ht)} + VAT`} amount={fee.ttc} />
-                ))}
-                {c.fixed && c.fixed.household > 0 && (
-                    <p className="mt-0.5 mb-0">
-                        {formatPercent(c.fixed.share)} of the household&apos;s {formatDH(c.fixed.household)} TTC
-                    </p>
-                )}
-            </Section>
-
-            <Section heading="TPPAN">
-                <Row
-                    label={tppanLabel(c)}
-                    detail={
-                        c.tppan.household > 0
-                            ? `${formatPercent(c.tppan.share)} of the household's ${formatDH(c.tppan.household)}, without VAT`
-                            : undefined
-                    }
-                    amount={c.tppan.amount}
-                />
-            </Section>
-
-            {c.extras.length > 0 && (
-                <Section heading="Extra charges">
-                    {c.extras.map((extra, index) => (
-                        <Row key={index} label={extra.label} amount={extra.amount} />
+                <Section heading="Energy">
+                    {c.energy.length === 0 && <Row label="No consumption" amount={0} />}
+                    {c.energy.map((line, index) => (
+                        <Row
+                            key={index}
+                            label={line.label}
+                            detail={`${formatKWh(line.quantity)} × ${formatRate(line.rate)}`}
+                            amount={line.ttc}
+                        />
                     ))}
                 </Section>
-            )}
 
-            <div className="mt-3 border-t border-black pt-2">
-                <Row label="HT (with the TPPAN)" amount={c.ht} />
-                <Row label={`VAT ${formatPercent(tariff.vat_rate)}`} amount={c.vat} />
-                <Row label="TTC" amount={c.ttc} />
-                <div className="mt-1 flex justify-between gap-3 font-semibold">
-                    <span>Total due</span>
-                    <span className="tabular-nums">{formatDH(c.total)}</span>
+                <Section heading="Fixed fees">
+                    {c.fees.map((fee, index) => (
+                        <Row key={index} label={fee.label} detail={`${formatDH(fee.ht)} + VAT`} amount={fee.ttc} />
+                    ))}
+                    {c.fixed && c.fixed.household > 0 && (
+                        <p className="mt-0.5 mb-0">
+                            {formatPercent(c.fixed.share)} of the household&apos;s {formatDH(c.fixed.household)} TTC
+                        </p>
+                    )}
+                </Section>
+
+                <Section heading="TPPAN">
+                    <Row
+                        label={tppanLabel(c)}
+                        detail={
+                            c.tppan.household > 0
+                                ? `${formatPercent(c.tppan.share)} of the household's ${formatDH(c.tppan.household)}, without VAT`
+                                : undefined
+                        }
+                        amount={c.tppan.amount}
+                    />
+                </Section>
+
+                {c.extras.length > 0 && (
+                    <Section heading="Extra charges">
+                        {c.extras.map((extra, index) => (
+                            <Row key={index} label={extra.label} amount={extra.amount} />
+                        ))}
+                    </Section>
+                )}
+
+                <div className="mt-3 border-t border-black pt-2">
+                    <Row label="HT (with the TPPAN)" amount={c.ht} />
+                    <Row label={`VAT ${formatPercent(tariff.vat_rate)}`} amount={c.vat} />
+                    <Row label="TTC" amount={c.ttc} />
+                    <div className="mt-1 flex justify-between gap-3 font-semibold">
+                        <span>Total due</span>
+                        <span className="tabular-nums">{formatDH(c.total)}</span>
+                    </div>
                 </div>
-            </div>
 
-            <p className="mt-3 mb-0">
-                Tariff {tariff.version || 'custom'}, with thresholds for {tariff.day_basis} days that follow the days of
-                the month.
-            </p>
-        </div>
-    );
-}
+                <p className="mt-3 mb-0">
+                    Tariff {tariff.version || 'custom'}, with thresholds for {tariff.day_basis} days that follow the
+                    days of the month.
+                </p>
+            </div>
+        );
+    },
+);
 
 function HouseholdBill({ source }: { source: HouseholdSource }) {
     return (

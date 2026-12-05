@@ -109,10 +109,30 @@
     }
 }
 
-/* Electricity receipts print as a compact 80 mm ticket. */
+/* Electricity receipts print as a compact 80 mm ticket, as tall as their content. */
 .electricity-receipt {
     width: 80mm;
     padding: 6mm;
+}
+
+/* Off-screen, but still laid out, so the page size can follow the ticket. */
+.electricity-receipt-sheet {
+    position: fixed;
+    top: 0;
+    left: 100%;
+    width: fit-content;
+    height: fit-content;
+}
+
+@media print {
+    body:has(> .electricity-receipt-sheet) > :not(.electricity-receipt-sheet) {
+        display: none !important;
+    }
+
+    .electricity-receipt-sheet {
+        position: static;
+        print-color-adjust: exact;
+    }
 }
 
 /* The alerts panel rises out of the bell and sinks back into it. On phones, the bell is above it. */
