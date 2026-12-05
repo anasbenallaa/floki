@@ -17,8 +17,9 @@ type Services struct {
 	SeedUser SeedUser
 	// SeedFile has the data of the seeders, except for the user, and its path starts at the root of the application.
 	SeedFile string
-	// ConsoleSeedDir has the exports of the old Console app that the console seeders read, and is like SeedFile, unless
-	// it's an absolute path.
+	// ConsoleSeedDir, when it is set and the directory is there, is where the console seeders read the exports of the
+	// old Console app from, and is like SeedFile, unless it's an absolute path. When it isn't, they read the files
+	// that are in the application.
 	ConsoleSeedDir string
 	UptimeKuma     *uptimekuma.Client
 }
@@ -41,7 +42,7 @@ func New(env *config.Env, app *laravel.App) Services {
 			Password: env.String("SEED_USER_PASSWORD", ""),
 		},
 		SeedFile:       env.String("SEED_FILE", "database/seeders/data.json"),
-		ConsoleSeedDir: env.String("CONSOLE_SEED_DIR", "database/seeders/console"),
+		ConsoleSeedDir: env.String("CONSOLE_SEED_DIR", ""),
 		UptimeKuma: uptimekuma.NewClient(
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),

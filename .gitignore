@@ -6,4 +6,3 @@
 /bootstrap/ssr
 .env
 /database/seeders/data.json
-/database/seeders/console/

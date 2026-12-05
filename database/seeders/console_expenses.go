@@ -103,6 +103,10 @@ func consoleExpenseLines(data consoleExpenses) (map[int][]models.ExpenseLine, er
 // consoleExpensesSeeder fills the self-employed expenses of each year with a line for each category, with the amount
 // of each month. A line that's there already, by its name, is left alone, as are the others.
 func consoleExpensesSeeder(ctx context.Context) error {
+	if _, err := seededUser(ctx); err != nil {
+		return err
+	}
+
 	var data consoleExpenses
 	if found, err := readConsole(ctx, consoleExpensesFile, &data); err != nil || !found {
 		return err
