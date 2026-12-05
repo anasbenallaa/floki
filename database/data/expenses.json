@@ -1,0 +1,3448 @@
+{
+  "exported_at": "2026-12-05T19:14:38+00:00",
+  "exported_at_timezone": "Africa/Casablanca",
+  "source": {
+    "url": "https://cons.anasbenalla.com",
+    "channel": "Gestio MCP POST /mcp",
+    "tools": [
+      "list-expense-categories",
+      "get-expense-category",
+      "list-expenses",
+      "get-expense"
+    ],
+    "module": "Expenses (monthly category grid)",
+    "year_filter": 2026,
+    "category_total_reported": 16,
+    "entry_total_reported": 134
+  },
+  "notes": [
+    "This export is the gestio Expenses module only: a monthly grid with one amount per category per month (table expense_entries, unique on category_id+year+month). It is not a register of individual receipts. There is no vendor, supplier, payment method, bank account, receipt/attachment, description, notes, status, or day-of-month field in this module.",
+    "The same page also stores income rows (is_income=true). Categories of type personal are expenses; Self-Employed (type self_employed) and NEXUDEV (type llc) are income sources. This file includes both, with totals split. It does not include LLC ledger out-transactions or self-employed invoice lines; those live in other modules.",
+    "The MCP list-expenses and get-expense payloads are identical: id, category_id, category_name, year, month, amount. The nested category object was added from list-expense-categories / get-expense-category. Amounts are decimal major units. The API does not return a currency; the expenses UI labels every amount as MAD, so summary.assumed_currency is MAD.",
+    "Fields that exist on the tables but are not exposed by the MCP: user_id, created_at, and updated_at on both expense_entries and expense_categories.",
+    "Self-Employed income in this grid is filled for January–October 2026 only (113,666 MAD), which matches the official self-employed ledger for those months. November and December income (8,300 MAD on the ledger: entries after 2026-10-28) has not been entered here. The NEXUDEV income category has no 2026 rows.",
+    "December 2026 currently has only two expense rows (Coffee and Credit). Most categories, including the fixed ones, have no December amount yet.",
+    "No production writes were made for this export."
+  ],
+  "year": 2026,
+  "summary": {
+    "assumed_currency": "MAD",
+    "currency_note": "The MCP does not return a currency field. The expenses page formats every amount as MAD.",
+    "date_range": {
+      "from": "2026-01",
+      "to": "2026-12",
+      "granularity": "month"
+    },
+    "category_count": 16,
+    "entry_count": 134,
+    "expense_entry_count": 124,
+    "income_entry_count": 10,
+    "totals": {
+      "expenses": 97565.6,
+      "income": 113666.0,
+      "all_rows": 211231.6,
+      "net_income_minus_expenses": 16100.4
+    },
+    "by_category": [
+      {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0,
+        "entry_count": 11,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "total_amount": 5861.0
+      },
+      {
+        "id": 5,
+        "name": "AE & CNSS",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 115,
+        "sort_order": 1,
+        "entry_count": 4,
+        "months_present": [
+          1,
+          5,
+          7,
+          10
+        ],
+        "total_amount": 3906.0
+      },
+      {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2,
+        "entry_count": 7,
+        "months_present": [
+          1,
+          3,
+          4,
+          6,
+          8,
+          10,
+          11
+        ],
+        "total_amount": 1214.0
+      },
+      {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3,
+        "entry_count": 8,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          11
+        ],
+        "total_amount": 480.0
+      },
+      {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4,
+        "entry_count": 8,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          11
+        ],
+        "total_amount": 3200.0
+      },
+      {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5,
+        "entry_count": 11,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "total_amount": 2502.0
+      },
+      {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6,
+        "entry_count": 11,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "total_amount": 1253.6
+      },
+      {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7,
+        "entry_count": 7,
+        "months_present": [
+          1,
+          2,
+          4,
+          6,
+          8,
+          9,
+          11
+        ],
+        "total_amount": 5902.0
+      },
+      {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8,
+        "entry_count": 10,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12
+        ],
+        "total_amount": 7553.0
+      },
+      {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9,
+        "entry_count": 11,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "total_amount": 813.0
+      },
+      {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10,
+        "entry_count": 7,
+        "months_present": [
+          1,
+          4,
+          6,
+          7,
+          8,
+          9,
+          11
+        ],
+        "total_amount": 13442.0
+      },
+      {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11,
+        "entry_count": 12,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "total_amount": 9110.0
+      },
+      {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12,
+        "entry_count": 9,
+        "months_present": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "total_amount": 4949.0
+      },
+      {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13,
+        "entry_count": 8,
+        "months_present": [
+          1,
+          3,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11
+        ],
+        "total_amount": 37380.0
+      },
+      {
+        "id": 6,
+        "name": "NEXUDEV",
+        "type": "llc",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 0,
+        "entry_count": 0,
+        "months_present": [],
+        "total_amount": 0.0
+      },
+      {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1,
+        "entry_count": 10,
+        "months_present": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "total_amount": 113666.0
+      }
+    ],
+    "by_month": [
+      {
+        "year": 2026,
+        "month": 1,
+        "year_month": "2026-01",
+        "quarter": 1,
+        "entry_count": 14,
+        "expense_count": 13,
+        "income_count": 1,
+        "expense_total": 14926.0,
+        "income_total": 20529.0,
+        "net": 5603.0
+      },
+      {
+        "year": 2026,
+        "month": 2,
+        "year_month": "2026-02",
+        "quarter": 1,
+        "entry_count": 11,
+        "expense_count": 10,
+        "income_count": 1,
+        "expense_total": 2892.0,
+        "income_total": 2200.0,
+        "net": -692.0
+      },
+      {
+        "year": 2026,
+        "month": 3,
+        "year_month": "2026-03",
+        "quarter": 1,
+        "entry_count": 12,
+        "expense_count": 11,
+        "income_count": 1,
+        "expense_total": 6621.0,
+        "income_total": 3400.0,
+        "net": -3221.0
+      },
+      {
+        "year": 2026,
+        "month": 4,
+        "year_month": "2026-04",
+        "quarter": 2,
+        "entry_count": 13,
+        "expense_count": 12,
+        "income_count": 1,
+        "expense_total": 3021.6,
+        "income_total": 10680.0,
+        "net": 7658.4
+      },
+      {
+        "year": 2026,
+        "month": 5,
+        "year_month": "2026-05",
+        "quarter": 2,
+        "entry_count": 12,
+        "expense_count": 11,
+        "income_count": 1,
+        "expense_total": 15889.0,
+        "income_total": 16800.0,
+        "net": 911.0
+      },
+      {
+        "year": 2026,
+        "month": 6,
+        "year_month": "2026-06",
+        "quarter": 2,
+        "entry_count": 14,
+        "expense_count": 13,
+        "income_count": 1,
+        "expense_total": 9124.0,
+        "income_total": 13800.0,
+        "net": 4676.0
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "year_month": "2026-07",
+        "quarter": 3,
+        "entry_count": 12,
+        "expense_count": 11,
+        "income_count": 1,
+        "expense_total": 5290.0,
+        "income_total": 6500.0,
+        "net": 1210.0
+      },
+      {
+        "year": 2026,
+        "month": 8,
+        "year_month": "2026-08",
+        "quarter": 3,
+        "entry_count": 11,
+        "expense_count": 10,
+        "income_count": 1,
+        "expense_total": 22054.0,
+        "income_total": 22257.0,
+        "net": 203.0
+      },
+      {
+        "year": 2026,
+        "month": 9,
+        "year_month": "2026-09",
+        "quarter": 3,
+        "entry_count": 10,
+        "expense_count": 9,
+        "income_count": 1,
+        "expense_total": 4885.0,
+        "income_total": 7000.0,
+        "net": 2115.0
+      },
+      {
+        "year": 2026,
+        "month": 10,
+        "year_month": "2026-10",
+        "quarter": 4,
+        "entry_count": 11,
+        "expense_count": 10,
+        "income_count": 1,
+        "expense_total": 4812.0,
+        "income_total": 10500.0,
+        "net": 5688.0
+      },
+      {
+        "year": 2026,
+        "month": 11,
+        "year_month": "2026-11",
+        "quarter": 4,
+        "entry_count": 12,
+        "expense_count": 12,
+        "income_count": 0,
+        "expense_total": 7521.0,
+        "income_total": 0.0,
+        "net": -7521.0
+      },
+      {
+        "year": 2026,
+        "month": 12,
+        "year_month": "2026-12",
+        "quarter": 4,
+        "entry_count": 2,
+        "expense_count": 2,
+        "income_count": 0,
+        "expense_total": 530.0,
+        "income_total": 0.0,
+        "net": -530.0
+      }
+    ],
+    "by_quarter": [
+      {
+        "year": 2026,
+        "quarter": 1,
+        "entry_count": 37,
+        "expense_count": 34,
+        "income_count": 3,
+        "expense_total": 24439.0,
+        "income_total": 26129.0,
+        "net": 1690.0
+      },
+      {
+        "year": 2026,
+        "quarter": 2,
+        "entry_count": 39,
+        "expense_count": 36,
+        "income_count": 3,
+        "expense_total": 28034.6,
+        "income_total": 41280.0,
+        "net": 13245.4
+      },
+      {
+        "year": 2026,
+        "quarter": 3,
+        "entry_count": 33,
+        "expense_count": 30,
+        "income_count": 3,
+        "expense_total": 32229.0,
+        "income_total": 35757.0,
+        "net": 3528.0
+      },
+      {
+        "year": 2026,
+        "quarter": 4,
+        "entry_count": 25,
+        "expense_count": 24,
+        "income_count": 1,
+        "expense_total": 12863.0,
+        "income_total": 10500.0,
+        "net": -2363.0
+      }
+    ],
+    "oddities": [
+      {
+        "kind": "spelling",
+        "category_id": 4,
+        "detail": "Category name is 'Haircute' (likely a typo for 'Haircut')."
+      },
+      {
+        "kind": "naming",
+        "category_id": 13,
+        "detail": "Category name is 'Cloud,Software' (comma, no space)."
+      },
+      {
+        "kind": "naming",
+        "category_id": 16,
+        "detail": "Category name 'Vir Q' has no expansion in the API; meaning is unclear from the data alone."
+      },
+      {
+        "kind": "unused_category",
+        "category_id": 6,
+        "detail": "Income category NEXUDEV (type llc) has zero entries in 2026."
+      },
+      {
+        "kind": "income_lag",
+        "category_id": 7,
+        "detail": "Self-Employed income rows stop at October 2026 (total 113,666 MAD). Official self-employed ledger total for 2026 is 121,966 MAD; the 8,300 MAD difference is November–December income not copied into this grid."
+      },
+      {
+        "kind": "incomplete_month",
+        "month": 12,
+        "detail": "December 2026 has only 2 expense rows totaling 530 MAD (Coffee and Credit) and no income rows. Fixed monthly categories have no December amount yet."
+      },
+      {
+        "kind": "amount",
+        "entry_id": 177,
+        "detail": "Bank Fees for April 2026 is the only non-integer amount: 121.60 MAD. The category default is 49."
+      },
+      {
+        "kind": "schedule",
+        "category_id": 5,
+        "detail": "AE & CNSS is marked is_fixed with default 115, but only 4 months are filled (Jan, May, Jul, Oct) with amounts 115, 1121, 1335, and 1335 (total 3,906). These look like quarterly-style payments, not a flat 115 each month."
+      }
+    ]
+  },
+  "categories": [
+    {
+      "id": 1,
+      "name": "Internet Bill",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 200,
+      "sort_order": 0
+    },
+    {
+      "id": 5,
+      "name": "AE & CNSS",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 115,
+      "sort_order": 1
+    },
+    {
+      "id": 12,
+      "name": "Water",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 200,
+      "sort_order": 2
+    },
+    {
+      "id": 4,
+      "name": "Haircute",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 30,
+      "sort_order": 3
+    },
+    {
+      "id": 8,
+      "name": "Mom & Pop",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 200,
+      "sort_order": 4
+    },
+    {
+      "id": 11,
+      "name": "AI",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 170,
+      "sort_order": 5
+    },
+    {
+      "id": 14,
+      "name": "Bank Fees",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": true,
+      "default_amount": 49,
+      "sort_order": 6
+    },
+    {
+      "id": 16,
+      "name": "Vir Q",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 7
+    },
+    {
+      "id": 9,
+      "name": "Coffee",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 8
+    },
+    {
+      "id": 15,
+      "name": "Refill",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 9
+    },
+    {
+      "id": 17,
+      "name": "Travel",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 10
+    },
+    {
+      "id": 18,
+      "name": "Credit",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 11
+    },
+    {
+      "id": 13,
+      "name": "Cloud,Software",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 12
+    },
+    {
+      "id": 10,
+      "name": "Others",
+      "type": "personal",
+      "is_income": false,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 13
+    },
+    {
+      "id": 6,
+      "name": "NEXUDEV",
+      "type": "llc",
+      "is_income": true,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 0
+    },
+    {
+      "id": 7,
+      "name": "Self-Employed",
+      "type": "self_employed",
+      "is_income": true,
+      "is_fixed": false,
+      "default_amount": null,
+      "sort_order": 1
+    }
+  ],
+  "entries": [
+    {
+      "id": 132,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 250,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 153,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 129,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 978,
+      "category_id": 5,
+      "category_name": "AE & CNSS",
+      "is_income": false,
+      "category": {
+        "id": 5,
+        "name": "AE & CNSS",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 115,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 142,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 20529,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 154,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 151,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 1380,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 157,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 10000,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 155,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 156,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 113,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 148,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 195,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 150,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 100,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 149,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 300,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 152,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 360,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 158,
+      "year": 2026,
+      "month": 1,
+      "year_month": "2026-01",
+      "quarter": 1,
+      "amount": 790,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 133,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 250,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 164,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 143,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 2200,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 163,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 161,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 464,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 165,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 145,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 160,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 118,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 166,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 10,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 162,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 600,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 159,
+      "year": 2026,
+      "month": 2,
+      "year_month": "2026-02",
+      "quarter": 1,
+      "amount": 790,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 130,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 672,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 172,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 146,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 3400,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 173,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 175,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 800,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 170,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 1600,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 174,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 169,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 138,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 147,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 1200,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 167,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 123,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 171,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 30,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 168,
+      "year": 2026,
+      "month": 3,
+      "year_month": "2026-03",
+      "quarter": 1,
+      "amount": 1598,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 131,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 185,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 194,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 10680,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 184,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 178,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 500,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 190,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 180,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 188,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 182,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 177,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 121.6,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 181,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 25,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 176,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 300,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 183,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 212,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 179,
+      "year": 2026,
+      "month": 4,
+      "year_month": "2026-04",
+      "quarter": 2,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 134,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 226,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 128,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 858,
+      "category_id": 5,
+      "category_name": "AE & CNSS",
+      "is_income": false,
+      "category": {
+        "id": 5,
+        "name": "AE & CNSS",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 115,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 195,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 16800,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 223,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 187,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 500,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 196,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 12000,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 191,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 193,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 48,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 189,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 123,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 186,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 95,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 188,
+      "year": 2026,
+      "month": 5,
+      "year_month": "2026-05",
+      "quarter": 2,
+      "amount": 1305,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 135,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 227,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 197,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 13800,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 224,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 207,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 1181,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 210,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 4630,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 192,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 205,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 156,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 202,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 579,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 203,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 135,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 204,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 120,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 209,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 700,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 206,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 148,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 208,
+      "year": 2026,
+      "month": 6,
+      "year_month": "2026-06",
+      "quarter": 2,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 136,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 1189,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 228,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 127,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 990,
+      "category_id": 5,
+      "category_name": "AE & CNSS",
+      "is_income": false,
+      "category": {
+        "id": 5,
+        "name": "AE & CNSS",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 115,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 198,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 6500,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 225,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 200,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 219,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 1192,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 218,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 341,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 222,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 476,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 216,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 123,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 217,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 130,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 220,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 74,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 211,
+      "year": 2026,
+      "month": 7,
+      "year_month": "2026-07",
+      "quarter": 3,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 137,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 199,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 22257,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 234,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 6500,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 235,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 200,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 236,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 113,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 231,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 32,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 230,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 129,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 232,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 103,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 233,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 1955,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 237,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 12000,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 212,
+      "year": 2026,
+      "month": 8,
+      "year_month": "2026-08",
+      "quarter": 3,
+      "amount": 522,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 138,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 200,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 7000,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 239,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 1004,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 243,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 234,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 238,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 1446,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 241,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 78,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 242,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 30,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 240,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 930,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 244,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 148,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 213,
+      "year": 2026,
+      "month": 9,
+      "year_month": "2026-09",
+      "quarter": 3,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 139,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 126,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 1080,
+      "category_id": 5,
+      "category_name": "AE & CNSS",
+      "is_income": false,
+      "category": {
+        "id": 5,
+        "name": "AE & CNSS",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 115,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 201,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 10500,
+      "category_id": 7,
+      "category_name": "Self-Employed",
+      "is_income": true,
+      "category": {
+        "id": 7,
+        "name": "Self-Employed",
+        "type": "self_employed",
+        "is_income": true,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 1
+      }
+    },
+    {
+      "id": 248,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 171,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 249,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 1046,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 250,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 277,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 251,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 341,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 246,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 768,
+      "category_id": 13,
+      "category_name": "Cloud,Software",
+      "is_income": false,
+      "category": {
+        "id": 13,
+        "name": "Cloud,Software",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 12
+      }
+    },
+    {
+      "id": 247,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 24,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 245,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 90,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 214,
+      "year": 2026,
+      "month": 10,
+      "year_month": "2026-10",
+      "quarter": 4,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 140,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 500,
+      "category_id": 1,
+      "category_name": "Internet Bill",
+      "is_income": false,
+      "category": {
+        "id": 1,
+        "name": "Internet Bill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 0
+      }
+    },
+    {
+      "id": 254,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 60,
+      "category_id": 4,
+      "category_name": "Haircute",
+      "is_income": false,
+      "category": {
+        "id": 4,
+        "name": "Haircute",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 30,
+        "sort_order": 3
+      }
+    },
+    {
+      "id": 255,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 1800,
+      "category_id": 8,
+      "category_name": "Mom & Pop",
+      "is_income": false,
+      "category": {
+        "id": 8,
+        "name": "Mom & Pop",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 4
+      }
+    },
+    {
+      "id": 253,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 1350,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 285,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 600,
+      "category_id": 10,
+      "category_name": "Others",
+      "is_income": false,
+      "category": {
+        "id": 10,
+        "name": "Others",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 13
+      }
+    },
+    {
+      "id": 284,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 250,
+      "category_id": 11,
+      "category_name": "AI",
+      "is_income": false,
+      "category": {
+        "id": 11,
+        "name": "AI",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 170,
+        "sort_order": 5
+      }
+    },
+    {
+      "id": 252,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 165,
+      "category_id": 12,
+      "category_name": "Water",
+      "is_income": false,
+      "category": {
+        "id": 12,
+        "name": "Water",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 200,
+        "sort_order": 2
+      }
+    },
+    {
+      "id": 283,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 84,
+      "category_id": 14,
+      "category_name": "Bank Fees",
+      "is_income": false,
+      "category": {
+        "id": 14,
+        "name": "Bank Fees",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": true,
+        "default_amount": 49,
+        "sort_order": 6
+      }
+    },
+    {
+      "id": 282,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 80,
+      "category_id": 15,
+      "category_name": "Refill",
+      "is_income": false,
+      "category": {
+        "id": 15,
+        "name": "Refill",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 9
+      }
+    },
+    {
+      "id": 256,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 1117,
+      "category_id": 16,
+      "category_name": "Vir Q",
+      "is_income": false,
+      "category": {
+        "id": 16,
+        "name": "Vir Q",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 7
+      }
+    },
+    {
+      "id": 286,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 500,
+      "category_id": 17,
+      "category_name": "Travel",
+      "is_income": false,
+      "category": {
+        "id": 17,
+        "name": "Travel",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 10
+      }
+    },
+    {
+      "id": 215,
+      "year": 2026,
+      "month": 11,
+      "year_month": "2026-11",
+      "quarter": 4,
+      "amount": 1015,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    },
+    {
+      "id": 257,
+      "year": 2026,
+      "month": 12,
+      "year_month": "2026-12",
+      "quarter": 4,
+      "amount": 15,
+      "category_id": 9,
+      "category_name": "Coffee",
+      "is_income": false,
+      "category": {
+        "id": 9,
+        "name": "Coffee",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 8
+      }
+    },
+    {
+      "id": 229,
+      "year": 2026,
+      "month": 12,
+      "year_month": "2026-12",
+      "quarter": 4,
+      "amount": 515,
+      "category_id": 18,
+      "category_name": "Credit",
+      "is_income": false,
+      "category": {
+        "id": 18,
+        "name": "Credit",
+        "type": "personal",
+        "is_income": false,
+        "is_fixed": false,
+        "default_amount": null,
+        "sort_order": 11
+      }
+    }
+  ]
+}

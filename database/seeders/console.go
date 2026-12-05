@@ -16,12 +16,15 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/database/data"
 	"app/models"
 	"app/services"
 )
 
-// The console seeders import the exports of the old Console app, which are in files that git ignores, as everyone can
-// read the repository. CONSOLE_SEED_DIR says where they are, and each seeder reads one of them:
+// The console seeders import the exports of the old Console app. The files live
+// in database/data and are also in the application, so seeding works in
+// production without a volume. CONSOLE_SEED_DIR, when it is set and the
+// directory is there, is used instead, and each seeder reads one of the files:
 //
 //	income.json    the clients and the self-employed income with its invoices
 //	expenses.json  the monthly grid of the self-employed expenses
@@ -38,32 +41,53 @@ const (
 	consoleLLCFile      = "llc.json"
 )
 
-// readConsole reads one of the files. It returns false when there's no directory at all, so that seeding everything
-// still works without one. A directory without the file is a mistake though.
+// readConsole reads one of the files. It reads from CONSOLE_SEED_DIR when that
+// directory is there, and otherwise from the files in the application.
 func readConsole(ctx context.Context, name string, into any) (found bool, err error) {
-	dir := services.From(ctx).ConsoleSeedDir
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(config.From(ctx).App.BasePath, dir)
-	}
-
-	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		slog.WarnContext(ctx, "There's no console data to seed. Set CONSOLE_SEED_DIR.", "dir", dir)
-
-		return false, nil
-	}
-
-	path := filepath.Join(dir, name)
-
-	content, err := os.ReadFile(path)
+	content, source, err := consoleContent(ctx, name)
 	if err != nil {
 		return false, err
 	}
 
 	if err := json.Unmarshal(content, into); err != nil {
-		return false, fmt.Errorf("read %s: %w", path, err)
+		return false, fmt.Errorf("read %s: %w", source, err)
 	}
 
 	return true, nil
+}
+
+// consoleContent returns the bytes of one of the console files, and a name for
+// errors. A directory without the file is a mistake, and is not replaced by
+// the file in the application.
+func consoleContent(ctx context.Context, name string) (content []byte, source string, err error) {
+	if dir := services.From(ctx).ConsoleSeedDir; dir != "" {
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(config.From(ctx).App.BasePath, dir)
+		}
+
+		info, err := os.Stat(dir)
+		if err == nil && info.IsDir() {
+			path := filepath.Join(dir, name)
+			content, err := os.ReadFile(path)
+
+			return content, path, err
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, dir, err
+		}
+		if err == nil {
+			return nil, dir, fmt.Errorf("%s is not a directory", dir)
+		}
+
+		slog.InfoContext(ctx, "CONSOLE_SEED_DIR isn't there, so the console seeders will use the files in the application.", "dir", dir)
+	}
+
+	content, err = data.Files.ReadFile(name)
+	if err != nil {
+		return nil, "embedded " + name, err
+	}
+
+	return content, "embedded " + name, nil
 }
 
 // llc returns the LLC of the seeded user.
@@ -109,8 +133,12 @@ func blank(text *string) *string {
 	return &trimmed
 }
 
-// console runs the console seeders in order, which is how to import everything that the export has.
+// console seeds the user first, then runs the console seeders in order, which is how to import everything that the export has.
 func console(ctx context.Context) error {
+	if _, err := seededUser(ctx); err != nil {
+		return err
+	}
+
 	for _, name := range []string{"console-income", "console-expenses", "console-llc"} {
 		if err := laravel.CallSeeder(ctx, name); err != nil {
 			return err

@@ -136,7 +136,7 @@ func TestSeedingCorrectsTheInvoicesWithTheSameNumbers(t *testing.T) {
 func TestTheUserIsSeededWithoutAFileOfData(t *testing.T) {
 	client := tests.New(t, seedUser, laraveltest.Env(map[string]string{"SEED_FILE": "missing.json"}))
 
-	client.Seed()
+	client.Seed("users", "expenses", "loans", "clients", "invoices")
 
 	client.AssertDatabaseCount("users", 1)
 	client.AssertDatabaseCount("expense_sheets", 0)

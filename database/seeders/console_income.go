@@ -94,6 +94,10 @@ func (c consoleIncome) identifiers(i int) map[string]string {
 
 // consoleClients adds the clients that the user doesn't have yet, by their name, and leaves the others alone.
 func consoleClients(ctx context.Context) error {
+	if _, err := seededUser(ctx); err != nil {
+		return err
+	}
+
 	var data consoleIncome
 	if found, err := readConsole(ctx, consoleIncomeFile, &data); err != nil || !found {
 		return err
@@ -163,6 +167,10 @@ func clientKey(name string) string {
 // The income keeps the amount that was in the books, which differs by some cents from its invoice in a few cases, as
 // the amount was rounded. An entry without an invoice is added as income alone, so that its number isn't made up.
 func consoleIncomes(ctx context.Context) error {
+	if _, err := seededUser(ctx); err != nil {
+		return err
+	}
+
 	var data consoleIncome
 	if found, err := readConsole(ctx, consoleIncomeFile, &data); err != nil || !found {
 		return err

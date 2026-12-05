@@ -19,7 +19,8 @@ x-app: &app
         - s3.localhost:host-gateway
     volumes:
         - storage:/srv/storage
-        # The data of the seeders is private, so it isn't in the image.
+        # data.json of the personal seeders can be private, so it isn't in the image. The console seeders use the
+        # files in the application; set CONSOLE_SEED_DIR and mount that directory to import different ones.
         - ./database/seeders:/srv/database/seeders:ro
 
 services:

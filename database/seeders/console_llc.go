@@ -76,6 +76,10 @@ const consoleTransactionKind = "console.llc_transaction"
 // consoleLLCSeeder adds the accounts that the LLC doesn't have yet, by their name, and its transactions, which are
 // added once. It fills in the expenses of the LLC with the money that went out, and locks the months that were locked.
 func consoleLLCSeeder(ctx context.Context) error {
+	if _, err := seededUser(ctx); err != nil {
+		return err
+	}
+
 	var data consoleLLC
 	if found, err := readConsole(ctx, consoleLLCFile, &data); err != nil || !found {
 		return err

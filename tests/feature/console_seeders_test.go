@@ -261,12 +261,23 @@ func TestSeedingAddsIncomeWithoutAnInvoiceThatWasDeleted(t *testing.T) {
 	client.AssertDatabaseHas("incomes", db.Values{"client_name": "Own Company", "amount": 120000, "received_on": "2026-11-02"})
 }
 
-func TestTheConsoleSeedersLeaveTheirFilesAloneWhenThereIsNoDirectory(t *testing.T) {
+func TestTheConsoleSeedersUseTheEmbeddedFilesWhenTheDirectoryIsMissing(t *testing.T) {
 	client := tests.New(t, seedUser, laraveltest.Env(map[string]string{"CONSOLE_SEED_DIR": "missing"}))
 
 	client.Seed("console")
 
-	client.AssertDatabaseCount("invoices", 0)
-	client.AssertDatabaseCount("transactions", 0)
-	client.AssertDatabaseCount("expense_sheets", 0)
+	client.AssertDatabaseHas("users", db.Values{"email": "taylor@example.com"})
+	client.AssertDatabaseCount("clients", 17)
+	client.AssertDatabaseCount("invoices", 44)
+	client.AssertDatabaseCount("incomes", 45)
+	client.AssertDatabaseCount("transactions", 78)
+}
+
+func TestTheConsoleSeedersSeedTheUserBeforeReadingTheirFiles(t *testing.T) {
+	client := tests.New(t, seedUser, laraveltest.Env(map[string]string{"CONSOLE_SEED_DIR": "missing"}))
+
+	client.Seed("console-expenses")
+
+	client.AssertDatabaseHas("users", db.Values{"email": "taylor@example.com"})
+	client.AssertDatabaseCount("expense_sheets", 1)
 }
