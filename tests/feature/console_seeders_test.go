@@ -2,7 +2,9 @@ package feature_test
 
 import (
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -245,6 +247,8 @@ func TestSeedingEverythingOfConsoleTwiceAddsNothingTheSecondTime(t *testing.T) {
 	client.AssertDatabaseCount("accounts", 2)
 	client.AssertDatabaseCount("transactions", 8)
 	client.AssertDatabaseCount("expense_sheets", 2)
+	client.AssertDatabaseCount("loans", 3)
+	client.AssertDatabaseCount("loan_payments", 4)
 }
 
 func TestSeedingAddsIncomeWithoutAnInvoiceThatWasDeleted(t *testing.T) {
@@ -271,6 +275,8 @@ func TestTheConsoleSeedersUseTheEmbeddedFilesWhenTheDirectoryIsMissing(t *testin
 	client.AssertDatabaseCount("invoices", 44)
 	client.AssertDatabaseCount("incomes", 45)
 	client.AssertDatabaseCount("transactions", 78)
+	client.AssertDatabaseCount("loans", 16)
+	client.AssertDatabaseCount("loan_payments", 16)
 }
 
 func TestTheConsoleSeedersSeedTheUserBeforeReadingTheirFiles(t *testing.T) {
@@ -280,4 +286,88 @@ func TestTheConsoleSeedersSeedTheUserBeforeReadingTheirFiles(t *testing.T) {
 
 	client.AssertDatabaseHas("users", db.Values{"email": "taylor@example.com"})
 	client.AssertDatabaseCount("expense_sheets", 1)
+}
+
+func TestSeedingAddsTheCreditsAndDebtsOfConsoleWithTheirRepayments(t *testing.T) {
+	client := tests.New(t, seedUser, consoleData)
+
+	client.Seed("console-loans")
+	client.Seed("console-loans")
+
+	client.AssertDatabaseHas("users", db.Values{"email": "taylor@example.com"})
+	client.AssertDatabaseCount("loans", 3)
+	client.AssertDatabaseCount("loan_payments", 4)
+	client.AssertDatabaseHas("loans", db.Values{
+		"type": "lent", "name": "Omar", "amount": 100000, "date": "2026-03-10",
+		"due_on": "2026-12-31", "note": "For a car",
+	})
+	client.AssertDatabaseHas("loans", db.Values{
+		"type": "lent", "name": "Sara", "amount": 20000, "date": "2026-08-26",
+		"due_on": "2026-10-31", "note": nil,
+	})
+	client.AssertDatabaseHas("loans", db.Values{
+		"type": "borrowed", "name": "Bank", "amount": 500050, "date": "2026-01-15",
+		"due_on": "2027-01-31", "note": "Laptop",
+	})
+	client.AssertDatabaseHas("loan_payments", db.Values{"amount": 30000, "date": "2026-05-02", "note": "Cash"})
+	client.AssertDatabaseHas("loan_payments", db.Values{"amount": 50000, "date": "2026-03-15", "note": "Transfer"})
+
+	user, err := model.Query[models.User]().WhereEq("email", "taylor@example.com").Sole(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	browser := client.ActingAs(&user)
+	browser.Get("/loans?type=lent").
+		AssertProp("loans.0.name", "Sara").
+		AssertProp("loans.1.name", "Omar").
+		AssertProp("loans.1.amount", 100000).
+		AssertProp("loans.1.due_on", "2026-12-31").
+		AssertProp("loans.1.note", "For a car").
+		AssertPropMissing("loans.2")
+	browser.Get("/loans?type=borrowed").
+		AssertProp("loans.0.name", "Bank").
+		AssertProp("loans.0.amount", 500050).
+		AssertProp("loans.0.due_on", "2027-01-31").
+		AssertProp("loans.0.note", "Laptop").
+		AssertPropMissing("loans.1")
+}
+
+func TestSeedingLeavesTheLoansThatThereAreAloneAndAddsAMissingPayment(t *testing.T) {
+	client := tests.New(t, seedUser, consoleData)
+	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	note := "Mine"
+	existing := client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+		l.Type = models.Lent
+		l.Name = "Omar"
+		l.Amount = 100000
+		l.Date = date.Date{Year: 2026, Month: time.March, Day: 10}
+		l.Note = &note
+	})
+
+	client.Seed("console-loans")
+
+	client.AssertDatabaseCount("loans", 3)
+	client.AssertDatabaseHas("loans", db.Values{"id": existing.ID, "note": "Mine"})
+	client.AssertDatabaseHas("loan_payments", db.Values{"loan_id": existing.ID, "amount": 30000, "date": "2026-05-02"})
+}
+
+func TestSeedingAddsALoanAndAPaymentThatWereDeleted(t *testing.T) {
+	client := tests.New(t, seedUser, consoleData)
+	client.Seed("console-loans")
+
+	if _, err := db.Table("loans").Where("name", "=", "Sara").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("loan_payments").Where("note", "=", "Transfer").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Seed("console-loans")
+
+	client.AssertDatabaseCount("loans", 3)
+	client.AssertDatabaseCount("loan_payments", 4)
+	client.AssertDatabaseHas("loans", db.Values{"name": "Sara", "amount": 20000})
+	client.AssertDatabaseHas("loan_payments", db.Values{"note": "Transfer", "amount": 50000})
 }

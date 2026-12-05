@@ -29,10 +29,12 @@ import (
 //	income.json    the clients and the self-employed income with its invoices
 //	expenses.json  the monthly grid of the self-employed expenses
 //	llc.json       the accounts and the transactions of the LLC
+//	loans.json     the credits that were lent and the debts that were borrowed
 //
 // To import them for the user of SEED_USER_EMAIL, run `go run . db:seed console` (or `db:seed console-income`,
-// `console-expenses` or `console-llc` for one of them). Seeding again adds nothing: clients, accounts, expense lines and
-// invoices are found by their names and numbers, and transactions by the rows that they came from, in seed_records.
+// `console-expenses`, `console-llc` or `console-loans` for one of them). Seeding again adds nothing: clients, accounts,
+// expense lines and invoices are found by their names and numbers, loans by their type, name, date and amount, and
+// transactions by the rows that they came from, in seed_records.
 //
 // Money in them is in decimal major units, and is read as text, so that it becomes exact cents.
 const (
@@ -139,7 +141,7 @@ func console(ctx context.Context) error {
 		return err
 	}
 
-	for _, name := range []string{"console-income", "console-expenses", "console-llc"} {
+	for _, name := range []string{"console-income", "console-expenses", "console-llc", "console-loans"} {
 		if err := laravel.CallSeeder(ctx, name); err != nil {
 			return err
 		}

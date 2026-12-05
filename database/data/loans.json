@@ -1,0 +1,323 @@
+{
+  "meta": {
+    "exported_at": "2026-12-05T21:18:27.873839+00:00",
+    "source": "https://cons.anasbenalla.com/finance/credits (Credits & Debts page, read from the signed-in UI)",
+    "currency": "MAD",
+    "notes": "lent = money Anas gave (table credits); borrowed = money Anas owes (table debts). Repayment notes are not shown in the UI. outstanding = amount - sum(repayments)."
+  },
+  "summary": {
+    "lent": {
+      "count": 9,
+      "total": 49445,
+      "repaid": 2545,
+      "outstanding": 46900
+    },
+    "borrowed": {
+      "count": 7,
+      "total": 105300,
+      "repaid": 6800,
+      "outstanding": 98500
+    },
+    "net_position": -51600
+  },
+  "lent": [
+    {
+      "borrower_name": "Abdelhak",
+      "amount": 15000,
+      "currency": "MAD",
+      "issued_date": "2026-08-07",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 15000,
+      "status": "active",
+      "repayments": []
+    },
+    {
+      "borrower_name": "Choukri",
+      "amount": 16800,
+      "currency": "MAD",
+      "issued_date": "2026-09-01",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 1000,
+      "outstanding": 15800,
+      "status": "active",
+      "repayments": [
+        {
+          "amount": 1000,
+          "date": "2026-11-24",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "borrower_name": "Hala",
+      "amount": 4000,
+      "currency": "MAD",
+      "issued_date": "2026-11-05",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 4000,
+      "status": "active",
+      "repayments": []
+    },
+    {
+      "borrower_name": "Mom",
+      "amount": 1500,
+      "currency": "MAD",
+      "issued_date": "2026-11-16",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 1500,
+      "status": "active",
+      "repayments": []
+    },
+    {
+      "borrower_name": "Pop",
+      "amount": 600,
+      "currency": "MAD",
+      "issued_date": "2026-11-16",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 600,
+      "status": "active",
+      "repayments": []
+    },
+    {
+      "borrower_name": "Lakhdar",
+      "amount": 10000,
+      "currency": "MAD",
+      "issued_date": "2026-11-16",
+      "due_month": 11,
+      "due_year": 2027,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 10000,
+      "status": "active",
+      "repayments": []
+    },
+    {
+      "borrower_name": "Mouad",
+      "amount": 200,
+      "currency": "MAD",
+      "issued_date": "2026-08-26",
+      "due_month": 10,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 200,
+      "outstanding": 0,
+      "status": "settled",
+      "repayments": [
+        {
+          "amount": 200,
+          "date": "2026-10-05",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "borrower_name": "Nourddine",
+      "amount": 245,
+      "currency": "MAD",
+      "issued_date": "2026-09-01",
+      "due_month": 10,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 245,
+      "outstanding": 0,
+      "status": "settled",
+      "repayments": [
+        {
+          "amount": 200,
+          "date": "2026-10-10",
+          "notes": null
+        },
+        {
+          "amount": 45,
+          "date": "2026-10-18",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "borrower_name": "Soukaina",
+      "amount": 1100,
+      "currency": "MAD",
+      "issued_date": "2026-11-16",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 1100,
+      "outstanding": 0,
+      "status": "settled",
+      "repayments": [
+        {
+          "amount": 300,
+          "date": "2026-11-16",
+          "notes": null
+        },
+        {
+          "amount": 500,
+          "date": "2026-11-25",
+          "notes": null
+        },
+        {
+          "amount": 300,
+          "date": "2026-12-04",
+          "notes": null
+        }
+      ]
+    }
+  ],
+  "borrowed": [
+    {
+      "lender_name": "Wafasalaf",
+      "amount": 2000,
+      "currency": "MAD",
+      "borrowed_date": "2026-03-02",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": "Household Equipment",
+      "repaid": 1000,
+      "outstanding": 1000,
+      "status": "pending",
+      "repayments": [
+        {
+          "amount": 500,
+          "date": "2026-11-02",
+          "notes": null
+        },
+        {
+          "amount": 500,
+          "date": "2026-12-04",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "lender_name": "Soukaina",
+      "amount": 40000,
+      "currency": "MAD",
+      "borrowed_date": "2026-09-01",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 40000,
+      "status": "pending",
+      "repayments": []
+    },
+    {
+      "lender_name": "Nourddine",
+      "amount": 7500,
+      "currency": "MAD",
+      "borrowed_date": "2026-11-16",
+      "due_month": 12,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 7500,
+      "status": "pending",
+      "repayments": []
+    },
+    {
+      "lender_name": "Khawla",
+      "amount": 50000,
+      "currency": "MAD",
+      "borrowed_date": "2026-10-28",
+      "due_month": 12,
+      "due_year": 2027,
+      "notes": null,
+      "repaid": 0,
+      "outstanding": 50000,
+      "status": "pending",
+      "repayments": []
+    },
+    {
+      "lender_name": "Anass",
+      "amount": 5000,
+      "currency": "MAD",
+      "borrowed_date": "2026-09-16",
+      "due_month": 10,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 5000,
+      "outstanding": 0,
+      "status": "cleared",
+      "repayments": [
+        {
+          "amount": 4500,
+          "date": "2026-10-30",
+          "notes": null
+        },
+        {
+          "amount": 500,
+          "date": "2026-11-16",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "lender_name": "Mohamed El Khdar",
+      "amount": 200,
+      "currency": "MAD",
+      "borrowed_date": "2026-10-03",
+      "due_month": 10,
+      "due_year": 2026,
+      "notes": null,
+      "repaid": 200,
+      "outstanding": 0,
+      "status": "cleared",
+      "repayments": [
+        {
+          "amount": 200,
+          "date": "2026-10-05",
+          "notes": null
+        }
+      ]
+    },
+    {
+      "lender_name": "Mom",
+      "amount": 600,
+      "currency": "MAD",
+      "borrowed_date": "2026-09-29",
+      "due_month": 10,
+      "due_year": 2026,
+      "notes": "Rest of 1000DH",
+      "repaid": 600,
+      "outstanding": 0,
+      "status": "cleared",
+      "repayments": [
+        {
+          "amount": 100,
+          "date": "2026-10-07",
+          "notes": null
+        },
+        {
+          "amount": 400,
+          "date": "2026-10-10",
+          "notes": null
+        },
+        {
+          "amount": 50,
+          "date": "2026-10-15",
+          "notes": null
+        },
+        {
+          "amount": 50,
+          "date": "2026-10-26",
+          "notes": null
+        }
+      ]
+    }
+  ]
+}
