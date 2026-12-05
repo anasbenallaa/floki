@@ -86,7 +86,8 @@ export function LLCIncome({ ledger, year, rates, onAdd, onEdit }: Props) {
                             </Card>
                         )}
                     </div>
-                    <div className="flex flex-col gap-4">
+                    {/* Stays in view below the header while the months scroll, when the two sit side by side... */}
+                    <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-17">
                         <FilingsCard filings={ledger.filings} formedOn={ledger.formedOn} />
                         <BalancesCard accounts={ledger.accounts} rates={rates} />
                         <ProfitAndLossCard ledger={ledger} />
