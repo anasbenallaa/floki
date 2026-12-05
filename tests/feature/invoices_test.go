@@ -234,6 +234,34 @@ func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
 	browser.Get(path).AssertProp("invoice.number", "2027001")
 }
 
+func TestPaidInvoicesGetTheNumberOfTheYearTheyMoveTo(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	moved := createInvoice(client, &organization, "2026001")
+	written := createInvoice(client, &organization, "2026002")
+	client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	// The invoices page does what the income page does: each year counts its own...
+	path := client.Route("invoices.edit", "invoice", moved.ID)
+	browser.PatchJSON(path, invoiceInput(map[string]any{"number": "2026001", "issued_on": "2027-01-02"})).
+		AssertRedirect(path)
+	client.AssertDatabaseHas("invoices", db.Values{"id": moved.ID, "number": "2027001", "issued_on": "2027-01-02"})
+	client.AssertDatabaseHas("incomes", db.Values{"id": *moved.IncomeID, "received_on": "2027-01-02"})
+
+	// ...unless the user wrote a number of their own.
+	path = client.Route("invoices.edit", "invoice", written.ID)
+	browser.PatchJSON(path, invoiceInput(map[string]any{"number": "FA-7", "issued_on": "2027-01-03"})).
+		AssertRedirect(path)
+	client.AssertDatabaseHas("invoices", db.Values{"id": written.ID, "number": "FA-7", "issued_on": "2027-01-03"})
+
+	// Staying in the same year keeps the number.
+	browser.PatchJSON(path, invoiceInput(map[string]any{"number": "FA-7", "issued_on": "2027-01-04"})).
+		AssertRedirect(path)
+	client.AssertDatabaseHas("invoices", db.Values{"id": written.ID, "number": "FA-7", "issued_on": "2027-01-04"})
+}
+
 func TestProformasChangeWithoutIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

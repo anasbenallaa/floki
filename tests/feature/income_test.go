@@ -119,6 +119,18 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 	client.AssertDatabaseCount("incomes", 2)
 }
 
+func TestIncomeWithoutAnInvoiceIsNotFoundInsteadOfBreaking(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	income := createIncome(client, &organization, "2026-03-10", 100000)
+
+	client.ActingAs(&user).
+		PatchJSON(fmt.Sprintf("/income/%d", income.ID), incomeInput(nil)).
+		AssertNotFound()
+	client.AssertDatabaseHas("incomes", db.Values{"id": income.ID, "amount": 100000})
+}
+
 func TestIncomeIsChecked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

@@ -191,7 +191,14 @@ func FindInvoiceNumbers(ctx context.Context, organization *models.Organization) 
 	return numbers, nil
 }
 
+// nextInvoiceNumber needs a transaction, which it holds the organization's row of until it ends. Two invoices that are
+// numbered at the same time would otherwise count on from the same one, and the second can't be saved.
 func nextInvoiceNumber(ctx context.Context, organizationID int64, year int) (string, error) {
+	_, err := model.Query[models.Organization]().WhereEq("id", organizationID).LockForUpdate().First(ctx)
+	if err != nil {
+		return "", err
+	}
+
 	invoices, err := numberedInvoices(ctx, organizationID)
 
 	return models.NextInvoiceNumber(invoices, false, year), err
