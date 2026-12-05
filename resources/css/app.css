@@ -109,6 +109,12 @@
     }
 }
 
+/* Electricity receipts print as a compact 80 mm ticket. */
+.electricity-receipt {
+    width: 80mm;
+    padding: 6mm;
+}
+
 /* The alerts panel rises out of the bell and sinks back into it. On phones, the bell is above it. */
 #alerts {
     --slide: 32px;
