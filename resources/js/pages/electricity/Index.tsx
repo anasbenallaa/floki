@@ -2,14 +2,7 @@ import { Badge, Card, EmptyState, Link, Table, Text } from '@xco-agency/corex-ui
 
 import { Page } from '@/components/page';
 import { formatDate } from '@/lib/dates';
-import {
-    type ElectricityStatement,
-    formatDH,
-    formatKWh,
-    formatScaled,
-    monthLabel,
-    referenceOf,
-} from '@/lib/electricity';
+import { type ElectricityStatement, formatDH, formatKWh, formatScaled, monthLabel } from '@/lib/electricity';
 
 interface Props {
     statements: ElectricityStatement[];
@@ -50,7 +43,7 @@ export default function Electricity({ statements, account_name }: Props) {
                                                 {monthLabel(statement)}
                                             </span>
                                         </Link>
-                                        <Text color="subdued"> {referenceOf(statement)}</Text>
+                                        <Text color="subdued"> {statement.reference}</Text>
                                     </Table.Cell>
                                     <Table.Cell>
                                         <span className="whitespace-nowrap tabular-nums">

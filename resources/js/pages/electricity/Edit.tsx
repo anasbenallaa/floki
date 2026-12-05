@@ -18,7 +18,6 @@ import {
     type ElectricityStatement,
     formatScaled,
     monthLabel,
-    referenceOf,
     scaledOrText,
 } from '@/lib/electricity';
 import { parseAmount } from '@/lib/money';
@@ -109,7 +108,7 @@ export default function EditElectricity(props: Props) {
 
     return (
         <Page
-            heading={statement ? `${monthLabel(statement)} · ${referenceOf(statement)}` : 'New electricity receipt'}
+            heading={statement ? `${monthLabel(statement)} · ${statement.reference}` : 'New electricity receipt'}
             accessory={
                 statement && (
                     <>

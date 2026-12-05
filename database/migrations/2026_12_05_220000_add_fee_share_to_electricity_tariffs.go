@@ -3,14 +3,16 @@ package migrations
 import (
 	"context"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"app/models"
 )
 
 // addFeeShareToElectricityTariffs puts the 50% fee share on settings that were saved before it existed, and
 // recalculates draft receipts with it. Confirmed receipts keep the amounts they were saved with.
+//
+// It reads the tables with rows of its own, as the models have columns that later migrations add.
 func addFeeShareToElectricityTariffs(ctx context.Context) error {
 	_, err := db.Exec(ctx, `
 		update electricity_settings
@@ -20,44 +22,56 @@ func addFeeShareToElectricityTariffs(ctx context.Context) error {
 		return err
 	}
 
-	drafts, err := model.Query[models.ElectricityStatement]().
-		WhereEq("status", models.DraftElectricity).
-		Get(ctx)
+	type draft struct {
+		ID             int64
+		UserID         int64
+		PreviousIndex  int64
+		CurrentIndex   int64
+		Household      int64
+		PreviousReadOn date.Date
+		ReadOn         date.Date
+		Extras         db.JSON[[]models.ElectricityExtra]
+	}
+
+	drafts, err := db.Select[draft](ctx, `
+		select id, user_id, previous_index, current_index, household, previous_read_on, read_on, extras
+		from electricity_statements
+		where status = 'draft'`)
 	if err != nil {
 		return err
 	}
 
-	for i := range drafts {
-		if err := recalculateDraft(ctx, &drafts[i]); err != nil {
+	for _, d := range drafts {
+		tariff := models.DefaultElectricityTariff()
+		saved, err := db.Select[struct {
+			Tariff db.JSON[models.ElectricityTariff]
+		}](ctx,
+			`select tariff from electricity_settings where user_id = $1`, d.UserID)
+		if err != nil {
+			return err
+		}
+		if len(saved) > 0 {
+			tariff = saved[0].Tariff.V
+		}
+
+		calculation, err := tariff.Calculate(models.ElectricityReading{
+			PreviousIndex:  d.PreviousIndex,
+			CurrentIndex:   d.CurrentIndex,
+			Household:      d.Household,
+			PreviousReadOn: d.PreviousReadOn,
+			ReadOn:         d.ReadOn,
+			Extras:         append([]models.ElectricityExtra{}, d.Extras.V...),
+		})
+		if err != nil {
+			return err
+		}
+
+		_, err = db.Exec(ctx, `update electricity_statements set total = $1, calculation = $2 where id = $3`,
+			calculation.Total, db.NewJSON(calculation), d.ID)
+		if err != nil {
 			return err
 		}
 	}
 
 	return nil
-}
-
-func recalculateDraft(ctx context.Context, statement *models.ElectricityStatement) error {
-	setting, err := model.Query[models.ElectricitySetting]().WhereEq("user_id", statement.UserID).First(ctx)
-	if db.IsNotFound(err) {
-		setting = models.DefaultElectricitySetting()
-	} else if err != nil {
-		return err
-	}
-
-	calculation, err := setting.Tariff.V.Calculate(models.ElectricityReading{
-		PreviousIndex:  statement.PreviousIndex,
-		CurrentIndex:   statement.CurrentIndex,
-		Household:      statement.Household,
-		PreviousReadOn: statement.PreviousReadOn,
-		ReadOn:         statement.ReadOn,
-		Extras:         append([]models.ElectricityExtra{}, statement.Extras.V...),
-	})
-	if err != nil {
-		return err
-	}
-
-	return model.Update(ctx, statement, db.Values{
-		"total":       calculation.Total,
-		"calculation": db.NewJSON(calculation),
-	})
 }

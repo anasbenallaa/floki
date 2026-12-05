@@ -308,3 +308,68 @@ func TestConfirmedElectricityKeepsTheFeesItWasSavedWith(t *testing.T) {
 	browser.PatchJSON(page, electricityInput(nil)).AssertRedirect(page)
 	browser.Get(page).AssertProp("statement.total", 8708)
 }
+
+func TestElectricityReceiptsAreNamedByTheTimeTheyWereMade(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+	// The name is the time on the owner's clock in Morocco, which is plain UTC since 2026-09-20...
+	made := time.Date(2027, 7, 1, 15, 45, 12, 0, time.UTC)
+	client.TravelTo(made)
+
+	browser.PostJSON("/electricity", electricityInput(map[string]any{"confirm": true}))
+	september := latestElectricity(t, client)
+	if want := moroccanReference(t, made); september.Reference != want {
+		t.Errorf("the reference is %s, want %s", september.Reference, want)
+	}
+
+	// The next one is made in the same second, so it gets the second after...
+	browser.PostJSON("/electricity", electricityInput(map[string]any{"month": 10, "current_index": 90_000, "household": 90_000, "read_on": "2026-10-31"}))
+	october := latestElectricity(t, client)
+	if want := moroccanReference(t, made.Add(time.Second)); october.Reference != want {
+		t.Errorf("the second reference is %s, want %s", october.Reference, want)
+	}
+
+	// It stays the same when the receipt is changed later...
+	client.TravelTo(time.Date(2027, 8, 2, 9, 0, 0, 0, time.UTC))
+	page := fmt.Sprintf("/electricity/%d", october.ID)
+	browser.PatchJSON(page, electricityInput(map[string]any{"month": 10, "current_index": 91_000, "household": 91_000, "read_on": "2026-10-31"})).
+		AssertRedirect(page)
+	browser.Get(page).AssertProp("statement.reference", october.Reference)
+	browser.Get("/electricity").AssertProp("statements.1.reference", september.Reference)
+
+	// Another user has their own, which are numbered apart from this one...
+	other := client.Create(factories.User)
+	client.TravelTo(time.Date(2027, 7, 1, 23, 30, 0, 0, time.UTC))
+	client.ActingAs(&other).PostJSON("/electricity", electricityInput(nil))
+	if got, want := latestElectricity(t, client).Reference, moroccanReference(t, time.Date(2027, 7, 1, 23, 30, 0, 0, time.UTC)); got != want {
+		t.Errorf("the reference near midnight is %s, want %s", got, want)
+	}
+}
+
+func TestSearchFindsElectricityReceipts(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+	client.TravelTo(time.Date(2027, 7, 1, 15, 45, 12, 0, time.UTC))
+
+	browser.PostJSON("/electricity", electricityInput(nil))
+	statement := latestElectricity(t, client)
+	stranger := client.Create(factories.User)
+	client.ActingAs(&stranger).PostJSON("/electricity", electricityInput(nil))
+
+	label := "Electricity: " + statement.Reference + ", September 2026"
+	assertFinds(t, browser, "20270701", label)
+	assertFinds(t, browser, "sayda september", label)
+	browser.GetJSON("/search?q=20270701").AssertJSONPath("11.entries.0.url", fmt.Sprintf("/electricity/%d", statement.ID))
+}
+
+// moroccanReference is the clock in Morocco at that moment, written as the reference is.
+func moroccanReference(t *testing.T, at time.Time) string {
+	t.Helper()
+	zone, err := time.LoadLocation("Africa/Casablanca")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at.In(zone).Format("20060102150405")
+}

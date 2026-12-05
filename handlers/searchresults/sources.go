@@ -27,6 +27,7 @@ var sources = []search.Source{
 	search.In("Invoices", invoices),
 	search.In("Expenses", expenseSheets),
 	search.In("Loans", loans),
+	search.In("Electricity", electricityStatements),
 	search.In("Vault", logins),
 	search.In("Uptime", monitors),
 }
@@ -95,6 +96,13 @@ func loans(ctx context.Context) ([]models.Loan, error) {
 	return model.Related[models.Loan](models.CurrentUser(ctx), "loans").
 		OrderByDesc("date").OrderByDesc("id").
 		Get(ctx)
+}
+
+func electricityStatements(ctx context.Context) ([]models.ElectricityStatement, error) {
+	return model.Related[models.ElectricityStatement](models.CurrentUser(ctx), "electricity_statements").
+		Select("id", "year", "month", "reference", "account_name").
+		OrderByDesc("year").OrderByDesc("month").
+		Get[models.ElectricityStatement](ctx)
 }
 
 // logins leaves out the passwords and notes, which only the unlocked vault may read.

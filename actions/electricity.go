@@ -194,3 +194,30 @@ func ConfirmElectricity(ctx context.Context, statement *models.ElectricityStatem
 		statement.ConfirmedAt = new(date.Now(ctx).UTC().Truncate(time.Second))
 	}
 }
+
+// AssignElectricityReference gives a new statement the time that it's made as its reference, in the time zone of the
+// owner. A user who made another one in the same second gets the next second.
+func AssignElectricityReference(ctx context.Context, statement *models.ElectricityStatement) error {
+	zone, err := models.ElectricityLocation()
+	if err != nil {
+		return err
+	}
+
+	at := date.Now(ctx).In(zone)
+	for {
+		reference := models.ElectricityReference(at)
+		taken, err := model.Related[models.ElectricityStatement](models.CurrentUser(ctx), "electricity_statements").
+			WhereEq("reference", reference).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if !taken {
+			statement.Reference = reference
+
+			return nil
+		}
+
+		at = at.Add(time.Second)
+	}
+}

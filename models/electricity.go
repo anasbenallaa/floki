@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+
+	"app/search"
 )
 
 // Electricity counts in Wh, which are thousandths of a kWh, so meter indexes like 84.705 kWh stay exact. Rates are in
@@ -211,8 +213,10 @@ const (
 // ElectricityStatement is the receipt of a month for the sub-meter. It isn't an invoice of the distributor: the
 // household's consumption only chooses the tranche and the TPPAN, and the sub-meter's own consumption is what's billed.
 type ElectricityStatement struct {
-	ID          int64             `json:"id"`
-	UserID      int64             `json:"-"`
+	ID     int64 `json:"id"`
+	UserID int64 `json:"-"`
+	// Reference is the time that the receipt was made, like 20261205164512. It stays the same for good.
+	Reference   string            `json:"reference"`
 	Year        int               `json:"year"`
 	Month       int               `json:"month"`
 	Status      ElectricityStatus `json:"status"`
@@ -265,4 +269,27 @@ func (t *ElectricityTariff) UnmarshalJSON(data []byte) error {
 	}
 
 	return nil
+}
+
+// electricityZone is where the owner is, so a receipt's reference reads like the clock on the wall.
+const electricityZone = "Africa/Casablanca"
+
+// ElectricityLocation is the time zone that the references are written in.
+func ElectricityLocation() (*time.Location, error) {
+	return time.LoadLocation(electricityZone)
+}
+
+// ElectricityReference writes a moment as yyyyMMddHHmmss, in the time zone of the owner.
+func ElectricityReference(at time.Time) string {
+	return at.Format("20060102150405")
+}
+
+// SearchEntries finds a receipt by its reference or its month.
+func (s ElectricityStatement) SearchEntries() []search.Entry {
+	return []search.Entry{{
+		Label:    s.Reference,
+		Detail:   time.Date(s.Year, time.Month(s.Month), 1, 0, 0, 0, 0, time.UTC).Format("January 2006"),
+		Keywords: []string{s.AccountName},
+		URL:      fmt.Sprintf("/electricity/%d", s.ID),
+	}}
 }

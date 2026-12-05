@@ -90,6 +90,8 @@ export interface ElectricityCalculation {
 
 export interface ElectricityStatement {
     id: number;
+    /** The time that the receipt was made, like 20261205164512. */
+    reference: string;
     year: number;
     month: number;
     status: 'draft' | 'confirmed';
@@ -116,11 +118,6 @@ export interface ElectricityChain {
 }
 
 export const electricityCurrency = 'MAD';
-
-/** Like the console names them: ELE-2026-09. */
-export function referenceOf({ year, month }: { year: number; month: number }) {
-    return `ELE-${year}-${String(month).padStart(2, '0')}`;
-}
 
 export function monthLabel({ year, month }: { year: number; month: number }) {
     return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });

@@ -1,7 +1,6 @@
 package electricity
 
 import (
-	"fmt"
 	"time"
 
 	"go.laravel.com/date"
@@ -90,6 +89,9 @@ func Store(r *web.Request) *web.Response {
 	if form.Confirm {
 		actions.ConfirmElectricity(r, &statement)
 	}
+	if err := actions.AssignElectricityReference(r, &statement); err != nil {
+		return web.Fail(err)
+	}
 
 	if err := model.CreateRelated(r, models.CurrentUser(r), "electricity_statements", &statement); err != nil {
 		return web.Fail(err)
@@ -116,7 +118,7 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	head.Merge(r, head.Head{Title: "Electricity " + Reference(statement)})
+	head.Merge(r, head.Head{Title: "Electricity " + statement.Reference})
 
 	return inertia.Render("electricity/Edit", inertia.Props{
 		"statement":   statement,
@@ -181,11 +183,6 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Receipt deleted")
 
 	return web.RedirectRoute("electricity.index")
-}
-
-// Reference is how the console names receipts, like ELE-2026-09.
-func Reference(statement models.ElectricityStatement) string {
-	return fmt.Sprintf("ELE-%d-%02d", statement.Year, statement.Month)
 }
 
 func find(r *web.Request) (models.ElectricityStatement, error) {
