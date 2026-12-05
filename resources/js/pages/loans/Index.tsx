@@ -1,5 +1,4 @@
-import { router } from '@inertiajs/react';
-import { Badge, Button, Card, EmptyState, Link, ProgressBar, Segment, Table, Text } from '@xco-agency/corex-ui';
+import { Badge, Button, Card, EmptyState, Link, ProgressBar, Table, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { AddLoan } from '@/components/loans/add-loan';
@@ -23,16 +22,16 @@ export default function Loans({ type, loans }: Props) {
     const paidBack = loans.filter((loan) => leftOf(loan) === 0);
 
     return (
-        <Page heading="Loans" primaryAction={{ label: `Add ${item}`, onClick: () => setAdding(true) }}>
+        <Page
+            heading="Loans"
+            views={loanTypes.map((view) => ({
+                label: loanLabels[view].list,
+                href: loansUrl(view),
+                active: view === type,
+            }))}
+            primaryAction={{ label: `Add ${item}`, onClick: () => setAdding(true) }}
+        >
             <div className="flex flex-col gap-4">
-                <div className="flex max-sm:flex-col">
-                    <Segment
-                        accessibilityLabel="Type"
-                        options={loanTypes.map((type) => ({ value: type, label: loanLabels[type].list }))}
-                        value={type}
-                        onChange={(type) => router.visit(loansUrl(type))}
-                    />
-                </div>
                 <LoanSummary loans={loans} type={type} />
                 <Card padding={loans.length === 0 ? undefined : 'none'}>
                     {loans.length === 0 ? (
