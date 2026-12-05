@@ -73,11 +73,10 @@ export default function Electricity({ statements, account_name }: Props) {
                                     </Table.Cell>
                                     <Table.Cell>
                                         <div className="flex flex-wrap gap-1">
-                                            {statement.status === 'confirmed' ? (
+                                            {statement.status === 'confirmed' && !statement.paid_on && (
                                                 <Badge tone="info">Confirmed</Badge>
-                                            ) : (
-                                                <Badge>Draft</Badge>
                                             )}
+                                            {statement.status !== 'confirmed' && <Badge>Draft</Badge>}
                                             {statement.paid_on ? (
                                                 <Badge tone="success">Paid {formatDate(statement.paid_on)}</Badge>
                                             ) : (
