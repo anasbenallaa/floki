@@ -51,7 +51,7 @@ export const loanLabels = {
 
 export const loanTypes = ['lent', 'borrowed'] as const;
 
-/** Credits and debts are personal, so only the self-employed expenses count them. */
+/** Loans are personal, so only the self-employed expenses count them. */
 export const loanCurrency = currencies['self-employed'];
 
 export function loansUrl(type: LoanType) {

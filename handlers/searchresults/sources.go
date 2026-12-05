@@ -26,7 +26,7 @@ var sources = []search.Source{
 	search.In("LLC transactions", transactions),
 	search.In("Invoices", invoices),
 	search.In("Expenses", expenseSheets),
-	search.In("Credits and debts", loans),
+	search.In("Loans", loans),
 	search.In("Vault", logins),
 	search.In("Uptime", monitors),
 }

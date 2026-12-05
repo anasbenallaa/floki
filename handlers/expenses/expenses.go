@@ -98,7 +98,7 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("expenses.edit", "organization", organization.Type, "year", year)
 }
 
-// loanExpenses returns what credits and debts add to the expenses of every month in a year.
+// loanExpenses returns what loans add to the expenses of every month in a year.
 func loanExpenses(ctx context.Context, year int) (map[models.LoanType][]int64, error) {
 	loans, err := model.Related[models.Loan](models.CurrentUser(ctx), "loans").With("payments").Get(ctx)
 	if err != nil {

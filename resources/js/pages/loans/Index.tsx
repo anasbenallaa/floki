@@ -23,7 +23,7 @@ export default function Loans({ type, loans }: Props) {
     const paidBack = loans.filter((loan) => leftOf(loan) === 0);
 
     return (
-        <Page heading="Credits and debts" primaryAction={{ label: `Add ${item}`, onClick: () => setAdding(true) }}>
+        <Page heading="Loans" primaryAction={{ label: `Add ${item}`, onClick: () => setAdding(true) }}>
             <div className="flex flex-col gap-4">
                 <div className="flex max-sm:flex-col">
                     <Segment

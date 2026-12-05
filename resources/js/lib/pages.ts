@@ -60,10 +60,10 @@ export const mainPages: AppPage[] = [
         isTopLevel: true,
     },
     {
-        label: 'Credits and debts',
+        label: 'Loans',
         href: '/loans',
         icon: 'money',
-        keywords: ['loans', 'money', 'lent', 'borrowed', 'owed', 'payments', 'personal', 'self-employed'],
+        keywords: ['credits', 'debts', 'money', 'lent', 'borrowed', 'owed', 'payments', 'personal', 'self-employed'],
         isTopLevel: true,
     },
     {

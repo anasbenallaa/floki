@@ -153,10 +153,19 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// A paid invoice that moves to another year gets the next number of that year, as each year counts its own,
+	// unless the user wrote a number...
+	renumber := invoice.Income != nil && form.Number == invoice.Number
+
 	invoice.Number = form.Number
 	invoice.InvoiceDesignID = form.InvoiceDesignID
 
-	if err := actions.UpdateInvoice(r, &invoice, form.InvoiceDetails); err != nil {
+	update := actions.UpdateInvoice
+	if renumber {
+		update = actions.UpdateIncome
+	}
+
+	if err := update(r, &invoice, form.InvoiceDetails); err != nil {
 		return web.Fail(err)
 	}
 
