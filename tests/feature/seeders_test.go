@@ -83,7 +83,7 @@ func TestSeedingAddsTheClientsAndTheirIncome(t *testing.T) {
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 
-	client.Seed("incomes")
+	client.Seed("invoices")
 
 	browser := client.ActingAs(&user)
 	browser.Get("/clients").
@@ -94,31 +94,43 @@ func TestSeedingAddsTheClientsAndTheirIncome(t *testing.T) {
 		AssertPropMissing("clients.2")
 	browser.Get("/invoices").
 		AssertProp("invoices.2.number", "2026001").
+		AssertProp("invoices.2.proforma", false).
 		AssertProp("invoices.2.customer.identifier", "ICE 001234567000089").
-		AssertProp("invoices.2.amount", 1200000).
-		AssertProp("invoices.2.received_on", "2026-01-05").
-		AssertProp("invoices.2.note", "Website").
+		AssertProp("invoices.2.total", 1200000).
+		AssertProp("invoices.2.issued_on", "2026-01-05").
+		AssertProp("invoices.2.lines.1.description", "Hosting, per month").
 		AssertProp("invoices.1.number", "2026002").
 		AssertProp("invoices.1.customer.identifier", "CIN AB123456").
 		AssertProp("invoices.0.number", "2026003").
 		AssertProp("invoices.0.customer.name", "Someone else").
 		AssertProp("invoices.0.client_id", nil).
+		AssertProp("invoices.0.total", 120000).
 		AssertPropMissing("invoices.3")
+	browser.Get("/income/self-employed/2026").
+		AssertProp("books.entries.0.amount", 1200000).
+		AssertProp("books.entries.0.note", "Website, Hosting, per month").
+		AssertProp("books.entries.2.amount", 120000)
 }
 
-func TestSeedingLeavesExistingClientsAndIncomeAlone(t *testing.T) {
+func TestSeedingCorrectsTheInvoicesWithTheSameNumbers(t *testing.T) {
 	client := tests.New(t, seedUser)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
 	sara := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Sara" })
+	wrong := createInvoice(client, &organization, "2026002")
 	createInvoice(client, &organization, "2026007")
 
-	client.Seed("clients", "incomes")
+	client.Seed("clients", "invoices")
+	client.Seed("invoices")
 
 	client.AssertDatabaseCount("clients", 2)
 	client.AssertDatabaseHas("clients", db.Values{"id": sara.ID, "type": sara.Type})
-	client.AssertDatabaseCount("incomes", 1)
-	client.AssertDatabaseCount("invoices", 1)
+	client.AssertDatabaseCount("incomes", 4)
+	client.AssertDatabaseCount("invoices", 4)
+	client.AssertDatabaseHas("invoices", db.Values{"id": wrong.ID, "client_id": sara.ID, "issued_on": "2026-02-10"})
+	client.AssertDatabaseHas("incomes", db.Values{
+		"id": *wrong.IncomeID, "client_id": sara.ID, "amount": 50000, "received_on": "2026-02-10", "note": "Logo",
+	})
 }
 
 func TestTheUserIsSeededWithoutAFileOfData(t *testing.T) {
@@ -131,4 +143,5 @@ func TestTheUserIsSeededWithoutAFileOfData(t *testing.T) {
 	client.AssertDatabaseCount("loans", 0)
 	client.AssertDatabaseCount("clients", 0)
 	client.AssertDatabaseCount("incomes", 0)
+	client.AssertDatabaseCount("invoices", 0)
 }

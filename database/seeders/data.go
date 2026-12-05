@@ -27,15 +27,15 @@ type personalData struct {
 		Year  int                  `json:"year"`
 		Lines []models.ExpenseLine `json:"lines"`
 	} `json:"expenses"`
-	Loans   []models.Loan   `json:"loans"`
-	Clients []models.Client `json:"clients"`
-	Incomes []struct {
+	Loans    []models.Loan   `json:"loans"`
+	Clients  []models.Client `json:"clients"`
+	Invoices []struct {
+		Number string `json:"number"`
 		// Client is the name of a saved client, or of someone who isn't one.
-		Client     string    `json:"client"`
-		Amount     int64     `json:"amount"`
-		ReceivedOn date.Date `json:"received_on"`
-		Note       *string   `json:"note"`
-	} `json:"incomes"`
+		Client   string               `json:"client"`
+		IssuedOn date.Date            `json:"issued_on"`
+		Lines    []models.InvoiceLine `json:"lines"`
+	} `json:"invoices"`
 }
 
 // readData returns no data if there's no file, so the other seeders still run.

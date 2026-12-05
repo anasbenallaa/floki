@@ -20,7 +20,7 @@ export default function Password() {
         <Page heading="Password" inlineSize="small">
             <Card
                 heading="Update password"
-                description="Use a long, random password. Changing it logs you out on your other devices."
+                tooltip="Use a long, random password. Changing it logs you out on your other devices."
             >
                 <EditForm form={form} onSave={save}>
                     <PasswordField

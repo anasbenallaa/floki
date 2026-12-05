@@ -58,11 +58,19 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	if kind == models.LLC {
+		if props["ledger"], err = readLedger(r, int(year)); err != nil {
+			return web.Fail(err)
+		}
+		props["rates"] = inertia.Defer(actions.ExchangeRates)
+	}
+
 	return inertia.Render("income/Show", props)
 }
 
+// Store adds the income with its invoice, which was paid already.
 func Store(r *web.Request) *web.Response {
-	details, err := r.Validate[actions.IncomeDetails]()
+	details, err := r.Validate[actions.InvoiceDetails]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,7 +87,7 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Income added with invoice "+invoice.Number)
 
-	return redirectTo(details.ReceivedOn)
+	return redirectTo(details.IssuedOn)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -88,12 +96,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	details, err := r.Validate[actions.IncomeDetails]()
+	details, err := r.Validate[actions.InvoiceDetails]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := actions.UpdateIncome(r, &income, details); err != nil {
+	invoice := income.Invoice
+	invoice.Income = &income
+
+	if err := actions.UpdateIncome(r, invoice, details); err != nil {
 		return web.Fail(err)
 	}
 
@@ -118,7 +129,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func find(r *web.Request) (models.Income, error) {
-	return model.Related[models.Income](models.CurrentUser(r), "incomes").FromRoute(r, "income")
+	return model.Related[models.Income](models.CurrentUser(r), "incomes").With("invoice").FromRoute(r, "income")
 }
 
 // redirectTo shows the quarter that a day is in.

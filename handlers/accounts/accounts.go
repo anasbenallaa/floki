@@ -106,6 +106,17 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	used, err := model.Query[models.Transaction]().
+		WhereEq("account_id", account.ID).OrWhereEq("to_account_id", account.ID).
+		Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if used {
+		return web.Invalid("account", "Its transactions would be gone from the books. Turn it off instead.")
+	}
+
 	if err := model.Delete(r, &account); err != nil {
 		return web.Fail(err)
 	}

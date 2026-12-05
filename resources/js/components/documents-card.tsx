@@ -23,14 +23,14 @@ export function DocumentsCard({ documents, types }: { documents: Document[]; typ
     const addButton = <Button onClick={() => setAdding(true)}>Add document</Button>;
 
     return (
-        <Card heading="Documents" description="Articles of Organization, EIN letter, filed 5472s and annual reports.">
+        <Card heading="Documents" tooltip="Articles of Organization, EIN letter, filed 5472s and annual reports.">
             {documents.length === 0 ? (
                 <EmptyState heading="No documents yet" action={addButton}>
                     Keep your company's papers here, where only you can open them.
                 </EmptyState>
             ) : (
                 <>
-                    <Table>
+                    <Table variant="list">
                         <Table.HeaderRow>
                             <Table.HeaderCell listSlot="primary">Title</Table.HeaderCell>
                             <Table.HeaderCell listSlot="labeled">Type</Table.HeaderCell>

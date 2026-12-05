@@ -16,17 +16,21 @@ import (
 	"app/handlers/clients"
 	"app/handlers/clientstatuses"
 	"app/handlers/dashboard"
+	"app/handlers/declarationpapers"
 	"app/handlers/declarations"
 	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
 	"app/handlers/expenses"
+	"app/handlers/filings"
 	"app/handlers/incomes"
+	"app/handlers/invoiceconfirmations"
 	"app/handlers/invoicedesigns"
 	"app/handlers/invoiceimages"
 	"app/handlers/invoices"
 	"app/handlers/llc"
 	"app/handlers/loanpayments"
 	"app/handlers/loans"
+	"app/handlers/lockedmonths"
 	"app/handlers/logins"
 	"app/handlers/monitors"
 	"app/handlers/organizationfiles"
@@ -40,6 +44,7 @@ import (
 	"app/handlers/searchresults"
 	"app/handlers/selfemployed"
 	"app/handlers/sessions"
+	"app/handlers/transactions"
 	"app/handlers/unreadalerts"
 	"app/handlers/vaultunlocks"
 	"app/handlers/verification"
@@ -109,8 +114,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Patch("/income/{income}", incomes.Update)
 		route.Delete("/income/{income}", incomes.Destroy)
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
-		route.Put("/income/declarations/{year}/{quarter}", declarations.Update)
+		route.Put("/income/declarations/{year}/{quarter}", declarations.Update).
+			Limits(web.Limits{Uploads: 25 << 20}).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("document-upload"))
+		route.Get("/income/declarations/{year}/{quarter}/{paper}", declarationpapers.Show).
+			Name("declaration-papers.show")
 		route.Delete("/income/declarations/{year}/{quarter}", declarations.Destroy)
+		route.Post("/income/llc/transactions", transactions.Store)
+		route.Patch("/income/llc/transactions/{transaction}", transactions.Update)
+		route.Delete("/income/llc/transactions/{transaction}", transactions.Destroy)
+		route.Put("/income/llc/locked-months/{year}/{month}", lockedmonths.Update)
+		route.Delete("/income/llc/locked-months/{year}/{month}", lockedmonths.Destroy)
+		route.Put("/income/llc/filings/{deadline}/{year}", filings.Update)
+		route.Delete("/income/llc/filings/{deadline}/{year}", filings.Destroy)
 
 		route.Get("/invoices", invoices.Index).Name("invoices.index")
 		route.Get("/invoices/create", invoices.Create)
@@ -118,6 +134,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/invoices/{invoice}", invoices.Edit).Name("invoices.edit")
 		route.Patch("/invoices/{invoice}", invoices.Update)
 		route.Delete("/invoices/{invoice}", invoices.Destroy)
+		route.Post("/invoices/{invoice}/confirmation", invoiceconfirmations.Store)
 
 		route.Get("/expenses", expenses.Index).Name("expenses.index")
 		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")

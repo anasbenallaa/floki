@@ -18,7 +18,7 @@ export default function Profile() {
                     </Banner>
                 )}
                 {user && <ProfilePhoto user={user} />}
-                <Card heading="Profile" description="Update your name and email address.">
+                <Card heading="Profile" tooltip="Update your name and email address.">
                     <EditForm form={form} onSave={() => form.patch('/settings/profile', { preserveScroll: true })}>
                         <TextField
                             label="Name"

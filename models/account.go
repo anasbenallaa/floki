@@ -59,6 +59,21 @@ type Account struct {
 	Organization *Organization `json:"-" model:"belongs_to"`
 }
 
+// BalanceOn is what the account held at the end of a day, or after all of the transactions without one. Those before
+// its opening date are in its opening balance already. Drafts count, as the money moved all the same.
+func (a Account) BalanceOn(transactions []Transaction, day *date.Date) int64 {
+	balance := a.OpeningBalance
+	for _, transaction := range transactions {
+		if a.OpenedOn != nil && transaction.Date.Before(*a.OpenedOn) || day != nil && transaction.Date.After(*day) {
+			continue
+		}
+
+		balance += transaction.ChangeTo(a.ID)
+	}
+
+	return balance
+}
+
 func (a Account) SearchEntries() []search.Entry {
 	entry := search.Entry{
 		Label:  a.Name,

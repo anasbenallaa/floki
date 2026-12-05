@@ -16,7 +16,7 @@ export function SignatureCard({ value, error, onChange }: Props) {
     const saved = useImageURL(typeof value === 'string' ? value : null);
 
     return (
-        <Card heading="Signature" description="The default signature for this organization's documents.">
+        <Card heading="Signature" tooltip="The default signature for this organization's documents.">
             <div className="relative h-44 overflow-hidden rounded-xl border border-neutral-300 bg-white">
                 {saved ? (
                     <img src={saved} alt="Your signature" className="size-full object-contain px-6 py-5" />

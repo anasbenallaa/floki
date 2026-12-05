@@ -38,6 +38,7 @@ type Organization struct {
 	ZipCode       *string          `json:"zip_code"`
 	LogoPath      *string          `json:"logo_path"`
 	SignaturePath *string          `json:"signature_path"`
+	StampPath     *string          `json:"stamp_path"`
 
 	// Self-employed in Morocco. FiscalID is the "identifiant fiscal", or IF.
 	Profession *string `json:"profession"`
@@ -74,6 +75,9 @@ type Organization struct {
 	Incomes        []Income        `json:"-" model:"has_many"`
 	Invoices       []Invoice       `json:"-" model:"has_many"`
 	Declarations   []Declaration   `json:"-" model:"has_many"`
+	Transactions   []Transaction   `json:"-" model:"has_many"`
+	LockedMonths   []LockedMonth   `json:"-" model:"has_many"`
+	Filings        []Filing        `json:"-" model:"has_many"`
 }
 
 // Directory holds all of the organization's files, so they can be found and deleted together.

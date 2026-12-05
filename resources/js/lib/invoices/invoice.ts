@@ -6,6 +6,8 @@ export const currencies = { 'self-employed': 'MAD', llc: 'USD' } as const;
 
 export interface Invoice {
     number: string;
+    /** Until it's paid. */
+    proforma: boolean;
     date: Date;
     dueDate: Date;
     currency: string;
@@ -30,6 +32,7 @@ export function sampleInvoice(organization: OrganizationType, { locale }: Format
 
     return {
         number: isLLC ? 'INV-0001' : `${new Date().getFullYear()}001`,
+        proforma: false,
         date: new Date(),
         dueDate: new Date(Date.now() + 30 * day),
         currency: currencies[organization],
@@ -48,8 +51,12 @@ export function sampleInvoice(organization: OrganizationType, { locale }: Format
     };
 }
 
+/** Rounded to cents as the server does, since quantities can have decimals. */
+export const amountOf = ({ quantity, price }: Invoice['items'][number]) =>
+    Math.round(quantity * Math.round(price * 100)) / 100;
+
 export function subtotalOf({ items }: Invoice) {
-    return items.reduce((sum, { quantity, price }) => sum + quantity * price, 0);
+    return items.reduce((sum, item) => sum + amountOf(item), 0);
 }
 
 export function taxOf(invoice: Invoice) {
@@ -73,6 +80,13 @@ export function formatMoney(
 
     // French has narrow spaces between thousands, which are hard to see in some fonts...
     return formatted.replaceAll('\u202f', '\u00a0');
+}
+
+/** What the paper is called. */
+export function titleOf({ proforma }: Invoice, { locale }: Format) {
+    if (locale.startsWith('fr')) return proforma ? 'Facture proforma' : 'Facture';
+
+    return proforma ? 'Proforma invoice' : 'Invoice';
 }
 
 export function formatDate(date: Date, { locale, dates }: Format) {

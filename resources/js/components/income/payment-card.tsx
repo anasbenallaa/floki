@@ -1,9 +1,9 @@
-import { Banner, Button, Card, InlineStack } from '@xco-agency/corex-ui';
+import { Banner, Button, Card, Icon, InlineStack, Link } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { DeclarationDialog } from '@/components/income/declaration-dialog';
 import { formatDate, today } from '@/lib/dates';
-import { incomeCurrency, type Quarter } from '@/lib/income';
+import { incomeCurrency, papers, paperUrl, type Quarter } from '@/lib/income';
 import { formatAmount, formatMoney } from '@/lib/money';
 
 /** What has to be paid for a quarter, and whether it's declared. */
@@ -38,6 +38,22 @@ export function PaymentCard({ quarter, year }: { quarter: Quarter; year: number 
                       ? `Declare and pay by ${formatDate(due_on)}.`
                       : `Declare by ${formatDate(due_on)}, even without revenue.`}
             </p>
+            {declaration && (
+                <ul className="flex flex-col gap-1.5 text-[13px] leading-5">
+                    {papers.map((paper) => (
+                        <li key={paper.field} className="flex items-center gap-2">
+                            <Icon type="file" tone={declaration[paper.column] ? 'auto' : 'neutral'} />
+                            {declaration[paper.column] ? (
+                                <Link href={paperUrl(year, number, paper)} target="_blank">
+                                    {paper.label}
+                                </Link>
+                            ) : (
+                                <span className="text-neutral-500">No {paper.label.toLowerCase()} yet</span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
             {hasEnded && (
                 <InlineStack>
                     <Button onClick={() => setDialog({ open: true, key: dialog.key + 1 })}>

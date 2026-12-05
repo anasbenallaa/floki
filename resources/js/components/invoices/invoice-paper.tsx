@@ -2,8 +2,8 @@ import '@fontsource-variable/bricolage-grotesque';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { TextIcon } from '@/components/invoices/text-icon';
-import { type BlockSettings, type BlockType, type PaperSettings, paperSizes } from '@/lib/invoices/blocks';
-import { type Format, formatMoney, type Invoice, subtotalOf, taxOf } from '@/lib/invoices/invoice';
+import { type BlockSettings, type BlockType, floats, type PaperSettings, paperSizes } from '@/lib/invoices/blocks';
+import { amountOf, type Format, formatMoney, type Invoice, subtotalOf, taxOf } from '@/lib/invoices/invoice';
 import { type Block, type Layout, type Part, parts } from '@/lib/invoices/layout';
 import { fillSample, type InvoiceOrganization, variable, type VariableGroup } from '@/lib/invoices/variables';
 
@@ -68,29 +68,44 @@ export function InvoicePaper({
         >
             <Pattern {...settings} />
             {parts.map((part) => {
-                const shown = layout[part].filter(({ hidden }) => !hidden);
+                const { first, cells } = cellsOf(layout[part].filter(({ hidden }) => !hidden));
+                const float = (block: Block, left = 0) => (
+                    <div
+                        key={block.id}
+                        data-floating={block.id}
+                        data-turns
+                        style={{ left, transform: turn(block.settings as BlockSettings<'stamp'>) }}
+                        className="absolute top-0 z-1"
+                    >
+                        {frame(block, renderBox(block, context))}
+                    </div>
+                );
 
                 return (
                     <div
                         key={part}
+                        data-part={part}
                         style={{
                             columnGap: settings.columnGap,
                             rowGap: settings.rowGap,
                             paddingInline: settings.margin,
                             ...band(part, settings),
                         }}
-                        className={`grid grid-cols-12 content-start ${part === 'body' ? 'grow' : ''} ${shown.length === 0 && part !== 'body' ? 'hidden' : ''}`}
+                        className={`relative grid grid-cols-12 content-start ${part === 'body' ? 'grow' : ''} ${cells.length + first.length === 0 && part !== 'body' ? 'hidden' : ''}`}
                     >
-                        {shown.map((block) => {
+                        {first.map((block) => float(block, settings.margin))}
+                        {cells.map(({ block, floating }) => {
                             const { width, atEnd } = block.settings as BlockSettings<'text'>;
 
                             return (
                                 <div
                                     key={block.id}
+                                    data-block={block.id}
                                     style={{ gridColumn: atEnd ? `span ${width} / -1` : `span ${width}` }}
-                                    className="min-w-0"
+                                    className="relative min-w-0"
                                 >
                                     {frame(block, renderBox(block, context))}
+                                    {floating.map((block) => float(block))}
                                 </div>
                             );
                         })}
@@ -99,6 +114,23 @@ export function InvoicePaper({
             })}
         </div>
     );
+}
+
+/** Puts each floating block with the one before it, or first in the part when there's none. */
+function cellsOf(blocks: Block[]) {
+    const first: Block[] = [];
+    const cells: { block: Block; floating: Block[] }[] = [];
+
+    for (const block of blocks) {
+        if (!floats(block.type)) cells.push({ block, floating: [] });
+        else (cells.at(-1)?.floating ?? first).push(block);
+    }
+
+    return { first, cells };
+}
+
+function turn({ x, y, rotate }: { x: number; y: number; rotate: number }) {
+    return x || y || rotate ? `translate(${x}px, ${y}px) rotate(${rotate}deg)` : undefined;
 }
 
 /** Lies between the color of the paper and the blocks, which its opacity leaves alone. */
@@ -218,7 +250,7 @@ const renderers: Renderers = {
                 hidden: !showQuantity,
             },
             { heading: settings.price, value: ({ price }) => money(price), hidden: !showPrice },
-            { heading: settings.amount, value: ({ quantity, price }) => money(quantity * price) },
+            { heading: settings.amount, value: (item) => money(amountOf(item)) },
         ];
         const columns = all.filter(({ hidden }) => !hidden);
 
@@ -336,8 +368,10 @@ const renderers: Renderers = {
             <div style={{ justifyContent: justify[settings.align], height: settings.height }} className="flex">
                 {organization.signature_path && (
                     <img
+                        data-turns
                         src={`/${organization.signature_path}`}
                         alt="Signature"
+                        style={{ transform: turn(settings) }}
                         className="h-full max-w-full object-contain"
                     />
                 )}
@@ -352,6 +386,11 @@ const renderers: Renderers = {
             </div>
         );
     },
+
+    stamp: ({ height }, { organization }) =>
+        organization.stamp_path && (
+            <img src={`/${organization.stamp_path}`} alt="Stamp" style={{ height }} className="block w-auto max-w-none" />
+        ),
 
     divider: ({ thickness, line, color }) => (
         <div style={{ borderTop: `${thickness}px ${line} ${colorOf(color) ?? 'currentColor'}` }} />

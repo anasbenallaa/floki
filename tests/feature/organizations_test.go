@@ -96,29 +96,29 @@ func TestOrganizationDetailsAreChecked(t *testing.T) {
 	client.AssertDatabaseCount("organizations", 0)
 }
 
-func TestOrganizationsKeepALogoAndASignature(t *testing.T) {
+func TestOrganizationsKeepTheirImages(t *testing.T) {
 	for _, path := range []string{"/settings/self-employed", "/settings/llc"} {
 		t.Run(path, func(t *testing.T) {
 			client := tests.New(t, laraveltest.FakeDisk())
 			user := client.Create(factories.User)
 			disk := client.Disk("local")
 
-			saveImages(t, client, &user, path, nil, "logo", "signature")
+			saveImages(t, client, &user, path, nil, "logo", "signature", "stamp")
 			first := onlyOrganization(t, client)
-			disk.AssertExists(*first.LogoPath).AssertExists(*first.SignaturePath)
+			disk.AssertExists(*first.LogoPath).AssertExists(*first.SignaturePath).AssertExists(*first.StampPath)
 
 			saveImages(t, client, &user, path, nil, "signature")
 			second := onlyOrganization(t, client)
 			disk.AssertExists(*first.LogoPath).AssertExists(*second.SignaturePath).AssertMissing(*first.SignaturePath)
 
-			saveImages(t, client, &user, path, url.Values{"remove_signature": {"1"}, "remove_logo": {"0"}})
-			disk.AssertExists(*first.LogoPath).AssertMissing(*second.SignaturePath)
-			client.AssertDatabaseHas("organizations", db.Values{"logo_path": *first.LogoPath, "signature_path": nil})
+			saveImages(t, client, &user, path, url.Values{"remove_signature": {"1"}, "remove_stamp": {"1"}, "remove_logo": {"0"}})
+			disk.AssertExists(*first.LogoPath).AssertMissing(*second.SignaturePath).AssertMissing(*first.StampPath)
+			client.AssertDatabaseHas("organizations", db.Values{"logo_path": *first.LogoPath, "signature_path": nil, "stamp_path": nil})
 		})
 	}
 }
 
-func TestLogosAndSignaturesMustBeImages(t *testing.T) {
+func TestOrganizationImagesMustBeImages(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
 	script := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>`)
@@ -127,8 +127,9 @@ func TestLogosAndSignaturesMustBeImages(t *testing.T) {
 		Upload("/settings/llc", url.Values{"_method": {"PATCH"}, "name": {"Example LLC"}},
 			webtest.File{Field: "logo", Name: "logo.svg", Content: script},
 			webtest.File{Field: "signature", Name: "signature.png", Content: script},
+			webtest.File{Field: "stamp", Name: "stamp.svg", Content: script},
 		).
-		AssertInvalid("logo", "signature")
+		AssertInvalid("logo", "signature", "stamp")
 	client.AssertDatabaseCount("organizations", 0)
 }
 

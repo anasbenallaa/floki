@@ -34,7 +34,7 @@ export function ProfilePhoto({ user }: { user: User }) {
     }
 
     return (
-        <Card heading="Photo" description="Shown next to your name in the sidebar.">
+        <Card heading="Photo" tooltip="Shown next to your name in the sidebar.">
             <InlineStack gap="base" alignItems="center">
                 <DropZone
                     ref={dropZone}

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -15,8 +16,11 @@ import (
 	"app/models"
 )
 
+// SaveDeclaration keeps the papers that were saved before, unless it has new ones.
 type SaveDeclaration struct {
-	DeclaredOn date.Date `json:"declared_on"`
+	DeclaredOn    date.Date   `json:"declared_on"`
+	Proof         *web.Upload `json:"proof"`
+	PaymentNotice *web.Upload `json:"payment_notice"`
 }
 
 func (f *SaveDeclaration) Rules(r *web.Request) (validation.Rules, error) {
@@ -30,6 +34,8 @@ func (f *SaveDeclaration) Rules(r *web.Request) (validation.Rules, error) {
 			rule.Required,
 			rule.Message(rule.After(quarter.EndsOn), "The quarter only ends on "+quarter.EndsOn.Format("Jan 2, 2006")+"."),
 			rule.Message(rule.BeforeOrEqual(actions.LatestDay(r)), "This day is still to come.")).Label("date"),
+		rule.Field(&f.Proof, rule.Mimes("pdf", "jpg", "png", "webp"), rule.Max(10240)).Label("declaration"),
+		rule.Field(&f.PaymentNotice, rule.Mimes("pdf", "jpg", "png", "webp"), rule.Max(10240)).Label("payment notice"),
 	), nil
 }
 
@@ -57,14 +63,45 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	previous, err := declarationOf(r, &organization, year, quarter)
+	if err != nil && !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+
+	values := db.Values{"revenue": revenue, "declared_on": form.DeclaredOn}
+	var replaced []*string
+
+	papers := []struct {
+		column   string
+		upload   *web.Upload
+		previous *string
+	}{
+		{"proof_path", form.Proof, previous.ProofPath},
+		{"payment_notice_path", form.PaymentNotice, previous.PaymentNoticePath},
+	}
+	for _, paper := range papers {
+		if paper.upload == nil {
+			continue
+		}
+
+		path, err := paper.upload.Store(r, storage.From(r), organization.Directory()+"/declarations")
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		values[paper.column] = path
+		replaced = append(replaced, paper.previous)
+	}
+
 	_, _, err = model.UpdateOrCreate[models.Declaration](r,
 		db.Values{"organization_id": organization.ID, "year": year, "quarter": quarter.Number},
-		db.Values{"revenue": revenue, "declared_on": form.DeclaredOn},
+		values,
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
 
+	deletePapers(r, replaced...)
 	inertia.Flash(r, "toast", "Declaration saved")
 
 	return redirectTo(year, quarter)
@@ -81,14 +118,16 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	_, err = model.Related[models.Declaration](&organization, "declarations").
-		WhereEq("year", year).
-		WhereEq("quarter", quarter.Number).
-		Delete(r)
+	declaration, err := declarationOf(r, &organization, year, quarter)
 	if err != nil {
 		return web.Fail(err)
 	}
 
+	if err := model.Delete(r, &declaration); err != nil {
+		return web.Fail(err)
+	}
+
+	deletePapers(r, declaration.ProofPath, declaration.PaymentNoticePath)
 	inertia.Flash(r, "toast", "Declaration removed")
 
 	return redirectTo(year, quarter)
@@ -111,6 +150,26 @@ func find(r *web.Request) (year int, quarter models.Quarter, err error) {
 	}
 
 	return int(y), models.NewQuarter(int(y), int(number), 0), nil
+}
+
+func declarationOf(r *web.Request, organization *models.Organization, year int, quarter models.Quarter) (models.Declaration, error) {
+	return model.Related[models.Declaration](organization, "declarations").
+		WhereEq("year", year).
+		WhereEq("quarter", quarter.Number).
+		First(r)
+}
+
+// deletePapers runs once the declaration has changed, so a leftover file isn't worth failing for...
+func deletePapers(r *web.Request, paths ...*string) {
+	for _, path := range paths {
+		if path == nil {
+			continue
+		}
+
+		if err := storage.Delete(r, *path); err != nil {
+			r.Report(err)
+		}
+	}
 }
 
 func redirectTo(year int, quarter models.Quarter) *web.Response {

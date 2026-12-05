@@ -2,7 +2,8 @@ import { useForm } from '@inertiajs/react';
 import { Modal } from '@xco-agency/corex-ui';
 
 import { Form } from '@/components/form';
-import { IncomeFields } from '@/components/income/income-fields';
+import { DetailsFields } from '@/components/invoices/details-fields';
+import { LinesField } from '@/components/invoices/lines-field';
 import type { Income, IncomeClient } from '@/lib/income';
 import { type IncomeData, incomeData, incomeInput, newIncomeData } from '@/lib/income-form';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
@@ -16,10 +17,15 @@ interface Props {
     onDelete: (income: Income) => void;
 }
 
+/** Income is the same as its invoice, which was paid already. */
 export function IncomeDialog({ of, clients, open, onClose, onDelete }: Props) {
     const income = typeof of === 'string' ? undefined : of;
     const firstField = useDialogFocus(open);
-    const form = useForm<IncomeData>(typeof of === 'string' ? newIncomeData(of) : incomeData(of));
+    const form = useForm<IncomeData>(
+        income
+            ? incomeData({ ...income, issued_on: income.received_on, lines: income.invoice.lines })
+            : newIncomeData(of as string),
+    );
 
     function submit() {
         form.transform(incomeInput);
@@ -41,13 +47,19 @@ export function IncomeDialog({ of, clients, open, onClose, onDelete }: Props) {
             ]}
         >
             <Form processing={form.processing} onSubmit={submit}>
-                <IncomeFields
+                <DetailsFields
                     // The list of clients opens with the focus, which would be in the way of other changes...
                     clientRef={income ? undefined : firstField}
-                    amountRef={income ? firstField : undefined}
                     clients={clients}
                     data={form.data}
+                    dateLabel="Received on"
                     onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))}
+                    errors={form.errors}
+                />
+                <LinesField
+                    priceRef={income ? firstField : undefined}
+                    lines={form.data.lines}
+                    onChange={(lines) => form.setData('lines', lines)}
                     errors={form.errors}
                 />
             </Form>

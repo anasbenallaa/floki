@@ -29,7 +29,7 @@ export default function Passkeys({ passkeys }: { passkeys: Passkey[] }) {
             )}
             <Card
                 heading="Your passkeys"
-                description="Log in with your fingerprint, face or screen lock instead of your password."
+                tooltip="Log in with your fingerprint, face or screen lock instead of your password."
             >
                 {passkeys.length === 0 ? (
                     <EmptyState heading="No passkeys yet">Add one to log in without typing your password.</EmptyState>

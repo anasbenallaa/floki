@@ -1,8 +1,8 @@
 import type { ToneType } from '@xco-agency/corex-ui';
 
 import { today } from '@/lib/dates';
-import { months } from '@/lib/expenses';
 import { currencies } from '@/lib/invoices/invoice';
+import type { InvoiceLine } from '@/lib/invoices/lines';
 import { sum } from '@/lib/money';
 
 /** Money that a client paid. */
@@ -15,9 +15,9 @@ export interface Income {
     amount: number;
     tax: number;
     received_on: string;
-    /** What it was for. */
+    /** What its invoice is for. */
     note: string | null;
-    invoice: { id: number; number: string };
+    invoice: { id: number; number: string; lines: InvoiceLine[] };
 }
 
 /** What three months bring in and cost, in cents. */
@@ -35,8 +35,26 @@ export interface Quarter {
     /** The last day to declare and pay. */
     due_on: string;
     /** With the revenue that was declared, as the income may have changed since. */
-    declaration: { revenue: number; declared_on: string } | null;
+    declaration: Declaration | null;
 }
+
+interface Declaration {
+    revenue: number;
+    declared_on: string;
+    proof_path: string | null;
+    payment_notice_path: string | null;
+}
+
+/** The files from the website of the state that can be kept with a declaration. */
+export const papers = [
+    { field: 'proof', column: 'proof_path', label: 'Declaration', slug: 'proof' },
+    { field: 'payment_notice', column: 'payment_notice_path', label: 'Payment notice', slug: 'payment-notice' },
+] as const;
+
+export type Paper = (typeof papers)[number];
+
+export const paperUrl = (year: number, quarter: number, { slug }: Paper) =>
+    `/income/declarations/${year}/${quarter}/${slug}`;
 
 export interface IncomeClient {
     id: number;
@@ -69,13 +87,6 @@ export const incomeCurrency = currencies['self-employed'];
 /** The months of a quarter, where January is 0. */
 export function monthsOf({ number }: Quarter) {
     return [3, 2, 1].map((fromEnd) => number * 3 - fromEnd);
-}
-
-/** Writes the months of a quarter like Jan – Mar. */
-export function formatMonths(quarter: Quarter) {
-    const [first, , last] = monthsOf(quarter).map((month) => months[month].slice(0, 3));
-
-    return `${first} – ${last}`;
 }
 
 export function monthOf({ received_on }: Income) {

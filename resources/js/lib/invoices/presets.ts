@@ -18,7 +18,8 @@ const companyDetails: Record<OrganizationType, string> = {
 };
 
 const customerDetails = '{{customer.name}}\n{{customer.address}}\n{{customer.email}}';
-const invoiceDetails = 'Invoice {{invoice.number}}\nIssued {{invoice.date}}\nDue {{invoice.due_date}}';
+const invoiceDetails = '{{invoice.title}} {{invoice.number}}\nIssued {{invoice.date}}\nDue {{invoice.due_date}}';
+const invoiceTitle = '{{invoice.title}}';
 const paymentDetails = 'Write how you want to be paid, like your bank and account number.';
 const anyText = 'Write something here.';
 
@@ -61,11 +62,20 @@ export const presetsFor = (organization: OrganizationType): { heading: string; p
             },
         ],
     },
-    { heading: 'Invoice', presets: [basic('items'), basic('totals'), basic('signature')] },
+    {
+        heading: 'Invoice',
+        presets: [
+            basic('items'),
+            basic('totals'),
+            basic('signature'),
+            // Only the self-employed have a stamp in their settings...
+            ...(organization === 'self-employed' ? [basic('stamp')] : []),
+        ],
+    },
     {
         heading: 'Basic',
         presets: [
-            { label: 'Title', icon: 'text-title', type: 'text', settings: title('Invoice') },
+            { label: 'Title', icon: 'text-title', type: 'text', settings: title(invoiceTitle) },
             { ...basic('text'), settings: { text: anyText } },
             basic('logo'),
             basic('divider'),
@@ -135,7 +145,7 @@ const styles: Style[] = [
                             width: '8',
                         }),
                         createBlock('text', {
-                            heading: 'Facture',
+                            heading: invoiceTitle,
                             headingSize: 38,
                             headingWeight: '700',
                             headingUppercase: true,
@@ -255,7 +265,7 @@ const styles: Style[] = [
             design(organization, {}, [
                 [
                     createBlock('logo', { width: '6' }),
-                    createBlock('text', title('Invoice', { width: '6', align: 'right', color: 'accent' })),
+                    createBlock('text', title(invoiceTitle, { width: '6', align: 'right', color: 'accent' })),
                 ],
                 [
                     createBlock('text', {
@@ -289,7 +299,7 @@ const styles: Style[] = [
 
             return design(organization, { accent: '#1d4ed8', rowGap: 32 }, [
                 [
-                    createBlock('text', title('Invoice', { size: 44, color: 'accent', width: '8' })),
+                    createBlock('text', title(invoiceTitle, { size: 44, color: 'accent', width: '8' })),
                     createBlock('logo', { width: '4', align: 'right' }),
                 ],
                 [
@@ -367,7 +377,7 @@ const styles: Style[] = [
         name: 'Blank',
         create: (organization) =>
             design(organization, {}, [
-                [createBlock('text', title('Invoice'))],
+                [createBlock('text', title(invoiceTitle))],
                 [createBlock('items'), createBlock('totals')],
                 [],
             ]),

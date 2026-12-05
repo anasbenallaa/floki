@@ -65,8 +65,14 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                                 <Table.Row key={income.id} onClick={() => onEdit(income)}>
                                     <Table.Cell>
                                         <span className="font-medium text-neutral-950">{income.name}</span>
+                                        {/* Without a width of its own, it doesn't make the table wider than the card... */}
                                         {income.note && (
-                                            <span className="block font-normal text-neutral-500">{income.note}</span>
+                                            <span
+                                                title={income.note}
+                                                className="block w-0 min-w-full truncate font-normal text-neutral-500"
+                                            >
+                                                {income.note}
+                                            </span>
                                         )}
                                     </Table.Cell>
                                     <Table.Cell>{formatDate(income.received_on)}</Table.Cell>

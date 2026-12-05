@@ -20,12 +20,15 @@ type OrganizationImages struct {
 	RemoveLogo      bool        `json:"remove_logo"`
 	Signature       *web.Upload `json:"signature"`
 	RemoveSignature bool        `json:"remove_signature"`
+	Stamp           *web.Upload `json:"stamp"`
+	RemoveStamp     bool        `json:"remove_stamp"`
 }
 
 func (f *OrganizationImages) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Logo, rule.Image, rule.Max(2048)),
 		rule.Field(&f.Signature, rule.Mimes("png"), rule.Max(2048)),
+		rule.Field(&f.Stamp, rule.Image, rule.Max(2048)),
 	)
 }
 
@@ -70,6 +73,10 @@ func UpdateOrganization(ctx context.Context, organization *models.Organization, 
 	}
 
 	if err := replace("signature_path", organization.SignaturePath, images.Signature, images.RemoveSignature); err != nil {
+		return err
+	}
+
+	if err := replace("stamp_path", organization.StampPath, images.Stamp, images.RemoveStamp); err != nil {
 		return err
 	}
 

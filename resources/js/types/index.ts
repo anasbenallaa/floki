@@ -16,6 +16,7 @@ export interface Organization {
     zip_code: string | null;
     logo_path: string | null;
     signature_path: string | null;
+    stamp_path: string | null;
     profession: string | null;
     ice: string | null;
     fiscal_id: string | null;

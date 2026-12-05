@@ -2,24 +2,35 @@ package models
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 
 	"app/search"
 )
 
-// Invoice is for income, which has its client, date and amount. It's added together with it.
+// Invoice starts as a proforma, which becomes an invoice once the client pays it. Then it has its income, which has
+// its client, day and total.
 type Invoice struct {
 	ID             int64 `json:"id"`
 	OrganizationID int64 `json:"-"`
-	IncomeID       int64 `json:"-"`
+	// IncomeID is only for invoices that were paid.
+	IncomeID *int64 `json:"-"`
+	ClientID *int64 `json:"client_id"`
+	// ClientName is only for someone who isn't saved as a client.
+	ClientName *string `json:"client_name"`
 	// InvoiceDesignID is only for another design than the default one.
-	InvoiceDesignID *int64 `json:"invoice_design_id"`
-	Number          string `json:"number"`
+	InvoiceDesignID *int64                 `json:"invoice_design_id"`
+	Number          string                 `json:"number"`
+	IssuedOn        date.Date              `json:"issued_on"`
+	Lines           db.JSON[[]InvoiceLine] `json:"lines"`
 	// SavedCustomer is only for a client who was deleted since.
 	SavedCustomer *db.JSON[Customer] `json:"-"`
 	CreatedAt     time.Time          `json:"created_at"`
@@ -27,7 +38,65 @@ type Invoice struct {
 
 	Organization  *Organization  `json:"-" model:"belongs_to"`
 	Income        *Income        `json:"-" model:"belongs_to"`
+	Client        *Client        `json:"-" model:"belongs_to"`
 	InvoiceDesign *InvoiceDesign `json:"-" model:"belongs_to"`
+}
+
+// InvoiceLine is a service on an invoice.
+type InvoiceLine struct {
+	Description string `json:"description"`
+	// Quantity may have decimals, like for half a day.
+	Quantity float64 `json:"quantity"`
+	// Price is in cents, for one.
+	Price int64 `json:"price"`
+}
+
+// MaxPrice keeps a full invoice below MaxAmount.
+const MaxPrice = 100_000_000_000
+
+func (l *InvoiceLine) Rules() validation.Rules {
+	return validation.For(l,
+		rule.Field(&l.Description, rule.Required, rule.Max(255)),
+		rule.Field(&l.Quantity, rule.Required, rule.Between(0.01, 100_000.0), rule.DecimalBetween(0, 2)),
+		rule.Field(&l.Price, rule.Required, rule.Message(rule.Between(1, MaxPrice), "Write a price above zero.")),
+	)
+}
+
+// Amount is in cents, which are rounded when the quantity has decimals.
+func (l InvoiceLine) Amount() int64 {
+	return int64(math.Round(l.Quantity * float64(l.Price)))
+}
+
+// TotalOf is in cents.
+func TotalOf(lines []InvoiceLine) (total int64) {
+	for _, line := range lines {
+		total += line.Amount()
+	}
+
+	return total
+}
+
+func (i Invoice) IsProforma() bool {
+	return i.IncomeID == nil
+}
+
+func (i Invoice) Total() int64 {
+	return TotalOf(i.Lines.V)
+}
+
+// Summary says what the invoice is for, short enough for its income.
+func (i Invoice) Summary() string {
+	descriptions := make([]string, len(i.Lines.V))
+	for n, line := range i.Lines.V {
+		descriptions[n] = line.Description
+	}
+
+	summary := []rune(strings.Join(descriptions, ", "))
+	if len(summary) > 255 {
+		return string(summary[:254]) + "…"
+	}
+
+	return string(summary)
 }
 
 // Customer is who an invoice is for.
@@ -41,40 +110,56 @@ type Customer struct {
 	Email   string `json:"email"`
 }
 
-// Customer needs the income to be loaded with its client.
-func (i Invoice) Customer() Customer {
-	name := i.Income.Name()
-
-	if i.Income.Client != nil {
-		return i.Income.Client.Customer()
+// Name is who the invoice is for, and needs the client to be loaded.
+func (i Invoice) Name() string {
+	if i.Client != nil {
+		return i.Client.Name
 	}
-	if i.SavedCustomer != nil && i.SavedCustomer.V.Name == name {
+
+	return text(i.ClientName)
+}
+
+// Customer needs the client to be loaded.
+func (i Invoice) Customer() Customer {
+	if i.Client != nil {
+		return i.Client.Customer()
+	}
+	if i.SavedCustomer != nil && i.SavedCustomer.V.Name == i.Name() {
 		return i.SavedCustomer.V
 	}
 
-	return Customer{Name: name}
+	return Customer{Name: i.Name()}
 }
 
-// SearchEntries needs the income to be loaded with its client.
+// SearchEntries needs the client to be loaded.
 func (i Invoice) SearchEntries() []search.Entry {
+	keywords := []string{i.Summary()}
+	if i.IsProforma() {
+		keywords = append(keywords, "proforma")
+	}
+
 	return []search.Entry{{
 		Label:    i.Number,
-		Detail:   i.Income.Name() + ", " + i.Income.ReceivedOn.Format("Jan 2, 2006"),
-		Keywords: []string{text(i.Income.Note)},
+		Detail:   i.Name() + ", " + i.IssuedOn.Format("Jan 2, 2006"),
+		Keywords: keywords,
 		URL:      fmt.Sprintf("/invoices/%d", i.ID),
 	}}
 }
 
-// NextInvoiceNumber counts on from the last invoice of the year, so it follows the ones that the user writes. It needs
-// all invoices of the organization in the order they were added, with their income.
-func NextInvoiceNumber(invoices []Invoice, year int) string {
+// NextInvoiceNumber counts on from the last number of the year that invoices of the same kind have, so it follows the
+// ones that the user writes. Proformas have numbers of their own, so a proforma that isn't paid leaves no gap between
+// invoices. It needs all invoices of the organization in the order they were added.
+func NextInvoiceNumber(invoices []Invoice, proforma bool, year int) string {
 	taken := map[string]bool{}
 	last := fmt.Sprintf("%d000", year)
+	if proforma {
+		last = "PF" + last
+	}
 
 	for _, invoice := range invoices {
 		taken[invoice.Number] = true
 
-		if invoice.Income.ReceivedOn.Year == year && lastDigits.MatchString(invoice.Number) {
+		if invoice.IsProforma() == proforma && invoice.IssuedOn.Year == year && lastDigits.MatchString(invoice.Number) {
 			last = invoice.Number
 		}
 	}

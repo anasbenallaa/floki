@@ -176,8 +176,12 @@ func Destroy(r *web.Request) *web.Response {
 	err = db.Transaction(r, func(ctx context.Context) error {
 		// What they paid stays, with their name, and so do their details on the invoices...
 		_, err := model.Query[models.Invoice]().
-			WhereRelationEq("income", "client_id", client.ID).
-			Update(ctx, db.Values{"saved_customer": db.NewJSON(client.Customer())})
+			WhereEq("client_id", client.ID).
+			Update(ctx, db.Values{
+				"client_id":      nil,
+				"client_name":    client.Name,
+				"saved_customer": db.NewJSON(client.Customer()),
+			})
 		if err != nil {
 			return err
 		}

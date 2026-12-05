@@ -1,36 +1,33 @@
-import { parseAmount } from '@/lib/money';
+import { type InvoiceLine, type LineData, lineData, lineInput, newLine } from '@/lib/invoices/lines';
 
-/** What is typed about income. */
+/** What is typed about income, which its invoice says too. */
 export interface IncomeData {
     /** The ID of a client, or the name of someone who isn't saved as one. */
     client: string;
-    amount: string;
-    received_on: string;
-    note: string;
+    issued_on: string;
+    lines: LineData[];
 }
 
 interface SavedIncome {
     client_id: number | null;
     name: string;
-    amount: number;
-    received_on: string;
-    note: string | null;
+    issued_on: string;
+    lines: InvoiceLine[];
 }
 
-export const newIncomeData = (day: string): IncomeData => ({ client: '', amount: '', received_on: day, note: '' });
+export const newIncomeData = (day: string): IncomeData => ({ client: '', issued_on: day, lines: [newLine()] });
 
-export const incomeData = ({ client_id, name, amount, received_on, note }: SavedIncome): IncomeData => ({
+export const incomeData = ({ client_id, name, issued_on, lines }: SavedIncome): IncomeData => ({
     client: client_id ? String(client_id) : named(name),
-    amount: String(amount / 100),
-    received_on,
-    note: note ?? '',
+    issued_on,
+    lines: lines.map(lineData),
 });
 
 /** What the server gets instead. */
-export function incomeInput<Data extends IncomeData>({ client, amount, ...data }: Data) {
+export function incomeInput<Data extends IncomeData>({ client, lines, ...data }: Data) {
     const name = nameIn(client);
 
-    return { ...data, client_id: name === undefined ? client : null, client_name: name, amount: parseAmount(amount) };
+    return { ...data, client_id: name === undefined ? client : null, client_name: name, lines: lines.map(lineInput) };
 }
 
 export const named = (name: string) => `name:${name}`;

@@ -20,6 +20,8 @@ interface PageLink {
 
 interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'> {
     heading: string;
+    /** Beside the heading, like a badge with the status. */
+    accessory?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
     views?: { label: string; href: string }[];
     primaryAction?: PageAction;
@@ -29,7 +31,7 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
 }
 
 /** A page with a header that stays at the top, unlike the one of Corex, which only shows the heading after scrolling. */
-export function Page({ heading, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
+export function Page({ heading, accessory, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
     const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed);
@@ -42,6 +44,7 @@ export function Page({ heading, views = [], primaryAction, secondaryActions = []
                     <div className="flex min-w-0 items-center gap-2">
                         {listed && <Icon source={listed.icon} />}
                         <h1 className="truncate font-medium">{heading}</h1>
+                        {accessory}
                     </div>
                     <Views views={views} path={path} />
                 </div>

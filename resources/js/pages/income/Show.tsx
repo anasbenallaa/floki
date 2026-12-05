@@ -1,4 +1,3 @@
-import { Card, EmptyState } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { DeleteIncome } from '@/components/income/delete-income';
@@ -6,76 +5,124 @@ import { IncomeDialog } from '@/components/income/income-dialog';
 import { IncomeStats } from '@/components/income/income-stats';
 import { SelfEmployedIncome } from '@/components/income/self-employed-income';
 import { Page } from '@/components/page';
+import { DeleteTransaction } from '@/components/transactions/delete-transaction';
+import { LedgerStats } from '@/components/transactions/ledger-stats';
+import { LLCIncome } from '@/components/transactions/llc-income';
+import { TransactionDialog } from '@/components/transactions/transaction-dialog';
 import { YearBar } from '@/components/year-bar';
+import type { Rates } from '@/lib/accounts';
 import { today } from '@/lib/dates';
 import { type Books, type Income, newDayIn } from '@/lib/income';
 import type { OrganizationType } from '@/lib/invoices/invoice';
 import { organizationViews } from '@/lib/organizations';
+import { firstDayOf, lastDayOf, type Ledger, monthsOfQuarter, type Transaction } from '@/lib/transactions';
 
 interface Props {
     organization: OrganizationType;
     year: number;
     firstYear: number;
     lastYear: number;
-    /** Only self-employed income is kept for now. */
+    /** The self-employed income. */
     books?: Books;
+    /** The transactions of the LLC. */
+    ledger?: Ledger;
+    rates?: Rates;
 }
 
-export default function ShowIncome({ organization, year, firstYear, lastYear, books }: Props) {
-    const [dialog, setDialog] = useState<{ of: Income | string; open: boolean; key: number }>({
+export default function ShowIncome({ ledger, books, ...props }: Props) {
+    return ledger ? <LLCPage ledger={ledger} {...props} /> : <SelfEmployedPage books={books!} {...props} />;
+}
+
+/** What's open in a dialog: something to change, or the day of something new. */
+function useDialog<Item>() {
+    const [dialog, setDialog] = useState<{ of: Item | string; open: boolean; key: number }>({
         of: today(),
         open: false,
         key: 0,
     });
+
+    return {
+        ...dialog,
+        show: (of: Item | string) => setDialog({ of, open: true, key: dialog.key + 1 }),
+        close: () => setDialog({ ...dialog, open: false }),
+    };
+}
+
+function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Props & { books: Books }) {
+    const dialog = useDialog<Income>();
     const [deleting, setDeleting] = useState<Income>();
-
-    const open = (of: Income | string) => setDialog({ of, open: true, key: dialog.key + 1 });
-    const close = () => setDialog({ ...dialog, open: false });
-
-    function add({ quarter, quarters }: Books) {
-        const { starts_on, ends_on } = quarters[quarter - 1];
-
-        open(newDayIn(starts_on, ends_on));
-    }
+    const { starts_on, ends_on } = books.quarters[books.quarter - 1];
 
     return (
         <Page
             heading="Income"
             views={organizationViews('/income', year)}
             inlineSize="large"
-            primaryAction={books && { label: 'Add income', phoneIcon: 'plus', onClick: () => add(books) }}
+            primaryAction={{
+                label: 'Add income',
+                phoneIcon: 'plus',
+                onClick: () => dialog.show(newDayIn(starts_on, ends_on)),
+            }}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
                 <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
-                    {books && <IncomeStats books={books} year={year} />}
+                    <IncomeStats books={books} year={year} />
                 </YearBar>
-                {books ? (
-                    <SelfEmployedIncome books={books} year={year} onAdd={open} onEdit={open} />
-                ) : (
-                    <Card>
-                        <EmptyState heading="No LLC income yet">
-                            It will come from the invoices and transactions of your company, once they can be added.
-                        </EmptyState>
-                    </Card>
-                )}
+                <SelfEmployedIncome books={books} year={year} onAdd={dialog.show} onEdit={dialog.show} />
             </div>
-            {books && (
-                <>
-                    <IncomeDialog
-                        key={dialog.key}
-                        of={dialog.of}
-                        clients={books.clients}
-                        open={dialog.open}
-                        onClose={close}
-                        onDelete={(income) => {
-                            close();
-                            setDeleting(income);
-                        }}
-                    />
-                    <DeleteIncome income={deleting} onClose={() => setDeleting(undefined)} />
-                </>
-            )}
+            <IncomeDialog
+                key={dialog.key}
+                of={dialog.of}
+                clients={books.clients}
+                open={dialog.open}
+                onClose={dialog.close}
+                onDelete={(income) => {
+                    dialog.close();
+                    setDeleting(income);
+                }}
+            />
+            <DeleteIncome income={deleting} onClose={() => setDeleting(undefined)} />
+        </Page>
+    );
+}
+
+function LLCPage({ organization, year, firstYear, lastYear, ledger, rates }: Props & { ledger: Ledger }) {
+    const dialog = useDialog<Transaction>();
+    const [deleting, setDeleting] = useState<Transaction>();
+    const months = monthsOfQuarter(ledger.quarter);
+
+    return (
+        <Page
+            heading="Income"
+            views={organizationViews('/income', year)}
+            inlineSize="large"
+            primaryAction={{
+                label: 'Add transaction',
+                phoneIcon: 'plus',
+                onClick: () => dialog.show(newDayIn(firstDayOf(year, months[0]), lastDayOf(year, months[2]))),
+            }}
+        >
+            {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
+            <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
+                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
+                    <LedgerStats ledger={ledger} year={year} />
+                </YearBar>
+                <LLCIncome ledger={ledger} year={year} rates={rates} onAdd={dialog.show} onEdit={dialog.show} />
+            </div>
+            <TransactionDialog
+                key={dialog.key}
+                of={dialog.of}
+                ledger={ledger}
+                rates={rates}
+                open={dialog.open}
+                onClose={dialog.close}
+                onDelete={(transaction) => {
+                    dialog.close();
+                    setDeleting(transaction);
+                }}
+            />
+            <DeleteTransaction transaction={deleting} onClose={() => setDeleting(undefined)} />
         </Page>
     );
 }

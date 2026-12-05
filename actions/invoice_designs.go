@@ -16,6 +16,7 @@ type InvoiceOrganization struct {
 	Label         string                      `json:"label"`
 	LogoPath      *string                     `json:"logo_path"`
 	SignaturePath *string                     `json:"signature_path"`
+	StampPath     *string                     `json:"stamp_path"`
 	Details       []models.OrganizationDetail `json:"details"`
 	Designs       []models.InvoiceDesign      `json:"designs"`
 }
@@ -30,6 +31,7 @@ func DescribeForInvoices(ctx context.Context, organization *models.Organization)
 		Label:         organization.Type.Label(),
 		LogoPath:      organization.LogoPath,
 		SignaturePath: organization.SignaturePath,
+		StampPath:     organization.StampPath,
 		Details:       organization.Details(),
 		Designs:       designs,
 	}, err

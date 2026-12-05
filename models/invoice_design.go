@@ -54,7 +54,7 @@ type InvoiceBlock struct {
 
 type InvoiceBlockType string
 
-var InvoiceBlockTypes = []InvoiceBlockType{"text", "logo", "items", "totals", "signature", "divider", "spacer"}
+var InvoiceBlockTypes = []InvoiceBlockType{"text", "logo", "items", "totals", "signature", "stamp", "divider", "spacer"}
 
 func (l *InvoiceLayout) Rules() validation.Rules {
 	return validation.For(l,

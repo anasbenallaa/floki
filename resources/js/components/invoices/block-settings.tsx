@@ -26,7 +26,7 @@ export function BlockSettings({ block, onDuplicate, onRemove, onClose, ...fields
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <SettingGroups {...fields} groups={groups} settings={block.settings} />
-                {(block.type === 'signature' || block.settings.image === 'organization') && (
+                {(['signature', 'stamp'].includes(block.type) || block.settings.image === 'organization') && (
                     <p className="px-5 pb-4">
                         <Link href={fields.settingsURL}>Change the {block.type} in the settings</Link>
                     </p>

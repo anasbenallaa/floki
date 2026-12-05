@@ -12,6 +12,7 @@ import {
     invoiceColumns,
     type InvoiceView,
     type QuarterTab,
+    statusOf,
     yearOf,
 } from '@/lib/invoices/list';
 import type { InvoiceOrganization } from '@/lib/invoices/variables';
@@ -34,13 +35,14 @@ interface Props {
 
 export default function Invoices({ invoices, organization }: Props) {
     return (
-        <Page heading="Invoices" inlineSize="large" primaryAction={{ label: 'New invoice', href: '/invoices/create' }}>
+        <Page heading="Invoices" inlineSize="large" primaryAction={{ label: 'New proforma', href: '/invoices/create' }}>
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-2 max-md:pt-2 md:pr-3">
                 {invoices.length === 0 ? (
                     <Card>
                         <EmptyState heading="No invoices yet">
-                            Every income that you add gets its invoice here, with the next number.
+                            A proforma becomes an invoice once its client pays it. Income that you add gets its invoice
+                            here too.
                         </EmptyState>
                     </Card>
                 ) : (
@@ -68,6 +70,7 @@ function InvoiceList({ invoices, organization }: Props) {
                         label: 'Client',
                         options: optionsOf(invoices.map(({ customer }) => customer.name)),
                     },
+                    { key: 'status', label: 'Status', options: optionsOf(invoices.map(statusOf)) },
                 ]}
                 view={view}
                 onViewChange={(changes) => setView((view) => ({ ...view, ...changes }))}

@@ -1,20 +1,11 @@
 import { router } from '@inertiajs/react';
-import { Banner, Card, MetricCard, ProgressBar, useBreakpoints } from '@xco-agency/corex-ui';
+import { Banner, Card, ProgressBar } from '@xco-agency/corex-ui';
 
 import { MonthCard } from '@/components/income/month-card';
 import { PaymentCard } from '@/components/income/payment-card';
+import { QuarterCards } from '@/components/income/quarter-cards';
 import { formatDate, today } from '@/lib/dates';
-import {
-    type Books,
-    formatMonths,
-    type Income,
-    incomeCurrency,
-    monthlyRevenue,
-    monthOf,
-    monthsOf,
-    type Quarter,
-    statusOf,
-} from '@/lib/income';
+import { type Books, type Income, incomeCurrency, monthlyRevenue, monthOf, monthsOf, statusOf } from '@/lib/income';
 import { formatMoney, sum } from '@/lib/money';
 
 interface Props {
@@ -52,7 +43,18 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
             <div className="@container">
                 <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
                     <div className="@container flex flex-col gap-4">
-                        <QuarterCards quarters={quarters} entries={entries} selected={quarter} onSelect={select} />
+                        <QuarterCards
+                            cards={quarters.map((quarter) => ({
+                                badge: statusOf(quarter),
+                                tooltip: quarter.declaration
+                                    ? `Declared on ${formatDate(quarter.declaration.declared_on)}`
+                                    : `Declare by ${formatDate(quarter.due_on)}`,
+                                value: formatMoney(quarter.revenue, incomeCurrency),
+                                sparkline: monthlyRevenue(quarter, entries),
+                            }))}
+                            selected={quarter.number}
+                            onSelect={select}
+                        />
                         {hasStarted ? (
                             monthsOf(quarter).map((month) => (
                                 <MonthCard
@@ -77,43 +79,6 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
                 </div>
             </div>
         </>
-    );
-}
-
-interface QuarterCardsProps {
-    quarters: Quarter[];
-    entries: Income[];
-    selected: Quarter;
-    onSelect: (number: number) => void;
-}
-
-function QuarterCards({ quarters, entries, selected, onSelect }: QuarterCardsProps) {
-    const { smDown } = useBreakpoints();
-
-    return (
-        <div role="group" aria-label="Quarter" className="metrics grid grid-cols-2 gap-2 @min-[53rem]:grid-cols-4">
-            {quarters.map((quarter) => {
-                const { label, tone } = statusOf(quarter);
-
-                return (
-                    <div key={quarter.number} aria-current={quarter === selected || undefined}>
-                        <MetricCard
-                            title={smDown ? `Q${quarter.number}` : `Q${quarter.number} ${formatMonths(quarter)}`}
-                            tooltip={
-                                quarter.declaration
-                                    ? `Declared on ${formatDate(quarter.declaration.declared_on)}`
-                                    : `Declare by ${formatDate(quarter.due_on)}`
-                            }
-                            badge={{ value: label, tone }}
-                            value={formatMoney(quarter.revenue, incomeCurrency)}
-                            sparklineData={smDown ? undefined : monthlyRevenue(quarter, entries)}
-                            pressed={quarter === selected}
-                            onClick={() => onSelect(quarter.number)}
-                        />
-                    </div>
-                );
-            })}
-        </div>
     );
 }
 

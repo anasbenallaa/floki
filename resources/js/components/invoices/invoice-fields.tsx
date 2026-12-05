@@ -3,8 +3,16 @@ import { Button, Card, FormLayout, TextField } from '@xco-agency/corex-ui';
 import { useMemo } from 'react';
 
 import { ComboboxField } from '@/components/combobox-field';
-import { IncomeFields } from '@/components/income/income-fields';
-import { designOf, type InvoiceChoices, type InvoiceData, type IssuedInvoice, withIncome } from '@/lib/invoices/issued';
+import { DetailsFields } from '@/components/invoices/details-fields';
+import { LinesField } from '@/components/invoices/lines-field';
+import {
+    designOf,
+    type InvoiceChoices,
+    type InvoiceData,
+    type IssuedInvoice,
+    numbersOf,
+    withDetails,
+} from '@/lib/invoices/issued';
 import type { InvoiceOrganization } from '@/lib/invoices/variables';
 import { findIn } from '@/lib/search';
 
@@ -14,25 +22,35 @@ interface Props {
     invoice?: IssuedInvoice;
 }
 
-/** The income comes first, as the rest is already filled in for a new invoice. */
+/** What the invoice says comes first, as the rest is already filled in for a new one. */
 export function InvoiceFields({ form, choices, invoice }: Props) {
-    const { organization, clients, numbers } = choices;
+    const { organization, clients } = choices;
+    const numbers = numbersOf(choices.numbers, invoice);
+    const isPaid = invoice && !invoice.proforma;
     const find = useMemo(() => findIn(designOptions(organization)), [organization]);
     const design = designOf(form.data, organization);
 
     return (
         <div className="flex flex-col gap-4">
-            <Card heading="Income">
+            <Card heading="Details">
                 <FormLayout>
-                    <IncomeFields
+                    <DetailsFields
                         clients={clients}
                         data={form.data}
-                        onChange={(income) => form.setData((data) => withIncome(data, income, numbers, invoice))}
+                        dateLabel={isPaid ? 'Paid on' : 'Date'}
+                        onChange={(details) => form.setData((data) => withDetails(data, details, numbers, invoice))}
                         errors={form.errors}
                     />
                 </FormLayout>
             </Card>
-            <Card heading="Invoice">
+            <Card heading="Lines">
+                <LinesField
+                    lines={form.data.lines}
+                    onChange={(lines) => form.setData('lines', lines)}
+                    errors={form.errors}
+                />
+            </Card>
+            <Card heading={isPaid ? 'Invoice' : 'Proforma'}>
                 <FormLayout>
                     <TextField
                         label="Number"

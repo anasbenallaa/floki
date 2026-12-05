@@ -13,12 +13,12 @@ interface Props {
 }
 
 export function DeleteInvoice({ invoice, open, onClose }: Props) {
-    const { id, amount, customer, received_on } = invoice;
+    const { id, number, proforma, total, customer, issued_on } = invoice;
     const form = useForm({});
 
     return (
         <Modal
-            heading="Delete this invoice?"
+            heading={`Delete this ${proforma ? 'proforma' : 'invoice'}?`}
             open={open}
             onClose={onClose}
             primaryAction={{
@@ -30,8 +30,9 @@ export function DeleteInvoice({ invoice, open, onClose }: Props) {
             secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
         >
             <Text>
-                The {formatMoney(amount, incomeCurrency)} from {customer.name} on {formatDate(received_on)} is deleted
-                from your income too. This can't be undone.
+                {proforma
+                    ? `Proforma ${number} for ${customer.name} is deleted. This can't be undone.`
+                    : `The ${formatMoney(total, incomeCurrency)} from ${customer.name} on ${formatDate(issued_on)} is deleted from your income too. This can't be undone.`}
             </Text>
         </Modal>
     );

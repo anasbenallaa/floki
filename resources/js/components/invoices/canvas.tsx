@@ -139,6 +139,7 @@ function BlockFrame({ type, selected, zoom, onSelect, onAdd, children }: FramePr
 const missing: Partial<Record<BlockType, string>> = {
     logo: 'Add a logo in the settings of your organization.',
     signature: 'Draw your signature in the settings of your organization.',
+    stamp: 'Add your stamp in the settings of your organization.',
     text: "There's nothing to show yet.",
 };
 

@@ -1,12 +1,12 @@
 import { router } from '@inertiajs/react';
-import { EmptyState, IndexTable, Link } from '@xco-agency/corex-ui';
+import { Badge, EmptyState, IndexTable, Link } from '@xco-agency/corex-ui';
 import type { ReactNode } from 'react';
 
 import { DownloadInvoice } from '@/components/invoices/download-invoice';
 import { formatDate } from '@/lib/dates';
 import { incomeCurrency, quarterOf } from '@/lib/income';
 import type { IssuedInvoice } from '@/lib/invoices/issued';
-import { type InvoiceColumn, yearOf } from '@/lib/invoices/list';
+import { descriptionOf, type InvoiceColumn, statusOf, yearOf } from '@/lib/invoices/list';
 import type { InvoiceOrganization } from '@/lib/invoices/variables';
 import { type ListColumn, type ListSort, tableColumns } from '@/lib/lists';
 import { formatMoney, sum } from '@/lib/money';
@@ -37,7 +37,7 @@ export function InvoiceTable({ invoices, organization, columns, sort, onSort, on
                 { id: 'download', title: 'Download', hidden: true, width: '52px', sticky: 'right' },
             ]}
             itemCount={invoices.length}
-            footerContent={`${count}, ${formatMoney(sum(invoices.map(({ amount }) => amount)), incomeCurrency)}`}
+            footerContent={`${count}, ${formatMoney(sum(invoices.map(({ total }) => total)), incomeCurrency)}`}
             emptyState={
                 <EmptyState
                     heading="No invoices found"
@@ -78,8 +78,14 @@ const cells: Record<InvoiceColumn, (invoice: IssuedInvoice) => ReactNode> = {
         </Link>
     ),
     client: ({ customer }) => customer.name,
-    date: ({ received_on }) => formatDate(received_on),
-    quarter: (invoice) => `Q${quarterOf(invoice.received_on)} ${yearOf(invoice)}`,
-    description: ({ note }) => note,
-    amount: ({ amount }) => formatMoney(amount, incomeCurrency),
+    status: (invoice) => <Badge tone={invoice.proforma ? 'attention' : 'success'}>{statusOf(invoice)}</Badge>,
+    date: ({ issued_on }) => formatDate(issued_on),
+    quarter: (invoice) => `Q${quarterOf(invoice.issued_on)} ${yearOf(invoice)}`,
+    // Without a width of its own, it doesn't make every column wider. Corex lets spans wrap...
+    description: (invoice) => (
+        <div title={descriptionOf(invoice)} className="min-w-0 flex-1 truncate [contain:inline-size]">
+            {descriptionOf(invoice)}
+        </div>
+    ),
+    amount: ({ total }) => formatMoney(total, incomeCurrency),
 };

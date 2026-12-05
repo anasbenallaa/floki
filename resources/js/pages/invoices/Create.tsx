@@ -15,7 +15,7 @@ export default function CreateInvoice(choices: InvoiceChoices) {
     }
 
     return (
-        <Page heading="New invoice" inlineSize="large">
+        <Page heading="New proforma" inlineSize="large">
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="grid items-start gap-4 max-md:pt-2 md:pr-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <div className="lg:order-last">

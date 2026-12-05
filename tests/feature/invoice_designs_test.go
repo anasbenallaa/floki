@@ -25,7 +25,9 @@ var invoiceLayout = map[string]any{
 			"text": "{{company.name}}\nICE {{company.ice}}", "heading": "", "uppercase": false,
 		}},
 	},
-	"footer": []any{},
+	"footer": []any{
+		map[string]any{"id": "c", "type": "stamp", "hidden": false, "settings": map[string]any{"height": 96}},
+	},
 }
 
 func TestInvoiceDesignsNeedAVerifiedUser(t *testing.T) {
@@ -44,6 +46,7 @@ func TestInvoiceDesignsShowTheDetailsOfTheirOrganization(t *testing.T) {
 		o.Name = new("Example LLC")
 		o.OwnerCountry = new("MA")
 		o.LogoPath = new("organizations/1/logo.png")
+		o.StampPath = new("organizations/1/stamp.png")
 	})
 	client.Create(factories.InvoiceDesign.For("organization", &organization), func(d *models.InvoiceDesign) { d.Name = "Classic" })
 	client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", factories.User)))
@@ -55,6 +58,7 @@ func TestInvoiceDesignsShowTheDetailsOfTheirOrganization(t *testing.T) {
 		AssertProp("organizations.0.details.2", map[string]any{"key": "ice", "label": "ICE", "value": ""}).
 		AssertProp("organizations.1.label", "LLC").
 		AssertProp("organizations.1.logo_path", "organizations/1/logo.png").
+		AssertProp("organizations.1.stamp_path", "organizations/1/stamp.png").
 		AssertProp("organizations.1.details.0", map[string]any{"key": "name", "label": "Legal name", "value": "Example LLC"}).
 		AssertProp("organizations.1.details.12.value", "Morocco").
 		AssertProp("organizations.1.designs.0.name", "Classic").
@@ -79,7 +83,7 @@ func TestUsersCanCreateAndUpdateInvoiceDesigns(t *testing.T) {
 			AssertProp("design.layout.settings.margin", 48).
 			AssertProp("design.layout.header.0.hidden", true).
 			AssertProp("design.layout.body.0.settings.text", "{{company.name}}\nICE {{company.ice}}").
-			AssertProp("design.layout.footer", []any{})
+			AssertProp("design.layout.footer.0.type", "stamp")
 	}
 
 	path := fmt.Sprintf("/settings/invoices/%d", design.ID)

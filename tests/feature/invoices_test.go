@@ -15,7 +15,7 @@ import (
 )
 
 func invoiceInput(values map[string]any) map[string]any {
-	input := incomeInput(map[string]any{"number": "2026001", "invoice_design_id": ""})
+	input := incomeInput(map[string]any{"number": "PF2026001", "invoice_design_id": ""})
 	for key, value := range values {
 		input[key] = value
 	}
@@ -23,11 +23,22 @@ func invoiceInput(values map[string]any) map[string]any {
 	return input
 }
 
+// createInvoice adds one that was paid, with its income.
 func createInvoice(client *laraveltest.Client, organization *models.Organization, number string) models.Invoice {
 	income := createIncome(client, organization, "2026-03-10", 100000)
 
 	return client.Create(factories.Invoice.For("organization", organization).For("income", &income),
-		func(i *models.Invoice) { i.Number = number })
+		func(i *models.Invoice) {
+			i.Number = number
+			i.ClientName = income.ClientName
+		})
+}
+
+func createProforma(client *laraveltest.Client, organization *models.Organization, number string) models.Invoice {
+	return client.Create(factories.Invoice.For("organization", organization), func(i *models.Invoice) {
+		i.Number = number
+		i.ClientName = new("Sara")
+	})
 }
 
 func TestInvoicesNeedAVerifiedUser(t *testing.T) {
@@ -46,7 +57,7 @@ func TestIncomeGetsAnInvoiceWithTheNextNumberOfItsYear(t *testing.T) {
 	browser := client.ActingAs(&user)
 
 	for _, day := range []string{"2026-05-20", "2026-02-01", "2027-01-05", "2026-11-30"} {
-		browser.PostJSON("/income", incomeInput(map[string]any{"received_on": day}))
+		browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": day}))
 	}
 
 	browser.Get("/income/self-employed/2026").
@@ -58,11 +69,16 @@ func TestIncomeGetsAnInvoiceWithTheNextNumberOfItsYear(t *testing.T) {
 		AssertInertia("invoices/Index").
 		AssertProp("invoices.0.number", "2026003").
 		AssertProp("invoices.0.customer.name", "Sara").
-		AssertProp("invoices.0.amount", 100000).
-		AssertProp("invoices.0.received_on", "2026-11-30").
+		AssertProp("invoices.0.proforma", false).
+		AssertProp("invoices.0.total", 100000).
+		AssertProp("invoices.0.issued_on", "2026-11-30").
+		AssertProp("invoices.0.lines.0.description", "Website").
 		AssertPropMissing("invoices.4").
 		AssertProp("organization.type", "self-employed")
-	browser.Get("/invoices/create").AssertProp("numbers", map[string]any{"2026": "2026004", "2027": "2027002"})
+	browser.Get("/invoices/create").AssertProp("numbers", map[string]any{
+		"proforma": map[string]any{"2026": "PF2026001", "2027": "PF2027001"},
+		"invoice":  map[string]any{"2026": "2026004", "2027": "2027002"},
+	})
 }
 
 func TestInvoicesCountOnFromTheLastOneOfTheYear(t *testing.T) {
@@ -79,29 +95,102 @@ func TestInvoicesCountOnFromTheLastOneOfTheYear(t *testing.T) {
 		{"2026006", "2026009"},
 		{"Deposit", "2026010"},
 	} {
-		browser.PostJSON("/invoices", invoiceInput(map[string]any{"number": test.number}))
+		createInvoice(client, &organization, test.number)
 		browser.PostJSON("/income", incomeInput(nil)).AssertFlash("toast", "Income added with invoice "+test.next)
 	}
 
-	client.AssertDatabaseCount("invoices", 8)
+	// Proformas count on their own...
+	createProforma(client, &organization, "2026011")
+	browser.PostJSON("/income", incomeInput(nil)).AssertFlash("toast", "Income added with invoice 2026012")
+
+	client.AssertDatabaseCount("invoices", 10)
 	client.AssertDatabaseHas("invoices", db.Values{"organization_id": organization.ID, "number": "INV-2026-100"})
 }
 
-func TestInvoicesCanBeAddedWithTheirIncome(t *testing.T) {
+func TestProformasHaveNumbersOfTheirOwn(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	createInvoice(client, &organization, "2026001")
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	browser.PostJSON("/invoices", invoiceInput(map[string]any{"number": "PF2026007"}))
+
+	browser.Get("/invoices/create").
+		AssertProp("numbers.proforma.2026", "PF2026008").
+		AssertProp("numbers.invoice.2026", "2026002")
+}
+
+func TestNewInvoicesAreProformasWithoutIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
-	browser.PostJSON("/invoices", invoiceInput(map[string]any{"note": "Website", "number": "2026010"})).
-		AssertFlash("toast", "Invoice created").
+	browser.PostJSON("/invoices", invoiceInput(map[string]any{
+		"lines": []any{line("Website", 1, 700000), line("Hosting, per month", 12, 25000)},
+	})).
+		AssertFlash("toast", "Proforma created").
 		AssertInertia("invoices/Edit").
-		AssertProp("invoice.number", "2026010").
-		AssertProp("invoice.note", "Website")
+		AssertProp("invoice.number", "PF2026001").
+		AssertProp("invoice.proforma", true).
+		AssertProp("invoice.customer.name", "Sara").
+		AssertProp("invoice.issued_on", "2026-03-10").
+		AssertProp("invoice.lines.1", line("Hosting, per month", 12, 25000)).
+		AssertProp("invoice.total", 1000000)
+
+	client.AssertDatabaseCount("incomes", 0)
+	browser.Get("/income/self-employed/2026").AssertPropMissing("books.entries.0")
+}
+
+func TestPaidProformasBecomeInvoicesWithTheirIncome(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	createInvoice(client, &organization, "2026004")
+	proforma := createProforma(client, &organization, "PF2026001")
+	path := client.Route("invoices.edit", "invoice", proforma.ID)
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	browser.PostJSON(path+"/confirmation", map[string]any{"paid_on": "2026-11-20"}).
+		AssertRedirect(path).
+		AssertFlash("toast", "Confirmed as invoice 2026005")
+	browser.Get(path).
+		AssertProp("invoice.number", "2026005").
+		AssertProp("invoice.proforma", false).
+		AssertProp("invoice.issued_on", "2026-11-20")
 	browser.Get("/income/self-employed/2026").
-		AssertProp("books.entries.0.name", "Sara").
-		AssertProp("books.entries.0.note", "Website").
-		AssertProp("books.entries.0.invoice.number", "2026010")
+		AssertProp("books.entries.1.name", "Sara").
+		AssertProp("books.entries.1.amount", 100000).
+		AssertProp("books.entries.1.received_on", "2026-11-20").
+		AssertProp("books.entries.1.note", "Website").
+		AssertProp("books.entries.1.invoice.number", "2026005")
+
+	// It's paid once...
+	browser.PostJSON(path+"/confirmation", map[string]any{"paid_on": "2026-11-21"}).AssertNotFound()
+	client.AssertDatabaseCount("incomes", 2)
+}
+
+func TestConfirmationsAreChecked(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	proforma := createProforma(client, &organization, "PF2026001")
+	other := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", factories.User))
+	theirs := createProforma(client, &other, "PF2026001")
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	for _, day := range []string{"", "2025-12-31", "2026-12-03"} {
+		browser.PostJSON(client.Route("invoices.edit", "invoice", proforma.ID)+"/confirmation",
+			map[string]any{"paid_on": day}).AssertInvalid("paid_on")
+	}
+	browser.PostJSON(client.Route("invoices.edit", "invoice", theirs.ID)+"/confirmation",
+		map[string]any{"paid_on": "2026-11-20"}).AssertNotFound()
+
+	client.AssertDatabaseCount("incomes", 0)
 }
 
 func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
@@ -112,13 +201,14 @@ func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
 	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
 	invoice := createInvoice(client, &organization, "2026001")
 	path := client.Route("invoices.edit", "invoice", invoice.ID)
-	incomePath := fmt.Sprintf("/income/%d", invoice.IncomeID)
+	incomePath := fmt.Sprintf("/income/%d", *invoice.IncomeID)
 	client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
 	browser.
 		PatchJSON(path, invoiceInput(map[string]any{
-			"client_id": acme.ID, "client_name": nil, "amount": 250, "received_on": "2026-04-01",
+			"client_id": acme.ID, "client_name": nil, "issued_on": "2026-04-01",
+			"lines":  []any{line("Logo", 1, 200), line("Fonts", 2, 25)},
 			"number": "2026002", "invoice_design_id": design.ID,
 		})).
 		AssertFlash("toast", "Invoice saved").
@@ -127,19 +217,39 @@ func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
 		AssertProp("books.entries.0.name", "Acme").
 		AssertProp("books.entries.0.amount", 250).
 		AssertProp("books.entries.0.received_on", "2026-04-01").
+		AssertProp("books.entries.0.note", "Logo, Fonts").
 		AssertProp("books.entries.0.invoice.number", "2026002")
 
-	browser.PatchJSON(incomePath, incomeInput(map[string]any{"received_on": "2026-03-01", "amount": 999}))
+	browser.PatchJSON(incomePath, incomeInput(map[string]any{"issued_on": "2026-03-01", "lines": []any{line("Logo", 1, 999)}}))
 	browser.Get(path).
 		AssertProp("invoice.number", "2026002").
 		AssertProp("invoice.invoice_design_id", design.ID).
 		AssertProp("invoice.customer.name", "Sara").
-		AssertProp("invoice.amount", 999).
-		AssertProp("invoice.received_on", "2026-03-01")
+		AssertProp("invoice.total", 999).
+		AssertProp("invoice.lines", []any{line("Logo", 1, 999)}).
+		AssertProp("invoice.issued_on", "2026-03-01")
 
 	// Every year has its own numbers...
-	browser.PatchJSON(incomePath, incomeInput(map[string]any{"received_on": "2027-01-02"}))
+	browser.PatchJSON(incomePath, incomeInput(map[string]any{"issued_on": "2027-01-02"}))
 	browser.Get(path).AssertProp("invoice.number", "2027001")
+}
+
+func TestProformasChangeWithoutIncome(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	proforma := createProforma(client, &organization, "PF2026001")
+	path := client.Route("invoices.edit", "invoice", proforma.ID)
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	browser.PatchJSON(path, invoiceInput(map[string]any{"number": "PF2026002", "lines": []any{line("Logo", 3, 100)}})).
+		AssertFlash("toast", "Proforma saved")
+	browser.Get(path).
+		AssertProp("invoice.number", "PF2026002").
+		AssertProp("invoice.proforma", true).
+		AssertProp("invoice.total", 300)
+	client.AssertDatabaseCount("incomes", 0)
 }
 
 func TestInvoicesAndTheirIncomeAreDeletedTogether(t *testing.T) {
@@ -148,15 +258,19 @@ func TestInvoicesAndTheirIncomeAreDeletedTogether(t *testing.T) {
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
 	first := createInvoice(client, &organization, "2026001")
 	second := createInvoice(client, &organization, "2026002")
+	proforma := createProforma(client, &organization, "PF2026001")
 	browser := client.ActingAs(&user)
 
-	browser.Delete(fmt.Sprintf("/income/%d", first.IncomeID))
+	browser.Delete(fmt.Sprintf("/income/%d", *first.IncomeID))
 	client.AssertModelMissing(&first).AssertModelExists(&second)
 
 	browser.Delete(client.Route("invoices.edit", "invoice", second.ID)).
 		AssertRedirect("/invoices").
 		AssertFlash("toast", "Invoice deleted")
-	client.AssertDatabaseCount("incomes", 0).AssertDatabaseCount("invoices", 0)
+	client.AssertDatabaseCount("incomes", 0).AssertModelExists(&proforma)
+
+	browser.Delete(client.Route("invoices.edit", "invoice", proforma.ID)).AssertFlash("toast", "Proforma deleted")
+	client.AssertDatabaseCount("invoices", 0)
 }
 
 func TestInvoicesAreChecked(t *testing.T) {
@@ -169,13 +283,13 @@ func TestInvoicesAreChecked(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
-	browser.PostJSON("/invoices", invoiceInput(nil)).AssertInvalid("number")
+	browser.PostJSON("/invoices", invoiceInput(map[string]any{"number": "2026001"})).AssertInvalid("number")
 	for field, value := range map[string]any{
 		"number":            "",
 		"invoice_design_id": theirs.ID,
 		"client_name":       "",
-		"amount":            0,
-		"received_on":       "2026-12-03",
+		"lines":             []any{},
+		"issued_on":         "2026-12-03",
 	} {
 		input := invoiceInput(map[string]any{"number": "2026002", field: value})
 		browser.PostJSON("/invoices", input).AssertInvalid(field)
@@ -251,11 +365,16 @@ func TestInvoicesHaveTheDetailsOfTheirClient(t *testing.T) {
 			"country": test.client.Country, "email": "acme@example.com",
 		}
 		browser.PostJSON("/income", incomeInput(map[string]any{"client_id": saved.ID}))
-		browser.Get("/invoices").AssertProp("invoices.0.customer", customer)
+		browser.PostJSON("/invoices", invoiceInput(map[string]any{"client_id": saved.ID, "number": fmt.Sprintf("PF%d", saved.ID)}))
+		browser.Get("/invoices").AssertProp("invoices.0.customer", customer).AssertProp("invoices.1.customer", customer)
 
 		// Invoices have to stay the same for years...
 		browser.Delete(client.Route("clients.edit", "client", saved.ID))
-		browser.Get("/invoices").AssertProp("invoices.0.customer", customer).AssertProp("invoices.0.client_id", nil)
+		browser.Get("/invoices").
+			AssertProp("invoices.0.customer", customer).
+			AssertProp("invoices.0.client_id", nil).
+			AssertProp("invoices.1.customer", customer).
+			AssertProp("invoices.1.client_id", nil)
 	}
 }
 
@@ -280,34 +399,38 @@ func TestSearchFindsInvoices(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	income := client.Create(factories.Income.For("organization", &organization), func(i *models.Income) {
-		i.ClientName = new("Sara")
-		i.Note = new("Website")
-	})
-	invoice := client.Create(factories.Invoice.For("organization", &organization).For("income", &income))
+	invoice := createInvoice(client, &organization, "2026001")
+	createProforma(client, &organization, "PF2026009")
 	browser := client.ActingAs(&user)
 
-	assertFinds(t, browser, "2026001", "Invoices: 2026001, Sara, Mar 10, 2026")
-	assertFinds(t, browser, "invoice website", "Invoices: 2026001, Sara, Mar 10, 2026")
+	assertFinds(t, browser, "2026001", "Invoices: 2026001, "+*invoice.ClientName+", Mar 10, 2026")
+	assertFinds(t, browser, "invoice website proforma", "Invoices: PF2026009, Sara, Mar 10, 2026")
 	browser.GetJSON("/search?q=2026001").
-		AssertJSONPath("7.entries.0.url", fmt.Sprintf("/invoices/%d", invoice.ID))
+		AssertJSONPath("8.entries.0.url", fmt.Sprintf("/invoices/%d", invoice.ID))
 }
 
 func TestNextInvoiceNumberStartsEveryYearWithOne(t *testing.T) {
 	invoice := func(number string, year int) models.Invoice {
-		return models.Invoice{Number: number, Income: &models.Income{ReceivedOn: date.Date{Year: year, Month: 1, Day: 1}}}
+		return models.Invoice{Number: number, IncomeID: new(int64(1)), IssuedOn: date.Date{Year: year, Month: 1, Day: 1}}
+	}
+	proforma := func(number string, year int) models.Invoice {
+		return models.Invoice{Number: number, IssuedOn: date.Date{Year: year, Month: 1, Day: 1}}
 	}
 
 	for _, test := range []struct {
 		invoices []models.Invoice
+		proforma bool
 		want     string
 	}{
-		{nil, "2027001"},
-		{[]models.Invoice{invoice("2026014", 2026)}, "2027001"},
-		{[]models.Invoice{invoice("2027001", 2026)}, "2027002"},
-		{[]models.Invoice{invoice("F-9", 2027)}, "F-10"},
+		{nil, false, "2027001"},
+		{nil, true, "PF2027001"},
+		{[]models.Invoice{invoice("2026014", 2026)}, false, "2027001"},
+		{[]models.Invoice{invoice("2027001", 2026)}, false, "2027002"},
+		{[]models.Invoice{invoice("F-9", 2027)}, false, "F-10"},
+		{[]models.Invoice{invoice("F-9", 2027), proforma("P-3", 2027)}, false, "F-10"},
+		{[]models.Invoice{invoice("F-9", 2027), proforma("P-3", 2027)}, true, "P-4"},
 	} {
-		if number := models.NextInvoiceNumber(test.invoices, 2027); number != test.want {
+		if number := models.NextInvoiceNumber(test.invoices, test.proforma, 2027); number != test.want {
 			t.Errorf("the number after %v is %q, want %q", test.invoices, number, test.want)
 		}
 	}

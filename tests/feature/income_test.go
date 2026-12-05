@@ -2,21 +2,29 @@ package feature_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/models"
 	"app/tests"
 )
 
+// line is a service on an invoice, with its price in cents.
+func line(description string, quantity float64, price int64) map[string]any {
+	return map[string]any{"description": description, "quantity": quantity, "price": price}
+}
+
 func incomeInput(values map[string]any) map[string]any {
 	income := map[string]any{
-		"client_id": nil, "client_name": "Sara", "amount": 100000, "received_on": "2026-03-10", "note": "",
+		"client_id": nil, "client_name": "Sara", "issued_on": "2026-03-10", "lines": []any{line("Website", 1, 100000)},
 	}
 	for key, value := range values {
 		income[key] = value
@@ -73,9 +81,14 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
-	browser.PostJSON("/income", incomeInput(map[string]any{"received_on": "2026-05-20", "note": "Website"})).
+	browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": "2026-05-20"})).
 		AssertRedirect("/income/self-employed/2026?quarter=2")
-	browser.PostJSON("/income", incomeInput(map[string]any{"client_id": acme.ID, "received_on": "2026-04-01", "amount": 123456}))
+	browser.PostJSON("/income", incomeInput(map[string]any{
+		"client_id": acme.ID,
+		"issued_on": "2026-04-01",
+		// The half a cent of 1.5 × 156.37 is rounded...
+		"lines": []any{line("Design", 2, 50000), line("Hosting, per month", 1.5, 15637)},
+	}))
 
 	browser.Get("/income/self-employed/2026").
 		AssertProp("books.entries.0.name", "Acme").
@@ -83,22 +96,27 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 		AssertProp("books.entries.0.client_name", nil).
 		AssertProp("books.entries.0.amount", 123456).
 		AssertProp("books.entries.0.tax", 1235).
-		AssertProp("books.entries.0.note", nil).
+		AssertProp("books.entries.0.note", "Design, Hosting, per month").
+		AssertProp("books.entries.0.invoice.lines.1", line("Hosting, per month", 1.5, 15637)).
 		AssertProp("books.entries.1.name", "Sara").
 		AssertProp("books.entries.1.received_on", "2026-05-20").
 		AssertProp("books.entries.1.note", "Website").
 		AssertProp("books.clients", []any{map[string]any{"id": acme.ID, "name": "Acme"}})
 
-	income := createIncome(client, &organization, "2026-06-01", 100)
-	path := fmt.Sprintf("/income/%d", income.ID)
-	browser.PatchJSON(path, incomeInput(map[string]any{"received_on": "2026-07-01", "amount": 250})).
+	invoice := createInvoice(client, &organization, "2026009")
+	path := fmt.Sprintf("/income/%d", *invoice.IncomeID)
+	browser.PatchJSON(path, incomeInput(map[string]any{"issued_on": "2026-07-01", "lines": []any{line("Logo", 1, 250)}})).
 		AssertRedirect("/income/self-employed/2026?quarter=3")
 	client.AssertDatabaseHas("incomes", db.Values{
-		"id": income.ID, "client_name": "Sara", "amount": 250, "received_on": "2026-07-01",
+		"id": *invoice.IncomeID, "client_name": "Sara", "amount": 250, "received_on": "2026-07-01", "note": "Logo",
+	})
+	client.AssertDatabaseHas("invoices", db.Values{
+		"id": invoice.ID, "client_name": "Sara", "issued_on": "2026-07-01", "number": "2026009",
 	})
 
 	browser.Delete(path).AssertRedirect("/income/self-employed/2026?quarter=3")
-	client.AssertModelMissing(&income)
+	client.AssertModelMissing(&invoice)
+	client.AssertDatabaseCount("incomes", 2)
 }
 
 func TestIncomeIsChecked(t *testing.T) {
@@ -108,23 +126,29 @@ func TestIncomeIsChecked(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
-	for field, value := range map[string]any{
-		"client_id":   theirs.ID,
-		"client_name": " ",
-		"amount":      0,
-		"received_on": "",
+	for _, test := range []struct {
+		values  map[string]any
+		invalid string
+	}{
+		{map[string]any{"client_id": theirs.ID}, "client_id"},
+		{map[string]any{"client_name": " "}, "client_name"},
+		{map[string]any{"issued_on": ""}, "issued_on"},
+		{map[string]any{"issued_on": "2025-12-31"}, "issued_on"},
+		{map[string]any{"issued_on": "2026-12-03"}, "issued_on"},
+		{map[string]any{"lines": []any{}}, "lines"},
+		{map[string]any{"lines": []any{line(" ", 1, 100)}}, "lines.0.description"},
+		{map[string]any{"lines": []any{line("Website", 1, 100), line("Hosting", 0, 100)}}, "lines.1.quantity"},
+		{map[string]any{"lines": []any{line("Website", 1.255, 100)}}, "lines.0.quantity"},
+		{map[string]any{"lines": []any{line("Website", 1, 0)}}, "lines.0.price"},
+		{map[string]any{"lines": []any{line("Website", 0.01, 49)}}, "lines"},
 	} {
-		browser.PostJSON("/income", incomeInput(map[string]any{field: value})).AssertInvalid(field)
+		browser.PostJSON("/income", incomeInput(test.values)).AssertInvalid(test.invalid)
 	}
 
-	for _, day := range []string{"2025-12-31", "2026-12-03"} {
-		browser.PostJSON("/income", incomeInput(map[string]any{"received_on": day})).AssertInvalid("received_on")
-	}
-
-	client.AssertDatabaseCount("incomes", 0)
+	client.AssertDatabaseCount("incomes", 0).AssertDatabaseCount("invoices", 0)
 
 	// Somewhere else, it's already tomorrow...
-	browser.PostJSON("/income", incomeInput(map[string]any{"received_on": "2026-12-02"}))
+	browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": "2026-12-02"}))
 	client.AssertDatabaseCount("incomes", 1)
 }
 
@@ -281,13 +305,15 @@ func TestQuartersCanBeDeclared(t *testing.T) {
 	browser.PutJSON("/income/declarations/2026/3", map[string]any{"declared_on": "2026-10-05"}).
 		AssertRedirect("/income/self-employed/2026?quarter=3").
 		AssertProp("books.quarters.1.declaration", nil).
-		AssertProp("books.quarters.2.declaration", map[string]any{"revenue": 500_000, "declared_on": "2026-10-05"})
+		AssertProp("books.quarters.2.declaration.revenue", 500_000).
+		AssertProp("books.quarters.2.declaration.declared_on", "2026-10-05")
 
 	// The declared revenue stays, until it's declared again...
 	createIncome(client, &organization, "2026-08-01", 100)
 	browser.Get("/income/self-employed/2026").AssertProp("books.quarters.2.declaration.revenue", 500_000)
 	browser.PutJSON("/income/declarations/2026/3", map[string]any{"declared_on": "2026-11-05"}).
-		AssertProp("books.quarters.2.declaration", map[string]any{"revenue": 500_100, "declared_on": "2026-11-05"})
+		AssertProp("books.quarters.2.declaration.revenue", 500_100).
+		AssertProp("books.quarters.2.declaration.declared_on", "2026-11-05")
 	client.AssertDatabaseCount("declarations", 1)
 
 	other := client.Create(factories.User)
@@ -298,8 +324,54 @@ func TestQuartersCanBeDeclared(t *testing.T) {
 	client.AssertDatabaseCount("declarations", 0)
 }
 
+func TestDeclarationsKeepTheirPapers(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+	declare := url.Values{"_method": {"PUT"}, "declared_on": {"2026-10-05"}}
+	proof := webtest.File{Field: "proof", Name: "declaration.pdf", Content: []byte("%PDF-1.7\n%%EOF")}
+	notice := webtest.File{Field: "payment_notice", Name: "avis.pdf", Content: []byte("%PDF-1.7\n%%EOF")}
+
+	browser.Upload("/income/declarations/2026/3", declare, proof).AssertValid()
+	browser.Get("/income/declarations/2026/3/payment-notice").AssertNotFound()
+	browser.Upload("/income/declarations/2026/3", declare, notice).AssertValid()
+
+	first, err := model.Query[models.Declaration]().Sole(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	browser.Get("/income/declarations/2026/3/proof").AssertOK().
+		AssertHeader("Content-Type", "application/pdf").
+		AssertHeader("Content-Disposition", `inline; filename="Q3 2026 declaration.pdf"`)
+	browser.Get("/income/declarations/2026/3/payment-notice").AssertOK().
+		AssertHeader("Content-Disposition", `inline; filename="Q3 2026 payment notice.pdf"`)
+	browser.Get("/income/declarations/2026/3/receipt").AssertNotFound()
+	other := client.Create(factories.User)
+	client.ActingAs(&other).Get("/income/declarations/2026/3/proof").AssertNotFound()
+
+	// A new date keeps the papers, and a new paper replaces the old one...
+	browser.PutJSON("/income/declarations/2026/3", map[string]any{"declared_on": "2026-10-06", "proof": nil}).AssertValid()
+	browser.Upload("/income/declarations/2026/3", declare, proof).AssertValid()
+
+	second, err := model.Query[models.Declaration]().Sole(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if *second.ProofPath == *first.ProofPath || *second.PaymentNoticePath != *first.PaymentNoticePath {
+		t.Fatalf("the proof should be new and the notice the same, got %v", second)
+	}
+	client.Disk("local").AssertMissing(*first.ProofPath).AssertExists(*second.ProofPath)
+
+	browser.Delete("/income/declarations/2026/3").AssertRedirect("/income/self-employed/2026?quarter=3")
+	client.Disk("local").AssertMissing(*second.ProofPath).AssertMissing(*second.PaymentNoticePath)
+}
+
 func TestDeclarationsAreChecked(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
@@ -312,6 +384,12 @@ func TestDeclarationsAreChecked(t *testing.T) {
 	for _, path := range []string{"2025/1", "2027/1", "2026/0", "2026/5", "2026/last"} {
 		browser.PutJSON("/income/declarations/"+path, map[string]any{"declared_on": "2026-12-01"}).AssertNotFound()
 	}
+
+	page := []byte("<html><script></script></html>")
+	browser.Upload("/income/declarations/2026/3", url.Values{"_method": {"PUT"}, "declared_on": {"2026-10-05"}},
+		webtest.File{Field: "proof", Name: "declaration.pdf", Content: page},
+		webtest.File{Field: "payment_notice", Name: "avis.pdf", Content: page},
+	).AssertInvalid("proof", "payment_notice")
 
 	client.AssertDatabaseCount("declarations", 0)
 }

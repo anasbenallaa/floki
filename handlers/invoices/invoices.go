@@ -3,7 +3,6 @@ package invoices
 import (
 	"context"
 
-	"go.laravel.com/date"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -15,9 +14,9 @@ import (
 	"app/models"
 )
 
-// SaveInvoice also has the income that the invoice is for.
+// SaveInvoice also has how the invoice is numbered and designed.
 type SaveInvoice struct {
-	actions.IncomeDetails
+	actions.InvoiceDetails
 
 	Number          string `json:"number"`
 	InvoiceDesignID *int64 `json:"invoice_design_id"`
@@ -40,25 +39,17 @@ func (f *SaveInvoice) Rules() validation.Rules {
 	)
 }
 
-// invoice comes with the income that it's for.
+// invoice has who it's for, what it comes to, and whether it was paid.
 type invoice struct {
 	models.Invoice
-	Customer   models.Customer `json:"customer"`
-	ClientID   *int64          `json:"client_id"`
-	Amount     int64           `json:"amount"`
-	ReceivedOn date.Date       `json:"received_on"`
-	Note       *string         `json:"note"`
+	Customer models.Customer `json:"customer"`
+	Proforma bool            `json:"proforma"`
+	Total    int64           `json:"total"`
 }
 
-func withIncome(i models.Invoice) invoice {
-	return invoice{
-		Invoice:    i,
-		Customer:   i.Customer(),
-		ClientID:   i.Income.ClientID,
-		Amount:     i.Income.Amount,
-		ReceivedOn: i.Income.ReceivedOn,
-		Note:       i.Income.Note,
-	}
+// described needs the client to be loaded.
+func described(i models.Invoice) invoice {
+	return invoice{Invoice: i, Customer: i.Customer(), Proforma: i.IsProforma(), Total: i.Total()}
 }
 
 // client is one to choose from.
@@ -69,7 +60,7 @@ type client struct {
 
 func Index(r *web.Request) *web.Response {
 	found, err := model.Related[models.Invoice](models.CurrentUser(r), "invoices").
-		With("income.client").
+		With("client").
 		OrderByDesc("id").
 		Get(r)
 	if err != nil {
@@ -78,7 +69,7 @@ func Index(r *web.Request) *web.Response {
 
 	invoices := make([]invoice, len(found))
 	for i := range found {
-		invoices[i] = withIncome(found[i])
+		invoices[i] = described(found[i])
 	}
 
 	organization, err := actions.FindOrganization(r, models.SelfEmployed)
@@ -107,7 +98,7 @@ func Create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	head.Merge(r, head.Head{Title: "New invoice"})
+	head.Merge(r, head.Head{Title: "New proforma"})
 
 	return inertia.Render("invoices/Create", props)
 }
@@ -124,11 +115,11 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	invoice := models.Invoice{Number: form.Number, InvoiceDesignID: form.InvoiceDesignID}
-	if err := actions.AddIncome(r, &organization, form.IncomeDetails, &invoice); err != nil {
+	if err := actions.AddProforma(r, &organization, form.InvoiceDetails, &invoice); err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Invoice created")
+	inertia.Flash(r, "toast", "Proforma created")
 
 	return web.RedirectRoute("invoices.edit", "invoice", invoice.ID)
 }
@@ -144,9 +135,9 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	props["invoice"] = withIncome(invoice)
+	props["invoice"] = described(invoice)
 
-	head.Merge(r, head.Head{Title: "Invoice " + invoice.Number})
+	head.Merge(r, head.Head{Title: kindOf(invoice) + " " + invoice.Number})
 
 	return inertia.Render("invoices/Edit", props)
 }
@@ -165,35 +156,48 @@ func Update(r *web.Request) *web.Response {
 	invoice.Number = form.Number
 	invoice.InvoiceDesignID = form.InvoiceDesignID
 
-	if err := actions.UpdateInvoice(r, &invoice, form.IncomeDetails); err != nil {
+	if err := actions.UpdateInvoice(r, &invoice, form.InvoiceDetails); err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Invoice saved")
+	inertia.Flash(r, "toast", kindOf(invoice)+" saved")
 
 	return web.RedirectRoute("invoices.edit", "invoice", invoice.ID)
 }
 
-// Destroy deletes the income, which takes its invoice along.
+// Destroy deletes the income of a paid invoice, which takes the invoice along.
 func Destroy(r *web.Request) *web.Response {
 	invoice, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, invoice.Income); err != nil {
+	if invoice.Income != nil {
+		err = model.Delete(r, invoice.Income)
+	} else {
+		err = model.Delete(r, &invoice)
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", "Invoice deleted")
+	inertia.Flash(r, "toast", kindOf(invoice)+" deleted")
 
 	return web.RedirectRoute("invoices.index")
 }
 
 func find(r *web.Request) (models.Invoice, error) {
 	return model.Related[models.Invoice](models.CurrentUser(r), "invoices").
-		With("organization", "income.client").
+		With("organization", "income", "client").
 		FromRoute(r, "invoice")
+}
+
+func kindOf(invoice models.Invoice) string {
+	if invoice.IsProforma() {
+		return "Proforma"
+	}
+
+	return "Invoice"
 }
 
 // choices are the props that every invoice can be filled in with.

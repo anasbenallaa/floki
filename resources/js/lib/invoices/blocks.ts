@@ -34,6 +34,8 @@ interface Definition<S extends Settings> {
     icon: IconType;
     defaults: S;
     groups: FieldGroup[];
+    /** Takes no room, and lies over the block before it. */
+    floats?: boolean;
 }
 
 const define = <S extends Settings>(definition: Definition<S>) => definition;
@@ -84,6 +86,17 @@ const widthGroup: FieldGroup = {
         { key: 'atEnd', label: 'Keep at the right', type: 'toggle' },
     ],
 };
+/** Moves and turns an image away from its place, which dragging it on the paper does too. */
+const pressed = { x: 0, y: 0, rotate: 0 };
+const pressedGroup: FieldGroup = {
+    heading: 'Position',
+    fields: [
+        { key: 'x', label: 'Horizontal', type: 'range', min: -800, max: 800, unit: 'px' },
+        { key: 'y', label: 'Vertical', type: 'range', min: -800, max: 800, unit: 'px' },
+        { key: 'rotate', label: 'Rotation', type: 'range', min: -180, max: 180, unit: '°' },
+    ],
+};
+
 const placementGroup: FieldGroup = {
     ...widthGroup,
     fields: [{ key: 'align', label: 'Alignment', type: 'align' }, ...widthGroup.fields],
@@ -323,6 +336,7 @@ export const blocks = {
             size: 12,
             weight: '400',
             color: '',
+            ...pressed,
             ...placement,
             ...box,
             width: '4',
@@ -338,9 +352,24 @@ export const blocks = {
                 ],
             },
             { heading: 'Text', fields: [size('size', 'Size', 32), weight('weight'), color('color')] },
+            { ...pressedGroup, heading: 'Signature position' },
             placementGroup,
             boxGroup,
         ],
+    }),
+    stamp: define({
+        label: 'Stamp',
+        icon: 'check-circle',
+        defaults: { height: 96, ...pressed, ...box },
+        groups: [
+            {
+                heading: 'Stamp',
+                fields: [{ key: 'height', label: 'Height', type: 'range', min: 32, max: 240, unit: 'px' }],
+            },
+            pressedGroup,
+            boxGroup,
+        ],
+        floats: true,
     }),
     divider: define({
         label: 'Divider',
@@ -382,6 +411,11 @@ export const blocks = {
 };
 
 export type BlockType = keyof typeof blocks;
+
+/** The blocks with an image that can be dragged and turned on the paper. */
+export const movable: BlockType[] = ['signature', 'stamp'];
+
+export const floats = (type: BlockType) => 'floats' in blocks[type] && blocks[type].floats === true;
 export type BlockSettings<T extends BlockType> = (typeof blocks)[T]['defaults'];
 
 /** The settings of the whole design. */

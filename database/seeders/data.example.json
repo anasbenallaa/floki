@@ -50,9 +50,27 @@
             "identifiers": { "cin": "AB123456" }
         }
     ],
-    "incomes": [
-        { "client": "Northwind Studio", "amount": 1200000, "received_on": "2026-01-05", "note": "Website" },
-        { "client": "Sara", "amount": 50000, "received_on": "2026-02-10" },
-        { "client": "Someone else", "amount": 120000, "received_on": "2026-02-12" }
+    "invoices": [
+        {
+            "number": "2026001",
+            "client": "Northwind Studio",
+            "issued_on": "2026-01-05",
+            "lines": [
+                { "description": "Website", "quantity": 1, "price": 1080000 },
+                { "description": "Hosting, per month", "quantity": 12, "price": 10000 }
+            ]
+        },
+        {
+            "number": "2026002",
+            "client": "Sara",
+            "issued_on": "2026-02-10",
+            "lines": [{ "description": "Logo", "quantity": 1, "price": 50000 }]
+        },
+        {
+            "number": "2026003",
+            "client": "Someone else",
+            "issued_on": "2026-02-12",
+            "lines": [{ "description": "Development, per day", "quantity": 1.5, "price": 80000 }]
+        }
     ]
 }

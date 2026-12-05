@@ -1,14 +1,13 @@
 import { TextField } from '@xco-agency/corex-ui';
 import { type ComponentProps, useEffect, useImperativeHandle, useRef } from 'react';
 
-interface Props extends Omit<ComponentProps<typeof TextField>, 'prefix' | 'multiline' | 'autoComplete'> {
-    currency: string;
+interface Props extends Omit<ComponentProps<typeof TextField>, 'multiline' | 'autoComplete'> {
     /** Whether it may be below zero. */
     signed?: boolean;
 }
 
-/** Takes decimals with a comma too, which the money field of Corex drops: it makes 1200,50 into 120050. */
-export function AmountField({ ref, currency, signed = false, ...props }: Props) {
+/** Takes decimals with a comma too, which the number fields of Corex don't: it makes 1200,50 into 120050. */
+export function DecimalField({ ref, signed = false, ...props }: Props) {
     const field = useRef<HTMLElement>(null);
 
     useImperativeHandle(ref, () => field.current!);
@@ -24,5 +23,9 @@ export function AmountField({ ref, currency, signed = false, ...props }: Props) 
         return () => cancelAnimationFrame(frame);
     }, [signed]);
 
-    return <TextField ref={field} prefix={currency} autoComplete="off" {...props} />;
+    return <TextField ref={field} autoComplete="off" {...props} />;
+}
+
+export function AmountField({ currency, ...props }: Omit<Props, 'prefix'> & { currency: string }) {
+    return <DecimalField prefix={currency} {...props} />;
 }

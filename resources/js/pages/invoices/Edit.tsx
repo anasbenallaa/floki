@@ -1,7 +1,9 @@
 import { useForm } from '@inertiajs/react';
+import { Badge } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { EditForm } from '@/components/edit-form';
+import { ConfirmInvoice } from '@/components/invoices/confirm-invoice';
 import { DeleteInvoice } from '@/components/invoices/delete-invoice';
 import { InvoiceFields } from '@/components/invoices/invoice-fields';
 import { InvoiceSheet } from '@/components/invoices/invoice-sheet';
@@ -15,29 +17,45 @@ import {
     type IssuedInvoice,
 } from '@/lib/invoices/issued';
 
-export default function EditInvoice({ invoice, ...choices }: InvoiceChoices & { invoice: IssuedInvoice }) {
+type Props = InvoiceChoices & { invoice: IssuedInvoice };
+
+export default function EditInvoice(props: Props) {
+    // Once it's confirmed, it has another number and day than the form...
+    return <InvoiceEditor key={String(props.invoice.proforma)} {...props} />;
+}
+
+function InvoiceEditor({ invoice, ...choices }: Props) {
     const [deleting, setDeleting] = useState(false);
+    const [confirming, setConfirming] = useState(false);
     const form = useForm<InvoiceData>(invoiceData(invoice));
+    const { proforma } = invoice;
 
     function save() {
         form.transform(invoiceInput);
         form.patch(`/invoices/${invoice.id}`, { preserveScroll: true });
     }
 
+    const print = {
+        label: 'Print or PDF',
+        icon: 'print',
+        disabled: form.isDirty,
+        onClick: () => window.print(),
+    } as const;
+    const remove = { label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) } as const;
+
     return (
         <Page
             heading={invoice.number}
+            accessory={<Badge tone={proforma ? 'attention' : 'success'}>{proforma ? 'Proforma' : 'Invoice'}</Badge>}
             inlineSize="large"
-            primaryAction={{
-                label: 'Print or PDF',
-                icon: 'print',
-                disabled: form.isDirty,
-                onClick: () => window.print(),
-            }}
-            secondaryActions={[
-                { label: 'Show in income', href: incomeUrl(invoice.received_on) },
-                { label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) },
-            ]}
+            primaryAction={
+                proforma
+                    ? { label: 'Confirm', icon: 'check', disabled: form.isDirty, onClick: () => setConfirming(true) }
+                    : print
+            }
+            secondaryActions={
+                proforma ? [print, remove] : [{ label: 'Show in income', href: incomeUrl(invoice.issued_on) }, remove]
+            }
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="grid items-start gap-4 max-md:pt-2 md:pr-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -47,6 +65,14 @@ export default function EditInvoice({ invoice, ...choices }: InvoiceChoices & { 
                 </EditForm>
             </div>
             <DeleteInvoice invoice={invoice} open={deleting} onClose={() => setDeleting(false)} />
+            {proforma && (
+                <ConfirmInvoice
+                    proforma={invoice}
+                    numbers={choices.numbers.invoice}
+                    open={confirming}
+                    onClose={() => setConfirming(false)}
+                />
+            )}
         </Page>
     );
 }

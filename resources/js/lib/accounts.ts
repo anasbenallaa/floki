@@ -30,19 +30,22 @@ export interface Account {
     statement_balance: number | null;
     statement_on: string | null;
     is_active: boolean;
+    /** What the transactions left in it, from its opening balance. */
+    balance: number;
+    /** What the last statement says more than the books did on its day. */
+    statement_difference: number | null;
+    /** Which keep it from being deleted. */
+    has_transactions: boolean;
 }
 
 /** What one unit of every currency is worth in dollars. */
 export type Rates = Record<string, number>;
 
-/** What the last statement says, or the opening balance until there is one. */
-export const balanceOf = (account: Account) => account.statement_balance ?? account.opening_balance;
-
 /** Returns undefined while the rate is missing. */
-export function balanceInDollars(account: Account, rates: Rates = {}) {
-    const rate = account.currency === 'USD' ? 1 : rates[account.currency];
+export function balanceInDollars({ currency, balance }: Account, rates: Rates = {}) {
+    const rate = currency === 'USD' ? 1 : rates[currency];
 
-    return rate && Math.round(balanceOf(account) * rate);
+    return rate && Math.round(balance * rate);
 }
 
 export function totalInDollars(accounts: Account[], rates?: Rates) {

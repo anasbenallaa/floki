@@ -1,7 +1,8 @@
 import { today } from '@/lib/dates';
 import { type IncomeData, incomeData, incomeInput, nameIn, newIncomeData } from '@/lib/income-form';
-import { currencies, type Format, type Invoice, type OrganizationType } from '@/lib/invoices/invoice';
+import { currencies, type Format, type Invoice, type OrganizationType, titleOf } from '@/lib/invoices/invoice';
 import { completeLayout, type Layout } from '@/lib/invoices/layout';
+import { type InvoiceLine, parseQuantity } from '@/lib/invoices/lines';
 import { stylesFor } from '@/lib/invoices/presets';
 import type { InvoiceDesign, InvoiceOrganization } from '@/lib/invoices/variables';
 import { parseAmount } from '@/lib/money';
@@ -17,7 +18,7 @@ export interface Customer {
     email: string;
 }
 
-/** An invoice that was given out, with the income that it's for. */
+/** An invoice that was given out. It's a proforma until it's paid, and then it has its income. */
 export interface IssuedInvoice {
     id: number;
     number: string;
@@ -25,18 +26,22 @@ export interface IssuedInvoice {
     invoice_design_id: number | null;
     customer: Customer;
     client_id: number | null;
+    issued_on: string;
+    lines: InvoiceLine[];
+    proforma: boolean;
     /** In cents. */
-    amount: number;
-    received_on: string;
-    note: string | null;
+    total: number;
 }
+
+/** The next number of every year. */
+export type Numbers = Record<string, string>;
 
 /** What invoices can be filled in with. */
 export interface InvoiceChoices {
     organization: InvoiceOrganization;
     clients: (Customer & { id: number })[];
-    /** The next number of every year. */
-    numbers: Record<string, string>;
+    /** Proformas count on their own. */
+    numbers: { proforma: Numbers; invoice: Numbers };
 }
 
 export interface InvoiceData extends IncomeData {
@@ -45,35 +50,39 @@ export interface InvoiceData extends IncomeData {
     invoice_design_id: string;
 }
 
-export function newInvoiceData(numbers: InvoiceChoices['numbers']): InvoiceData {
+export function newInvoiceData({ proforma }: InvoiceChoices['numbers']): InvoiceData {
     const day = today();
 
-    return { ...newIncomeData(day), number: numbers[yearOf(day)] ?? '', invoice_design_id: '' };
+    return { ...newIncomeData(day), number: proforma[yearOf(day)] ?? '', invoice_design_id: '' };
 }
 
-export const invoiceData = ({ number, invoice_design_id, customer, ...income }: IssuedInvoice): InvoiceData => ({
-    ...incomeData({ ...income, name: customer.name }),
+export const invoiceData = ({ number, invoice_design_id, customer, ...details }: IssuedInvoice): InvoiceData => ({
+    ...incomeData({ ...details, name: customer.name }),
     number,
     invoice_design_id: String(invoice_design_id ?? ''),
 });
 
 export const invoiceInput = (data: InvoiceData) => incomeInput(data);
 
-/** Changes the income. Unless the user wrote the number, it goes with the year. */
-export function withIncome(
+/** The numbers that an invoice counts on from, which a new one has as a proforma. */
+export const numbersOf = ({ proforma, invoice }: InvoiceChoices['numbers'], issued?: IssuedInvoice) =>
+    issued && !issued.proforma ? invoice : proforma;
+
+/** Changes the details. Unless the user wrote the number, it goes with the year. */
+export function withDetails(
     data: InvoiceData,
-    income: Partial<IncomeData>,
-    numbers: InvoiceChoices['numbers'],
+    details: Partial<IncomeData>,
+    numbers: Numbers,
     invoice?: IssuedInvoice,
 ): InvoiceData {
-    const year = yearOf(income.received_on ?? data.received_on);
+    const year = yearOf(details.issued_on ?? data.issued_on);
     const isOwn = data.number !== invoice?.number && !Object.values(numbers).includes(data.number);
-    const next = invoice && year === yearOf(invoice.received_on) ? invoice.number : numbers[year];
+    const next = invoice && year === yearOf(invoice.issued_on) ? invoice.number : numbers[year];
 
-    return { ...data, ...income, number: isOwn ? data.number : (next ?? data.number) };
+    return { ...data, ...details, number: isOwn ? data.number : (next ?? data.number) };
 }
 
-const yearOf = (day: string) => day.slice(0, 4);
+export const yearOf = (day: string) => day.slice(0, 4);
 
 /** Fills in the paper. Until another one is chosen, the customer stays as the invoice has them. */
 export function paperInvoice(
@@ -86,13 +95,13 @@ export function paperInvoice(
         invoice && data.client === invoiceData(invoice).client
             ? invoice.customer
             : clients.find(({ id }) => String(id) === data.client);
-    const date = new Date(`${data.received_on || today()}T00:00`);
-    const service = format.locale.startsWith('fr') ? 'Prestation de services' : 'Services';
+    const date = new Date(`${data.issued_on || today()}T00:00`);
 
     return {
         number: data.number,
+        proforma: invoice?.proforma ?? true,
         date,
-        // It's paid by then, as there's no income before...
+        // Invoices are made once they're paid...
         dueDate: date,
         currency: currencies[organization.type],
         customer: {
@@ -101,7 +110,11 @@ export function paperInvoice(
             address: customer ? addressOf(customer, organization.type, format) : '',
             email: customer?.email ?? '',
         },
-        items: [{ description: data.note || service, quantity: 1, price: (parseAmount(data.amount) ?? 0) / 100 }],
+        items: data.lines.map(({ description, quantity, price }) => ({
+            description,
+            quantity: parseQuantity(quantity) ?? 0,
+            price: (parseAmount(price) ?? 0) / 100,
+        })),
         taxRate: 0,
     };
 }
@@ -126,5 +139,5 @@ export const layoutOf = (design: InvoiceDesign | undefined, type: OrganizationTy
     design ? completeLayout(design.layout) : stylesFor(type)[0].create(type);
 
 /** What the file of an invoice is called. */
-export const fileNameOf = ({ number, customer }: Invoice, { locale }: Format) =>
-    `${locale.startsWith('fr') ? 'Facture' : 'Invoice'} ${number} - ${customer.name}`;
+export const fileNameOf = (invoice: Invoice, format: Format) =>
+    `${titleOf(invoice, format)} ${invoice.number} - ${invoice.customer.name}`;

@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
+import { InlineError, Modal, Text } from '@xco-agency/corex-ui';
 
 import type { Account } from '@/lib/accounts';
 
@@ -10,6 +10,7 @@ interface Props {
 
 export function DeleteAccount({ account, onClose }: Props) {
     const form = useForm({});
+    const isUsed = account?.has_transactions ?? false;
 
     function submit() {
         if (account) {
@@ -19,13 +20,22 @@ export function DeleteAccount({ account, onClose }: Props) {
 
     return (
         <Modal
-            heading={`Delete ${account?.name ?? 'account'}?`}
+            heading={isUsed ? `${account?.name} can't be deleted` : `Delete ${account?.name ?? 'account'}?`}
             open={account !== undefined}
             onClose={onClose}
-            primaryAction={{ content: 'Delete', destructive: true, loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
+            primaryAction={
+                isUsed
+                    ? { content: 'OK', onAction: onClose }
+                    : { content: 'Delete', destructive: true, loading: form.processing, onAction: submit }
+            }
+            secondaryActions={isUsed ? [] : [{ content: 'Cancel', onAction: onClose }]}
         >
-            <Text>The account and its balances are only deleted here. This can't be undone.</Text>
+            <Text>
+                {isUsed
+                    ? 'Its transactions would be gone from the books. Turn off Active in its settings instead, so it no longer shows up for new transactions.'
+                    : "The account is only deleted here. This can't be undone."}
+            </Text>
+            <InlineError message={(form.errors as Record<string, string>).account} />
         </Modal>
     );
 }

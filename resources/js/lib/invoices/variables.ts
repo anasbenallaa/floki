@@ -6,6 +6,7 @@ import {
     type OrganizationType,
     subtotalOf,
     taxOf,
+    titleOf,
 } from '@/lib/invoices/invoice';
 import { type Layout, parts, type SavedLayout } from '@/lib/invoices/layout';
 import { amountInWords } from '@/lib/invoices/words';
@@ -23,6 +24,7 @@ export interface InvoiceOrganization {
     label: string;
     logo_path: string | null;
     signature_path: string | null;
+    stamp_path: string | null;
     details: { key: string; label: string; value: string }[];
     designs: InvoiceDesign[];
 }
@@ -48,6 +50,7 @@ export function variablesOf(
         {
             heading: 'Invoice',
             variables: [
+                { key: 'invoice.title', label: 'Invoice or proforma', value: titleOf(invoice, format) },
                 { key: 'invoice.number', label: 'Invoice number', value: number },
                 { key: 'invoice.date', label: 'Invoice date', value: formatDate(date, format) },
                 { key: 'invoice.due_date', label: 'Due date', value: formatDate(dueDate, format) },
