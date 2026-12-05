@@ -1,5 +1,5 @@
 import { router, useForm, useHttp } from '@inertiajs/react';
-import { Badge, Banner, Button, Card, FormLayout, Text, TextField } from '@xco-agency/corex-ui';
+import { Badge, Banner, Button, Card, FormLayout, Segment, Text, TextField } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
 import { DecimalField } from '@/components/amount-field';
@@ -16,7 +16,10 @@ import {
     type ElectricityChain,
     electricityCurrency,
     type ElectricityStatement,
+    formatDH,
+    formatKWh,
     formatScaled,
+    type HouseholdMode,
     monthLabel,
     scaledOrText,
 } from '@/lib/electricity';
@@ -42,7 +45,11 @@ function readingData(props: Props) {
         year: month.year,
         month: month.month,
         current_index: statement ? formatScaled(statement.current_index, 3).replaceAll(',', '') : '',
+        // The bill of the household is what's usually at hand, so a new receipt starts from it...
+        household_mode: (statement?.household_mode ?? 'bill') as HouseholdMode,
         household: statement ? formatScaled(statement.household, 3).replaceAll(',', '') : '',
+        household_bill:
+            statement?.household_bill != null ? formatScaled(statement.household_bill, 2, 2).replaceAll(',', '') : '',
         read_on: readOn,
         previous_read_on:
             statement?.previous_read_on ?? chain.previous_read_on ?? previousReadOn.toISOString().slice(0, 10),
@@ -56,7 +63,9 @@ function sent(data: ReadingData, chain: ElectricityChain) {
     return {
         ...data,
         current_index: scaledOrText(data.current_index, 3),
-        household: scaledOrText(data.household, 3),
+        // Only the one that's used is sent, and the server works the other out...
+        household: data.household_mode === 'kwh' ? scaledOrText(data.household, 3) : null,
+        household_bill: data.household_mode === 'bill' ? scaledOrText(data.household_bill, 2) : null,
         previous_read_on: chain.previous ? null : data.previous_read_on || null,
         extras: data.extras.map(({ label, amount }) => ({ label, amount: parseAmount(amount) })),
     };
@@ -185,15 +194,38 @@ export default function EditElectricity(props: Props) {
                                             required
                                         />
                                     </FormLayout.Group>
-                                    <DecimalField
-                                        label="Household consumption (kWh)"
-                                        value={form.data.household}
-                                        onChange={(household) => form.setData('household', household)}
-                                        error={errors.household}
-                                        details={`The whole house, from the official bill. It chooses the tranche and the household's TPPAN, while ${accountName} pays for her own kWh.`}
-                                        disabled={isLocked}
-                                        required
+                                    <Segment
+                                        accessibilityLabel="Household consumption"
+                                        inlineSize="fill"
+                                        options={[
+                                            { value: 'bill', label: 'From the bill amount' },
+                                            { value: 'kwh', label: 'From the kWh' },
+                                        ]}
+                                        value={form.data.household_mode}
+                                        onChange={(mode) => form.setData('household_mode', mode as HouseholdMode)}
                                     />
+                                    {form.data.household_mode === 'bill' ? (
+                                        <DecimalField
+                                            label="Household bill (TTC)"
+                                            prefix={electricityCurrency}
+                                            value={form.data.household_bill}
+                                            onChange={(bill) => form.setData('household_bill', bill)}
+                                            error={errors.household_bill}
+                                            details={householdDetails(preview.calculation, accountName)}
+                                            disabled={isLocked}
+                                            required
+                                        />
+                                    ) : (
+                                        <DecimalField
+                                            label="Household consumption (kWh)"
+                                            value={form.data.household}
+                                            onChange={(household) => form.setData('household', household)}
+                                            error={errors.household}
+                                            details={`The whole house, from the official bill. It chooses the tranche and the household's TPPAN, while ${accountName} pays for her own kWh.`}
+                                            disabled={isLocked}
+                                            required
+                                        />
+                                    )}
                                     <FormLayout.Group>
                                         <DateField
                                             label="Previous reading"
@@ -320,13 +352,27 @@ export default function EditElectricity(props: Props) {
     );
 }
 
+/** What the household's bill comes to in kWh, as far as it's calculated. */
+function householdDetails(calculation: ElectricityCalculation | undefined, accountName: string) {
+    const source = calculation?.household_source;
+    if (!source) {
+        return `The total of the whole house's bill, with VAT. The household's kWh are worked out from it, and they choose the tranche and the TPPAN, while ${accountName} pays for her own kWh.`;
+    }
+
+    return source.exact
+        ? `The household used ${formatKWh(calculation.household)}.`
+        : `The household used about ${formatKWh(calculation.household)}, which costs ${formatDH(source.computed)}. That's the closest to the bill.`;
+}
+
 /** Calculates the receipt on the server as the reading changes, starting with the saved one. */
 function usePreview(data: ReadingData, chain: ElectricityChain, statement: ElectricityStatement | null) {
     const http = useHttp<Record<string, never>, ElectricityCalculation>({});
     const [calculation, setCalculation] = useState(statement?.calculation);
     const [error, setError] = useState<string>();
     const payload = JSON.stringify({ ...sent(data, chain), statement_id: statement?.id ?? null });
-    const isComplete = data.current_index.trim() !== '' && data.household.trim() !== '';
+    const isComplete =
+        data.current_index.trim() !== '' &&
+        (data.household_mode === 'bill' ? data.household_bill : data.household).trim() !== '';
 
     useEffect(() => {
         if (!isComplete) return;

@@ -1,7 +1,14 @@
 import { Divider, Text } from '@xco-agency/corex-ui';
 import type { ReactNode } from 'react';
 
-import { type ElectricityCalculation, formatDH, formatKWh, formatPercent, formatRate } from '@/lib/electricity';
+import {
+    type ElectricityCalculation,
+    formatDH,
+    formatKWh,
+    formatPercent,
+    formatRate,
+    type HouseholdSource,
+} from '@/lib/electricity';
 
 interface Props {
     calculation: ElectricityCalculation;
@@ -16,8 +23,8 @@ export function ElectricityBreakdown({ calculation: c, accountName }: Props) {
         <div className="flex flex-col gap-3 text-[13px] leading-5">
             <div className="flex items-end justify-between gap-3">
                 <div>
-                    <Text color="subdued">Total due by {accountName}</Text>
-                    <p className="text-2xl font-semibold tracking-tight text-neutral-950 tabular-nums">
+                    <Text color="subdued">{accountName} owes</Text>
+                    <p className="text-3xl font-semibold tracking-tight text-neutral-950 tabular-nums">
                         {formatDH(c.total)}
                     </p>
                 </div>
@@ -26,11 +33,13 @@ export function ElectricityBreakdown({ calculation: c, accountName }: Props) {
                 </Text>
             </div>
             <p className="text-neutral-600">
-                The household used {formatKWh(c.household)}, which reaches {c.tranche_label}.{' '}
+                The household used {formatKWh(c.household)}
+                {c.household_source ? ', worked out from its bill' : ''}, which reaches {c.tranche_label}.{' '}
                 {c.selective
                     ? `It's selective, so all of ${accountName}'s kWh are priced at its rate.`
                     : `It's progressive, so ${accountName}'s kWh are priced tranche by tranche.`}
             </p>
+            {c.household_source && <HouseholdBill source={c.household_source} />}
             <Divider />
             <Section heading="Energy">
                 {c.energy.length === 0 && <Row label="No consumption" amount={0} />}
@@ -84,6 +93,27 @@ export function ElectricityBreakdown({ calculation: c, accountName }: Props) {
                 the month.
             </Text>
         </div>
+    );
+}
+
+/** The household's bill that its consumption was found from, with what's left when no consumption matches it. */
+function HouseholdBill({ source }: { source: HouseholdSource }) {
+    return (
+        <Section heading="Household bill">
+            <Row label="Bill typed in (TTC)" amount={source.bill} />
+            <Row label="Energy" detail="Without VAT" amount={source.energy} />
+            <Row label="Fixed fees" detail="Without VAT" amount={source.fees} />
+            <Row label="TPPAN" detail="Without VAT" amount={source.tppan} />
+            <Row label="VAT" amount={source.vat} />
+            {source.exact ? (
+                <Text color="subdued">The consumption matches the bill to the cent.</Text>
+            ) : (
+                <p className="text-amber-700">
+                    No consumption costs exactly {formatDH(source.bill)}. The closest costs {formatDH(source.computed)},
+                    which is {formatDH(Math.abs(source.difference))} {source.difference > 0 ? 'less' : 'more'}.
+                </p>
+            )}
+        </Section>
     );
 }
 

@@ -373,3 +373,90 @@ func moroccanReference(t *testing.T, at time.Time) string {
 	}
 	return at.In(zone).Format("20060102150405")
 }
+
+// The owner types the total of the household's bill and the index of the sub-meter, and the receipt is what she owes.
+func TestTheHouseholdBillGivesTheReceiptOfOctober(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	october := electricityInput(map[string]any{
+		"month":            10,
+		"current_index":    85_000,
+		"household_mode":   "bill",
+		"household_bill":   37_800,
+		"household":        nil,
+		"read_on":          "2026-10-31",
+		"previous_read_on": "2026-09-30",
+	})
+
+	browser.PostJSON("/electricity/preview", october).
+		AssertOK().
+		AssertJSONPath("household", 272_000).
+		AssertJSONPath("household_source.bill", 37_800).
+		AssertJSONPath("household_source.computed", 37_800).
+		AssertJSONPath("household_source.difference", 0).
+		AssertJSONPath("household_source.exact", true).
+		AssertJSONPath("tranche", 4).
+		AssertJSONPath("tppan.amount", 1945).
+		AssertJSONPath("fixed.amount", 1077).
+		AssertJSONPath("total", 12947)
+	client.AssertDatabaseCount("electricity_statements", 0)
+
+	browser.PostJSON("/electricity", october)
+	statement := latestElectricity(t, client)
+	if statement.Total != 12947 || statement.Household != 272_000 || statement.HouseholdMode != "bill" ||
+		statement.HouseholdBill == nil || *statement.HouseholdBill != 37_800 {
+		t.Errorf("the receipt is %d for %d Wh, %s %v", statement.Total, statement.Household, statement.HouseholdMode, statement.HouseholdBill)
+	}
+
+	// The same month with the consumption typed in is the same receipt, and keeps no bill...
+	page := fmt.Sprintf("/electricity/%d", statement.ID)
+	typed := electricityInput(map[string]any{
+		"month": 10, "current_index": 85_000, "household": 272_000, "read_on": "2026-10-31", "previous_read_on": "2026-09-30",
+	})
+	browser.PatchJSON(page, typed).AssertRedirect(page)
+	statement = latestElectricity(t, client)
+	if statement.Total != 12947 || statement.HouseholdMode != "kwh" || statement.HouseholdBill != nil {
+		t.Errorf("the typed receipt is %d, %s %v", statement.Total, statement.HouseholdMode, statement.HouseholdBill)
+	}
+
+	// ...and a bill of another month is worked out again when it's changed.
+	october["household_bill"] = 40_000
+	browser.PatchJSON(page, october)
+	statement = latestElectricity(t, client)
+	if statement.HouseholdMode != "bill" || statement.Household <= 272_000 || statement.Total <= 12947 {
+		t.Errorf("a bigger bill gave %d Wh and %d", statement.Household, statement.Total)
+	}
+	browser.Get(page).
+		AssertProp("statement.household_mode", "bill").
+		AssertProp("statement.household_bill", 40_000)
+}
+
+func TestTheHouseholdBillIsChecked(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+	bill := func(values map[string]any) map[string]any {
+		input := map[string]any{"household_mode": "bill", "household_bill": 37_800, "household": nil, "month": 10, "read_on": "2026-10-31", "current_index": 85_000, "previous_read_on": "2026-09-30"}
+		for key, value := range values {
+			input[key] = value
+		}
+
+		return electricityInput(input)
+	}
+
+	// Under the fixed fees, which are on every bill, or the consumption of the sub-meter...
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_bill": 2_150})).AssertInvalid("household_bill")
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_bill": 9_000})).AssertInvalid("household_bill")
+	browser.PostJSON("/electricity", bill(map[string]any{"household_bill": 2_150})).AssertInvalid("household_bill")
+
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_bill": nil})).AssertInvalid("household_bill")
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_bill": -1})).AssertInvalid("household_bill")
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_mode": "guess"})).AssertInvalid("household_mode")
+	browser.PostJSON("/electricity/preview", bill(map[string]any{"household_mode": "kwh", "household": nil})).AssertInvalid("household")
+
+	// A bill that isn't used is left alone in the other mode...
+	browser.PostJSON("/electricity/preview", electricityInput(map[string]any{"household_bill": 1})).AssertOK().AssertJSONPath("household_source", nil)
+	client.AssertDatabaseCount("electricity_statements", 0)
+}

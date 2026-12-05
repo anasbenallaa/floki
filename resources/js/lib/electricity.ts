@@ -55,10 +55,29 @@ export interface ElectricityLine {
     ttc: number;
 }
 
+/** How a household's consumption was worked out from the total of its bill, in cents. */
+export interface HouseholdSource {
+    bill: number;
+    /** What the household pays for the consumption that was found. */
+    computed: number;
+    /** The bill minus the computed one, which is 0 when the consumption matches it exactly. */
+    difference: number;
+    exact: boolean;
+    /** The parts of the computed bill, where the energy and the fixed fees are without VAT. */
+    energy: number;
+    fees: number;
+    tppan: number;
+    vat: number;
+}
+
+export type HouseholdMode = 'kwh' | 'bill';
+
 export interface ElectricityCalculation {
     days: number;
     consumption: number;
     household: number;
+    /** Missing on receipts from before, and null when the household's consumption was typed in. */
+    household_source?: HouseholdSource | null;
     tranche: number;
     tranche_label: string;
     selective: boolean;
@@ -100,6 +119,9 @@ export interface ElectricityStatement {
     previous_index: number;
     current_index: number;
     household: number;
+    household_mode: HouseholdMode;
+    /** The total with VAT of the household's bill, in cents, when its consumption was worked out from it. */
+    household_bill: number | null;
     previous_read_on: string;
     read_on: string;
     extras: ElectricityExtra[];

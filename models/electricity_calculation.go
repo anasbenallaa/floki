@@ -8,9 +8,12 @@ import (
 
 // ElectricityReading is what a month is calculated from.
 type ElectricityReading struct {
-	PreviousIndex  int64
-	CurrentIndex   int64
-	Household      int64
+	PreviousIndex int64
+	CurrentIndex  int64
+	Household     int64
+	// HouseholdBill is the total with VAT of the household's bill in cents, which the household's consumption is
+	// worked out from instead of Household when it's set.
+	HouseholdBill  *int64
 	PreviousReadOn date.Date
 	ReadOn         date.Date
 	Extras         []ElectricityExtra
@@ -21,6 +24,8 @@ type ElectricityCalculation struct {
 	Days        int   `json:"days"`
 	Consumption int64 `json:"consumption"`
 	Household   int64 `json:"household"`
+	// HouseholdSource is there when the household's consumption was worked out from the total of its bill.
+	HouseholdSource *HouseholdSource `json:"household_source"`
 	// Tranche is the one that the household reached, counting from 1.
 	Tranche      int               `json:"tranche"`
 	TrancheLabel string            `json:"tranche_label"`
@@ -107,8 +112,17 @@ func (t ElectricityTariff) Calculate(reading ElectricityReading) (ElectricityCal
 		return ElectricityCalculation{}, ElectricityError{"read_on", "A month can't be longer than a year."}
 	case consumption < 0:
 		return ElectricityCalculation{}, ElectricityError{"current_index", "The index can't be below the previous one."}
-	case reading.Household < consumption:
+	case reading.HouseholdBill == nil && reading.Household < consumption:
 		return ElectricityCalculation{}, ElectricityError{"household", "The household used at least what the sub-meter did."}
+	}
+
+	var source *HouseholdSource
+	if reading.HouseholdBill != nil {
+		household, found, err := t.HouseholdFromBill(*reading.HouseholdBill, days, consumption)
+		if err != nil {
+			return ElectricityCalculation{}, err
+		}
+		reading.Household, source = household, &found
 	}
 
 	prorate := func(wh int64) *big.Rat {
@@ -125,16 +139,17 @@ func (t ElectricityTariff) Calculate(reading ElectricityReading) (ElectricityCal
 	}
 
 	c := ElectricityCalculation{
-		Days:         days,
-		Consumption:  consumption,
-		Household:    reading.Household,
-		Tranche:      reached + 1,
-		TrancheLabel: t.Tranches[reached].Label,
-		Selective:    t.Tranches[reached].Selective,
-		Energy:       []ElectricityLine{},
-		Fees:         []ElectricityLine{},
-		Extras:       append([]ElectricityExtra{}, reading.Extras...),
-		Tariff:       t,
+		Days:            days,
+		Consumption:     consumption,
+		Household:       reading.Household,
+		HouseholdSource: source,
+		Tranche:         reached + 1,
+		TrancheLabel:    t.Tranches[reached].Label,
+		Selective:       t.Tranches[reached].Selective,
+		Energy:          []ElectricityLine{},
+		Fees:            []ElectricityLine{},
+		Extras:          append([]ElectricityExtra{}, reading.Extras...),
+		Tariff:          t,
 	}
 
 	own := big.NewRat(consumption, 1)

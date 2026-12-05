@@ -223,9 +223,13 @@ type ElectricityStatement struct {
 	AccountName string            `json:"account_name"`
 	MeterNumber *string           `json:"meter_number"`
 	// The indexes and the household are in Wh.
-	PreviousIndex  int64                       `json:"previous_index"`
-	CurrentIndex   int64                       `json:"current_index"`
-	Household      int64                       `json:"household"`
+	PreviousIndex int64 `json:"previous_index"`
+	CurrentIndex  int64 `json:"current_index"`
+	Household     int64 `json:"household"`
+	// HouseholdMode is "kwh" when the household's consumption was typed in, and "bill" when it was worked out from
+	// HouseholdBill, the total with VAT of the household's bill in cents.
+	HouseholdMode  string                      `json:"household_mode"`
+	HouseholdBill  *int64                      `json:"household_bill"`
 	PreviousReadOn date.Date                   `json:"previous_read_on"`
 	ReadOn         date.Date                   `json:"read_on"`
 	Extras         db.JSON[[]ElectricityExtra] `json:"extras"`
