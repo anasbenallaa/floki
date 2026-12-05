@@ -2,6 +2,7 @@ import type { InertiaFormProps } from '@inertiajs/react';
 import { BlockStack, Button, InlineStack, PasswordField, TextField } from '@xco-agency/corex-ui';
 
 import { CopyButton } from '@/components/copy-button';
+import { CopyablePasswordField } from '@/components/copyable-password-field';
 
 export interface LoginData {
     websites: string[];
@@ -56,22 +57,26 @@ export function LoginFields({ form, saved = false }: Props) {
                     </Button>
                 </InlineStack>
             </BlockStack>
-            <BlockStack gap="small-200">
-                <TextField
-                    label="Username or email (optional)"
-                    placeholder="name@example.com"
-                    value={username}
-                    onChange={(username) => form.setData('username', username)}
-                    error={form.errors.username}
-                    autoComplete="off"
+            <TextField
+                label="Username or email (optional)"
+                placeholder="name@example.com"
+                value={username}
+                onChange={(username) => form.setData('username', username)}
+                error={form.errors.username}
+                autoComplete="off"
+            >
+                {saved && <CopyButton slot="accessory" name="username" value={username} />}
+            </TextField>
+            {saved ? (
+                <CopyablePasswordField
+                    label="Password"
+                    value={password}
+                    onChange={(password) => form.setData('password', password)}
+                    error={form.errors.password}
+                    autoComplete="new-password"
+                    required
                 />
-                {saved && (
-                    <InlineStack>
-                        <CopyButton name="username" value={username} />
-                    </InlineStack>
-                )}
-            </BlockStack>
-            <BlockStack gap="small-200">
+            ) : (
                 <PasswordField
                     label="Password"
                     value={password}
@@ -80,12 +85,7 @@ export function LoginFields({ form, saved = false }: Props) {
                     autoComplete="new-password"
                     required
                 />
-                {saved && (
-                    <InlineStack>
-                        <CopyButton name="password" value={password} />
-                    </InlineStack>
-                )}
-            </BlockStack>
+            )}
             <TextField
                 label="Notes (optional)"
                 details="Anything that helps you use this login."

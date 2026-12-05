@@ -190,20 +190,23 @@ export default function LLC({ organization, accounts, rates, documents, document
                         {/* Outside the form, as the cards for accounts and documents have forms of their own... */}
                         <AccountsCard accounts={accounts} rates={rates} />
                     </div>
-                    <BlockStack gap="base">
-                        <ImageCard
-                            name="Logo"
-                            value={form.data.logo}
-                            error={form.errors.logo}
-                            onChange={(logo) => form.setData('logo', logo)}
-                        />
-                        <SignatureCard
-                            value={form.data.signature}
-                            error={form.errors.signature}
-                            onChange={(signature) => form.setData('signature', signature)}
-                        />
-                        <DocumentsCard documents={documents} types={documentTypes} />
-                    </BlockStack>
+                    {/* Stays in view below the header while the form scrolls, when the two sit side by side... */}
+                    <div className="@3xl:sticky @3xl:top-17">
+                        <BlockStack gap="base">
+                            <ImageCard
+                                name="Logo"
+                                value={form.data.logo}
+                                error={form.errors.logo}
+                                onChange={(logo) => form.setData('logo', logo)}
+                            />
+                            <SignatureCard
+                                value={form.data.signature}
+                                error={form.errors.signature}
+                                onChange={(signature) => form.setData('signature', signature)}
+                            />
+                            <DocumentsCard documents={documents} types={documentTypes} />
+                        </BlockStack>
+                    </div>
                 </div>
             </div>
         </Page>

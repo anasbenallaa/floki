@@ -18,12 +18,19 @@ interface PageLink {
     visit?: Parameters<typeof router.visit>[1];
 }
 
+interface PageView {
+    label: string;
+    href: string;
+    /** For views that differ by query, which the path can't tell apart. */
+    active?: boolean;
+}
+
 interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'> {
     heading: string;
     /** Beside the heading, like a badge with the status. */
     accessory?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
-    views?: { label: string; href: string }[];
+    views?: PageView[];
     primaryAction?: PageAction;
     secondaryActions?: PageAction[];
     /** The page of a sidebar that this one belongs to, unless it's another. */
@@ -107,8 +114,9 @@ function BackButton({ label, href, visit }: PageLink) {
     );
 }
 
-function Views({ views, path }: { views: { label: string; href: string }[]; path: string }) {
-    const current = views.find(({ href }) => href === path);
+function Views({ views, path }: { views: PageView[]; path: string }) {
+    const isActive = ({ href, active }: PageView) => active ?? href === path;
+    const current = views.find(isActive);
     if (!current) return null;
 
     return (
@@ -119,9 +127,9 @@ function Views({ views, path }: { views: { label: string; href: string }[]; path
                 </Button>
             </Pill>
             <Menu id="page-views" accessibilityLabel="Views">
-                {views.map(({ label, href }) => (
-                    <Button key={href} href={href} icon={href === path ? 'check' : undefined}>
-                        {label}
+                {views.map((view) => (
+                    <Button key={view.href} href={view.href} icon={isActive(view) ? 'check' : undefined}>
+                        {view.label}
                     </Button>
                 ))}
             </Menu>

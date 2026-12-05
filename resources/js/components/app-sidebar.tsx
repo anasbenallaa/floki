@@ -8,7 +8,7 @@ import { SidebarLink } from '@/components/sidebar-link';
 import { SidebarTooltip } from '@/components/sidebar-tooltip';
 import { UserAvatar } from '@/components/user-avatar';
 import { logOut } from '@/lib/log-out';
-import { mainPages, settings } from '@/lib/pages';
+import { mainSections, settings } from '@/lib/pages';
 import { commandKey, useShortcut } from '@/lib/shortcuts';
 import { useSaved } from '@/lib/use-saved';
 
@@ -92,16 +92,34 @@ export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
                 </SidebarTooltip>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-px transition-opacity group-has-[.settings-search:focus-within]/sidebars:opacity-60">
-                {mainPages.map(({ label, href, icon }) => (
-                    <SidebarTooltip key={href} label={label} disabled={!collapsed}>
-                        <SidebarLink
-                            label={label}
-                            href={href}
-                            icon={icon}
-                            active={path === href || path.startsWith(`${href}/`)}
-                        />
-                    </SidebarTooltip>
+            <div className="flex min-h-0 flex-1 flex-col transition-opacity group-has-[.settings-search:focus-within]/sidebars:opacity-60">
+                {mainSections.map(({ heading, pages }, index) => (
+                    <section key={heading ?? 'home'} aria-label={heading} className={index > 0 ? 'pt-3' : undefined}>
+                        {/* A heading fades out when collapsing, and a divider takes its place... */}
+                        {heading && (
+                            <>
+                                <h2 className="sidebar-label px-1.5 pb-1 text-xs leading-5 font-medium text-[#8a8a8a] in-data-collapsed:hidden">
+                                    {heading}
+                                </h2>
+                                <div
+                                    aria-hidden
+                                    className="mx-1.5 mb-2 hidden border-t border-white/10 in-data-collapsed:block"
+                                />
+                            </>
+                        )}
+                        <div className="flex flex-col gap-px">
+                            {pages.map(({ label, href, icon }) => (
+                                <SidebarTooltip key={href} label={label} disabled={!collapsed}>
+                                    <SidebarLink
+                                        label={label}
+                                        href={href}
+                                        icon={icon}
+                                        active={path === href || path.startsWith(`${href}/`)}
+                                    />
+                                </SidebarTooltip>
+                            ))}
+                        </div>
+                    </section>
                 ))}
             </div>
 

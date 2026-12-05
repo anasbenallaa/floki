@@ -131,26 +131,29 @@ export default function SelfEmployed({ organization }: { organization: Organizat
                                 </FormLayout>
                             </Card>
                         </div>
-                        <BlockStack gap="base">
-                            <ImageCard
-                                name="Logo"
-                                value={form.data.logo}
-                                error={form.errors.logo}
-                                onChange={(logo) => form.setData('logo', logo)}
-                            />
-                            <SignatureCard
-                                value={form.data.signature}
-                                error={form.errors.signature}
-                                onChange={(signature) => form.setData('signature', signature)}
-                            />
-                            <ImageCard
-                                name="Stamp"
-                                tooltip="Your cachet, for the Stamp block of your invoice designs. A PNG with a clear background looks best."
-                                value={form.data.stamp}
-                                error={form.errors.stamp}
-                                onChange={(stamp) => form.setData('stamp', stamp)}
-                            />
-                        </BlockStack>
+                        {/* Stays in view below the header while the form scrolls, when the two sit side by side... */}
+                        <div className="@3xl:sticky @3xl:top-17">
+                            <BlockStack gap="base">
+                                <ImageCard
+                                    name="Logo"
+                                    value={form.data.logo}
+                                    error={form.errors.logo}
+                                    onChange={(logo) => form.setData('logo', logo)}
+                                />
+                                <SignatureCard
+                                    value={form.data.signature}
+                                    error={form.errors.signature}
+                                    onChange={(signature) => form.setData('signature', signature)}
+                                />
+                                <ImageCard
+                                    name="Stamp"
+                                    tooltip="Your cachet, for the Stamp block of your invoice designs. A PNG with a clear background looks best."
+                                    value={form.data.stamp}
+                                    error={form.errors.stamp}
+                                    onChange={(stamp) => form.setData('stamp', stamp)}
+                                />
+                            </BlockStack>
+                        </div>
                     </div>
                 </div>
             </EditForm>

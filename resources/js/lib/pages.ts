@@ -19,68 +19,124 @@ interface SettingsSection {
     pages: AppPage[];
 }
 
-export const mainPages: AppPage[] = [
-    { label: 'Home', href: '/dashboard', icon: 'home' },
+interface MainSection {
+    /** Sections without a heading stand on their own, like Home. */
+    heading?: string;
+    pages: AppPage[];
+}
+
+export const mainSections: MainSection[] = [
     {
-        label: 'Clients',
-        href: '/clients',
-        icon: 'person',
-        keywords: ['customers', 'companies', 'individuals', 'people', 'contacts'],
+        pages: [{ label: 'Home', href: '/dashboard', icon: 'home' }],
     },
     {
-        label: 'Income',
-        href: '/income',
-        icon: 'incoming',
-        keywords: [
-            'revenue',
-            "chiffre d'affaires",
-            'money',
-            'tax',
-            'cnss',
-            'profit',
-            'quarter',
-            'declaration',
-            'clients',
-            'llc',
-            'self-employed',
+        heading: 'Sales',
+        pages: [
+            {
+                label: 'Clients',
+                href: '/clients',
+                icon: 'person',
+                keywords: ['customers', 'companies', 'individuals', 'people', 'contacts'],
+            },
+            {
+                label: 'Income',
+                href: '/income',
+                icon: 'incoming',
+                keywords: [
+                    'revenue',
+                    "chiffre d'affaires",
+                    'money',
+                    'tax',
+                    'cnss',
+                    'profit',
+                    'quarter',
+                    'declaration',
+                    'clients',
+                    'llc',
+                    'self-employed',
+                ],
+                isTopLevel: true,
+            },
+            {
+                label: 'Invoices',
+                href: '/invoices',
+                icon: 'receipt',
+                keywords: ['facture', 'billing', 'clients', 'customers', 'pdf', 'print', 'income', 'self-employed'],
+            },
         ],
-        isTopLevel: true,
     },
     {
-        label: 'Invoices',
-        href: '/invoices',
-        icon: 'receipt',
-        keywords: ['facture', 'billing', 'clients', 'customers', 'pdf', 'print', 'income', 'self-employed'],
+        heading: 'Money',
+        pages: [
+            {
+                label: 'Expenses',
+                href: '/expenses',
+                icon: 'wallet',
+                keywords: [
+                    'budget',
+                    'money',
+                    'costs',
+                    'spending',
+                    'fixed',
+                    'variable',
+                    'recurring',
+                    'llc',
+                    'self-employed',
+                ],
+                isTopLevel: true,
+            },
+            {
+                label: 'Loans',
+                href: '/loans',
+                icon: 'money',
+                keywords: [
+                    'credits',
+                    'debts',
+                    'money',
+                    'lent',
+                    'borrowed',
+                    'owed',
+                    'payments',
+                    'personal',
+                    'self-employed',
+                ],
+                isTopLevel: true,
+            },
+            {
+                label: 'Electricity',
+                href: '/electricity',
+                icon: 'bolt',
+                keywords: [
+                    'kahraba',
+                    'sub-meter',
+                    'meter',
+                    'kwh',
+                    'receipt',
+                    'tranche',
+                    'tppan',
+                    'onee',
+                    'household',
+                    'bill',
+                ],
+            },
+        ],
     },
     {
-        label: 'Expenses',
-        href: '/expenses',
-        icon: 'wallet',
-        keywords: ['budget', 'money', 'costs', 'spending', 'fixed', 'variable', 'recurring', 'llc', 'self-employed'],
-        isTopLevel: true,
+        heading: 'Tools',
+        pages: [
+            {
+                label: 'Uptime',
+                href: '/uptime',
+                icon: 'status-active',
+                keywords: ['server', 'status', 'monitors', 'websites', 'up', 'down', 'kuma'],
+                isTopLevel: true,
+            },
+            { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
+        ],
     },
-    {
-        label: 'Loans',
-        href: '/loans',
-        icon: 'money',
-        keywords: ['credits', 'debts', 'money', 'lent', 'borrowed', 'owed', 'payments', 'personal', 'self-employed'],
-        isTopLevel: true,
-    },
-    {
-        label: 'Electricity',
-        href: '/electricity',
-        icon: 'bolt',
-        keywords: ['kahraba', 'sub-meter', 'meter', 'kwh', 'receipt', 'tranche', 'tppan', 'onee', 'household', 'bill'],
-    },
-    {
-        label: 'Uptime',
-        href: '/uptime',
-        icon: 'status-active',
-        keywords: ['server', 'status', 'monitors', 'websites', 'up', 'down', 'kuma'],
-        isTopLevel: true,
-    },
-    { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
 ];
+
+export const mainPages = mainSections.flatMap((section) => section.pages);
 
 export const settingsSections: SettingsSection[] = [
     {
