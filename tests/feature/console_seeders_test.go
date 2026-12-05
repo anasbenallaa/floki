@@ -44,9 +44,9 @@ func TestSeedingAddsTheClientsAndTheIncomeOfConsoleWithTheirInvoices(t *testing.
 		t.Errorf("identifiers are %v and %v", acme.Identifiers.V, sara.Identifiers.V)
 	}
 
-	// Three invoices were paid and one wasn't. The entry without an invoice isn't added.
+	// Three invoices were paid and one wasn't. The entry without an invoice is income alone.
 	client.AssertDatabaseCount("invoices", 4)
-	client.AssertDatabaseCount("incomes", 3)
+	client.AssertDatabaseCount("incomes", 4)
 	client.AssertDatabaseHas("invoices", db.Values{"number": "2026001", "client_id": sara.ID, "issued_on": "2026-01-05"})
 	client.AssertDatabaseHas("invoices", db.Values{"number": "2026002", "client_id": acme.ID, "issued_on": "2026-08-04"})
 	client.AssertDatabaseHas("invoices", db.Values{"number": "2026003", "client_id": sara.ID})
@@ -74,7 +74,18 @@ func TestSeedingAddsTheClientsAndTheIncomeOfConsoleWithTheirInvoices(t *testing.
 		t.Errorf("invoice of %d with income of %d for %v", invoice.Total(), invoice.Income.Amount, invoice.Income.ClientID)
 	}
 
-	browser.Get("/income/self-employed/2026").AssertOK()
+	client.AssertDatabaseHas("incomes", db.Values{
+		"client_name": "Own Company", "amount": 120000, "received_on": "2026-11-02",
+	})
+	client.AssertDatabaseCount("seed_records", 1)
+
+	browser.Get("/income/self-employed/2026?quarter=4").
+		AssertOK().
+		AssertProp("books.entries.3.name", "Own Company").
+		AssertProp("books.entries.3.amount", 120000).
+		AssertProp("books.entries.3.received_on", "2026-11-02").
+		AssertProp("books.entries.3.invoice", nil).
+		AssertProp("books.quarters.3.revenue", 120000)
 }
 
 func TestSeedingLeavesTheClientsAndInvoicesThatThereAreAlone(t *testing.T) {
@@ -90,6 +101,7 @@ func TestSeedingLeavesTheClientsAndInvoicesThatThereAreAlone(t *testing.T) {
 	client.AssertDatabaseHas("clients", db.Values{"id": mine.ID, "name": mine.Name})
 	client.AssertDatabaseHas("invoices", db.Values{"id": existing.ID, "number": "2026001", "client_id": nil})
 	client.AssertDatabaseCount("invoices", 4)
+	client.AssertDatabaseCount("incomes", 4)
 	client.AssertDatabaseHas("invoices", db.Values{"number": "2026003", "client_id": mine.ID})
 }
 
@@ -229,10 +241,24 @@ func TestSeedingEverythingOfConsoleTwiceAddsNothingTheSecondTime(t *testing.T) {
 
 	client.AssertDatabaseCount("clients", 3)
 	client.AssertDatabaseCount("invoices", 4)
-	client.AssertDatabaseCount("incomes", 3)
+	client.AssertDatabaseCount("incomes", 4)
 	client.AssertDatabaseCount("accounts", 2)
 	client.AssertDatabaseCount("transactions", 8)
 	client.AssertDatabaseCount("expense_sheets", 2)
+}
+
+func TestSeedingAddsIncomeWithoutAnInvoiceThatWasDeleted(t *testing.T) {
+	client := tests.New(t, seedUser, consoleData)
+	client.Seed("console-income")
+
+	if _, err := db.Table("incomes").Where("client_name", "=", "Own Company").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Seed("console-income")
+
+	client.AssertDatabaseCount("incomes", 4)
+	client.AssertDatabaseHas("incomes", db.Values{"client_name": "Own Company", "amount": 120000, "received_on": "2026-11-02"})
 }
 
 func TestTheConsoleSeedersLeaveTheirFilesAloneWhenThereIsNoDirectory(t *testing.T) {

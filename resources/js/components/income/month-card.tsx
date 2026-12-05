@@ -78,9 +78,15 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                                     <Table.Cell>{formatDate(income.received_on)}</Table.Cell>
                                     <Table.Cell>
                                         {/* The row opens the income instead... */}
-                                        <span onClick={(event) => event.stopPropagation()}>
-                                            <Link href={`/invoices/${income.invoice.id}`}>{income.invoice.number}</Link>
-                                        </span>
+                                        {income.invoice ? (
+                                            <span onClick={(event) => event.stopPropagation()}>
+                                                <Link href={`/invoices/${income.invoice.id}`}>
+                                                    {income.invoice.number}
+                                                </Link>
+                                            </span>
+                                        ) : (
+                                            <span className="text-neutral-500">—</span>
+                                        )}
                                     </Table.Cell>
                                     <Table.Cell>{formatAmount(income.amount)}</Table.Cell>
                                     <Table.Cell>{formatAmount(income.tax)}</Table.Cell>

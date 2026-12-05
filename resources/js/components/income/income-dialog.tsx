@@ -1,11 +1,13 @@
 import { useForm } from '@inertiajs/react';
-import { Modal } from '@xco-agency/corex-ui';
+import { Modal, TextField } from '@xco-agency/corex-ui';
 
+import { AmountField } from '@/components/amount-field';
 import { Form } from '@/components/form';
 import { DetailsFields } from '@/components/invoices/details-fields';
 import { LinesField } from '@/components/invoices/lines-field';
 import type { Income, IncomeClient } from '@/lib/income';
-import { type IncomeData, incomeData, incomeInput, newIncomeData } from '@/lib/income-form';
+import { incomeCurrency } from '@/lib/income';
+import { type IncomeData, incomeData, incomeInput, invoicelessInput, newIncomeData } from '@/lib/income-form';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 
 interface Props {
@@ -17,18 +19,23 @@ interface Props {
     onDelete: (income: Income) => void;
 }
 
-/** Income is the same as its invoice, which was paid already. */
+/** Income is usually the same as its invoice, which was paid already. Some income has no invoice. */
 export function IncomeDialog({ of, clients, open, onClose, onDelete }: Props) {
     const income = typeof of === 'string' ? undefined : of;
+    const invoiceless = income !== undefined && income.invoice === null;
     const firstField = useDialogFocus(open);
     const form = useForm<IncomeData>(
         income
-            ? incomeData({ ...income, issued_on: income.received_on, lines: income.invoice.lines })
+            ? incomeData({
+                  ...income,
+                  issued_on: income.received_on,
+                  lines: income.invoice?.lines ?? [],
+              })
             : newIncomeData(of as string),
     );
 
     function submit() {
-        form.transform(incomeInput);
+        form.transform(invoiceless ? invoicelessInput : incomeInput);
         form.submit(income ? 'patch' : 'post', income ? `/income/${income.id}` : '/income', {
             preserveScroll: true,
             onSuccess: onClose,
@@ -56,12 +63,34 @@ export function IncomeDialog({ of, clients, open, onClose, onDelete }: Props) {
                     onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))}
                     errors={form.errors}
                 />
-                <LinesField
-                    priceRef={income ? firstField : undefined}
-                    lines={form.data.lines}
-                    onChange={(lines) => form.setData('lines', lines)}
-                    errors={form.errors}
-                />
+                {invoiceless ? (
+                    <>
+                        <AmountField
+                            ref={firstField}
+                            currency={incomeCurrency}
+                            label="Amount"
+                            value={form.data.amount}
+                            onChange={(amount) => form.setData('amount', amount)}
+                            error={form.errors.amount}
+                            required
+                        />
+                        <TextField
+                            label="Note (optional)"
+                            value={form.data.note}
+                            onChange={(note) => form.setData('note', note)}
+                            error={form.errors.note}
+                            maxLength={255}
+                            autoComplete="off"
+                        />
+                    </>
+                ) : (
+                    <LinesField
+                        priceRef={income ? firstField : undefined}
+                        lines={form.data.lines}
+                        onChange={(lines) => form.setData('lines', lines)}
+                        errors={form.errors}
+                    />
+                )}
             </Form>
         </Modal>
     );
