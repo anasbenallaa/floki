@@ -16,8 +16,11 @@ type Services struct {
 	WebAuthn func() (*webauthn.WebAuthn, error)
 	SeedUser SeedUser
 	// SeedFile has the data of the seeders, except for the user, and its path starts at the root of the application.
-	SeedFile   string
-	UptimeKuma *uptimekuma.Client
+	SeedFile string
+	// ConsoleSeedDir has the exports of the old Console app that the console seeders read, and is like SeedFile, unless
+	// it's an absolute path.
+	ConsoleSeedDir string
+	UptimeKuma     *uptimekuma.Client
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -37,7 +40,8 @@ func New(env *config.Env, app *laravel.App) Services {
 			Email:    env.String("SEED_USER_EMAIL", ""),
 			Password: env.String("SEED_USER_PASSWORD", ""),
 		},
-		SeedFile: env.String("SEED_FILE", "database/seeders/data.json"),
+		SeedFile:       env.String("SEED_FILE", "database/seeders/data.json"),
+		ConsoleSeedDir: env.String("CONSOLE_SEED_DIR", "database/seeders/console"),
 		UptimeKuma: uptimekuma.NewClient(
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
