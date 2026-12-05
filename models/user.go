@@ -35,6 +35,9 @@ type User struct {
 	Transactions   []Transaction   `json:"-" model:"has_many_through,through=organizations.transactions"`
 	Clients        []Client        `json:"-" model:"has_many"`
 	Logins         []Login         `json:"-" model:"has_many"`
+
+	ElectricitySetting    *ElectricitySetting    `json:"-" model:"has_one"`
+	ElectricityStatements []ElectricityStatement `json:"-" model:"has_many"`
 }
 
 func (u User) MailAddress() mail.Address {
