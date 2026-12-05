@@ -35,4 +35,5 @@ var All = []db.Migration{
 	{Name: "2026_12_05_220000_add_fee_share_to_electricity_tariffs", Run: addFeeShareToElectricityTariffs},
 	{Name: "2026_12_05_230000_add_reference_to_electricity_statements", Run: addReferenceToElectricityStatements},
 	{Name: "2026_12_05_240000_add_household_source_to_electricity_statements", Run: addHouseholdSourceToElectricityStatements},
+	{Name: "2026_12_05_250000_create_seed_records_table", Run: createSeedRecordsTable},
 }

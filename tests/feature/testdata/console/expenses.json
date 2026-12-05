@@ -1,0 +1,14 @@
+{
+  "summary": {"assumed_currency": "MAD"},
+  "categories": [
+    {"id": 2, "name": "Coffee", "type": "personal", "is_income": false, "is_fixed": false, "sort_order": 1},
+    {"id": 1, "name": "Internet Bill", "type": "personal", "is_income": false, "is_fixed": true, "sort_order": 0},
+    {"id": 3, "name": "Self-Employed", "type": "self_employed", "is_income": true, "is_fixed": false, "sort_order": 2}
+  ],
+  "entries": [
+    {"id": 1, "year": 2026, "month": 1, "amount": 250, "category_id": 1},
+    {"id": 2, "year": 2026, "month": 2, "amount": 200.5, "category_id": 1},
+    {"id": 3, "year": 2026, "month": 3, "amount": 45.05, "category_id": 2},
+    {"id": 4, "year": 2026, "month": 3, "amount": 9000, "category_id": 3}
+  ]
+}

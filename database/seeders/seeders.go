@@ -8,4 +8,9 @@ var All = []laravel.Seeder{
 	{Name: "loans", Run: loans},
 	{Name: "clients", Run: clients},
 	{Name: "invoices", Run: invoices},
+	{Name: "console-clients", Run: consoleClients},
+	{Name: "console-income", Run: consoleIncomes},
+	{Name: "console-expenses", Run: consoleExpensesSeeder},
+	{Name: "console-llc", Run: consoleLLCSeeder},
+	{Name: "console", Run: console},
 }
