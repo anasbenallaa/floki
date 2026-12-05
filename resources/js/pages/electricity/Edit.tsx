@@ -1,5 +1,5 @@
 import { router, useForm, useHttp } from '@inertiajs/react';
-import { Badge, Banner, Button, Card, FormLayout, Segment, Text, TextField } from '@xco-agency/corex-ui';
+import { Badge, Banner, Button, Card, FormLayout, Segment, Text, TextField, Tooltip } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
 import { DecimalField } from '@/components/amount-field';
@@ -7,7 +7,14 @@ import { DateField } from '@/components/date-field';
 import { EditForm } from '@/components/edit-form';
 import { ElectricityBreakdown } from '@/components/electricity/breakdown';
 import { DeleteElectricityStatement } from '@/components/electricity/delete-statement';
+import { DownloadElectricityReceipt } from '@/components/electricity/download-receipt';
 import { ElectricityPayment } from '@/components/electricity/payment';
+import {
+    ElectricityPrintedReceipt,
+    electricityReceiptPageSize,
+    receiptFileName,
+} from '@/components/electricity/printed-receipt';
+import { Printed } from '@/components/invoices/printed';
 import { Page } from '@/components/page';
 import { formatDate } from '@/lib/dates';
 import {
@@ -21,6 +28,7 @@ import {
     formatScaled,
     type HouseholdMode,
     monthLabel,
+    parseScaled,
     scaledOrText,
 } from '@/lib/electricity';
 import { parseAmount } from '@/lib/money';
@@ -121,7 +129,8 @@ export default function EditElectricity(props: Props) {
             accessory={
                 statement && (
                     <>
-                        {isLocked ? <Badge tone="info">Confirmed</Badge> : <Badge>Draft</Badge>}
+                        {isLocked && !statement.paid_on && <Badge tone="info">Confirmed</Badge>}
+                        {!isLocked && <Badge>Draft</Badge>}
                         {statement.paid_on && <Badge tone="success">Paid {formatDate(statement.paid_on)}</Badge>}
                     </>
                 )
@@ -141,11 +150,6 @@ export default function EditElectricity(props: Props) {
             <div className="@container">
                 <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_22rem]">
                     <div className="flex min-w-0 flex-col gap-4">
-                        {isLocked && (
-                            <Banner heading="This receipt is confirmed" tone="info">
-                                Reopen it to change the reading. Its tariff stays the one it was saved with.
-                            </Banner>
-                        )}
                         {errors.status && <Banner heading={errors.status} tone="critical" />}
                         {chain.following && (
                             <Banner heading="The next month starts at this reading" tone="warning">
@@ -319,7 +323,16 @@ export default function EditElectricity(props: Props) {
                             </Card>
                         </EditForm>
                     </div>
-                    <Card heading="Receipt">
+                    <Card
+                        heading="Receipt"
+                        actions={
+                            <ReceiptActions
+                                statement={statement}
+                                accountName={accountName}
+                                canPrint={Boolean(preview.calculation)}
+                            />
+                        }
+                    >
                         {preview.calculation ? (
                             <div className={preview.error ? 'opacity-50' : undefined}>
                                 <ElectricityBreakdown calculation={preview.calculation} accountName={accountName} />
@@ -331,6 +344,24 @@ export default function EditElectricity(props: Props) {
                         )}
                         {preview.error && <p className="mt-3 text-[13px] text-red-700">{preview.error}</p>}
                     </Card>
+                    {preview.calculation && (
+                        <Printed
+                            title={statement ? receiptFileName(statement.reference) : 'Electricity receipt'}
+                            size={electricityReceiptPageSize}
+                        >
+                            <ElectricityPrintedReceipt
+                                calculation={preview.calculation}
+                                accountName={accountName}
+                                month={statement ?? form.data}
+                                reference={statement?.reference}
+                                previousIndex={previousIndex}
+                                currentIndex={parseScaled(form.data.current_index, 3) ?? statement?.current_index ?? 0}
+                                previousReadOn={form.data.previous_read_on}
+                                readOn={form.data.read_on}
+                                paidOn={statement?.paid_on}
+                            />
+                        </Printed>
+                    )}
                 </div>
             </div>
             {statement && (
@@ -362,6 +393,33 @@ function householdDetails(calculation: ElectricityCalculation | undefined, accou
     return source.exact
         ? `The household used ${formatKWh(calculation.household)}.`
         : `The household used about ${formatKWh(calculation.household)}, which costs ${formatDH(source.computed)}. That's the closest to the bill.`;
+}
+
+function ReceiptActions({
+    statement,
+    accountName,
+    canPrint,
+}: {
+    statement: ElectricityStatement | null;
+    accountName: string;
+    canPrint: boolean;
+}) {
+    return (
+        <div className="flex items-center">
+            {statement && <DownloadElectricityReceipt statement={statement} accountName={accountName} />}
+            <Tooltip content={canPrint ? 'Print receipt' : 'Write the reading to print the receipt'}>
+                <span className="inline-flex">
+                    <Button
+                        variant="tertiary"
+                        icon="print"
+                        accessibilityLabel={canPrint ? 'Print receipt' : 'Write the reading to print the receipt'}
+                        disabled={!canPrint}
+                        onClick={() => window.print()}
+                    />
+                </span>
+            </Tooltip>
+        </div>
+    );
 }
 
 /** Calculates the receipt on the server as the reading changes, starting with the saved one. */

@@ -1,5 +1,6 @@
 import { Badge, Card, EmptyState, Link, Table, Text } from '@xco-agency/corex-ui';
 
+import { DownloadElectricityReceipt } from '@/components/electricity/download-receipt';
 import { Page } from '@/components/page';
 import { formatDate } from '@/lib/dates';
 import { type ElectricityStatement, formatDH, formatKWh, formatScaled, monthLabel } from '@/lib/electricity';
@@ -27,11 +28,16 @@ export default function Electricity({ statements, account_name }: Props) {
                     <Table>
                         <Table.HeaderRow>
                             <Table.HeaderCell listSlot="primary">Month</Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled">ID</Table.HeaderCell>
                             <Table.HeaderCell listSlot="labeled">Index</Table.HeaderCell>
                             <Table.HeaderCell listSlot="labeled">Consumption</Table.HeaderCell>
+                            <Table.HeaderCell listSlot="labeled">Household</Table.HeaderCell>
                             <Table.HeaderCell listSlot="labeled">Status</Table.HeaderCell>
                             <Table.HeaderCell listSlot="secondary" format="currency">
                                 Total due
+                            </Table.HeaderCell>
+                            <Table.HeaderCell listSlot="inline">
+                                <Text accessibilityVisibility="exclusive">Download</Text>
                             </Table.HeaderCell>
                         </Table.HeaderRow>
                         <Table.Body>
@@ -43,7 +49,11 @@ export default function Electricity({ statements, account_name }: Props) {
                                                 {monthLabel(statement)}
                                             </span>
                                         </Link>
-                                        <Text color="subdued"> {statement.reference}</Text>
+                                    </Table.Cell>
+                                    <Table.Cell>
+                                        <span className="font-mono whitespace-nowrap tabular-nums">
+                                            {statement.reference}
+                                        </span>
                                     </Table.Cell>
                                     <Table.Cell>
                                         <span className="whitespace-nowrap tabular-nums">
@@ -52,10 +62,14 @@ export default function Electricity({ statements, account_name }: Props) {
                                         </span>
                                     </Table.Cell>
                                     <Table.Cell>
-                                        <div className="flex flex-col whitespace-nowrap tabular-nums">
+                                        <span className="whitespace-nowrap tabular-nums">
                                             {formatKWh(statement.current_index - statement.previous_index)}
-                                            <Text color="subdued">Household {formatKWh(statement.household)}</Text>
-                                        </div>
+                                        </span>
+                                    </Table.Cell>
+                                    <Table.Cell>
+                                        <span className="whitespace-nowrap tabular-nums">
+                                            {formatKWh(statement.household)}
+                                        </span>
                                     </Table.Cell>
                                     <Table.Cell>
                                         <div className="flex flex-wrap gap-1">
@@ -75,6 +89,9 @@ export default function Electricity({ statements, account_name }: Props) {
                                         <span className="font-semibold text-neutral-950">
                                             {formatDH(statement.total)}
                                         </span>
+                                    </Table.Cell>
+                                    <Table.Cell>
+                                        <DownloadElectricityReceipt statement={statement} accountName={account_name} />
                                     </Table.Cell>
                                 </Table.Row>
                             ))}
