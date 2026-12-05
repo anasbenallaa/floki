@@ -129,6 +129,10 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if !vaultunlocks.IsUnlocked(r) {
+		return stayLocked(r, login)
+	}
+
 	form, err := r.Validate[SaveLogin]()
 	if err != nil {
 		return web.Fail(err)
@@ -151,6 +155,10 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if !vaultunlocks.IsUnlocked(r) {
+		return stayLocked(r, login)
+	}
+
 	if err := model.Delete(r, &login); err != nil {
 		return web.Fail(err)
 	}
@@ -158,6 +166,13 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Login deleted")
 
 	return web.RedirectRoute("vault.index")
+}
+
+// stayLocked sends the user to the login, which asks to unlock the vault before anything in it changes.
+func stayLocked(r *web.Request, login models.Login) *web.Response {
+	inertia.Flash(r, "toast", "Unlock the vault to change this login.")
+
+	return web.RedirectRoute("logins.show", "login", login.ID)
 }
 
 func find(r *web.Request) (models.Login, error) {

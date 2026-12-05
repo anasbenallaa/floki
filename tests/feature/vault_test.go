@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -144,8 +145,10 @@ func TestUsersCanChangeAndDeleteALogin(t *testing.T) {
 		l.Notes = new(crypt.NewEncrypted("Ask Sara for access"))
 	})
 	path := client.Route("logins.show", "login", login.ID)
+	browser := client.ActingAs(&user).From(path)
+	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
-	client.ActingAs(&user).
+	browser.
 		Patch(path, url.Values{
 			"websites[]": {"example.com", "example.org"},
 			"username":   {""},
@@ -162,8 +165,39 @@ func TestUsersCanChangeAndDeleteALogin(t *testing.T) {
 		t.Errorf("the login wasn't changed: %+v", login)
 	}
 
-	client.ActingAs(&user).Delete(path).AssertRedirect("/vault").AssertFlash("toast", "Login deleted")
+	browser.Delete(path).AssertRedirect("/vault").AssertFlash("toast", "Login deleted")
 	client.AssertModelMissing(&login)
+}
+
+func TestALockedVaultKeepsItsLoginsAsTheyAre(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	login := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+		l.Password = crypt.NewEncrypted("hunter2")
+	})
+	path := client.Route("logins.show", "login", login.ID)
+	browser := client.ActingAs(&user).From(path)
+
+	changed := url.Values{"websites[]": {"evil.example.com"}, "password": {"stolen"}}
+	browser.Patch(path, changed).
+		AssertRedirect(path).
+		AssertFlash("toast", "Unlock the vault to change this login.")
+	browser.Delete(path).
+		AssertRedirect(path).
+		AssertFlash("toast", "Unlock the vault to change this login.")
+
+	if err := model.Refresh(client.Context(), &login); err != nil {
+		t.Fatal(err)
+	}
+	if login.Password.Value != "hunter2" || slices.Contains(login.Websites.V, "evil.example.com") {
+		t.Errorf("the login changed while the vault was locked: %+v", login)
+	}
+
+	// Once the vault is unlocked, it can change, and it locks again when the time is up...
+	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
+	client.Travel(15 * time.Minute)
+	browser.Delete(path).AssertRedirect(path)
+	client.AssertModelExists(&login)
 }
 
 func TestUsersCannotReachTheLoginsOfOthers(t *testing.T) {
