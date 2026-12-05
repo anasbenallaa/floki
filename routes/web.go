@@ -20,6 +20,11 @@ import (
 	"app/handlers/declarations"
 	"app/handlers/defaultinvoicedesigns"
 	"app/handlers/documents"
+	"app/handlers/electricity"
+	"app/handlers/electricityconfirmations"
+	"app/handlers/electricitypayments"
+	"app/handlers/electricitypreviews"
+	"app/handlers/electricitysettings"
 	"app/handlers/expenses"
 	"app/handlers/filings"
 	"app/handlers/incomes"
@@ -148,6 +153,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/loans/{loan}/payments", loanpayments.Store)
 		route.Delete("/loans/{loan}/payments/{payment}", loanpayments.Destroy)
 
+		route.Get("/electricity", electricity.Index).Name("electricity.index")
+		route.Get("/electricity/create", electricity.Create)
+		route.Post("/electricity", electricity.Store)
+		route.Post("/electricity/preview", electricitypreviews.Store)
+		route.Get("/electricity/{statement}", electricity.Edit).Name("electricity.edit")
+		route.Patch("/electricity/{statement}", electricity.Update)
+		route.Delete("/electricity/{statement}", electricity.Destroy)
+		route.Post("/electricity/{statement}/confirmation", electricityconfirmations.Store)
+		route.Delete("/electricity/{statement}/confirmation", electricityconfirmations.Destroy)
+		route.Put("/electricity/{statement}/payment", electricitypayments.Update)
+		route.Delete("/electricity/{statement}/payment", electricitypayments.Destroy)
+
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
 
@@ -185,6 +202,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/llc/accounts", accounts.Store)
 		route.Patch("/settings/llc/accounts/{account}", accounts.Update)
 		route.Delete("/settings/llc/accounts/{account}", accounts.Destroy)
+		route.Get("/settings/electricity", electricitysettings.Edit).Name("electricity-settings.edit")
+		route.Patch("/settings/electricity", electricitysettings.Update)
 		route.Get("/settings/invoices", invoicedesigns.Index).Name("invoice-designs.index")
 		route.Get("/settings/invoices/create", invoicedesigns.Create)
 		route.Post("/settings/invoices", invoicedesigns.Store)

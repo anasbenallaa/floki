@@ -1,0 +1,352 @@
+import { router, useForm, useHttp } from '@inertiajs/react';
+import { Badge, Banner, Button, Card, FormLayout, Text, TextField } from '@xco-agency/corex-ui';
+import { useEffect, useState } from 'react';
+
+import { DecimalField } from '@/components/amount-field';
+import { DateField } from '@/components/date-field';
+import { EditForm } from '@/components/edit-form';
+import { ElectricityBreakdown } from '@/components/electricity/breakdown';
+import { DeleteElectricityStatement } from '@/components/electricity/delete-statement';
+import { ElectricityPayment } from '@/components/electricity/payment';
+import { Page } from '@/components/page';
+import { formatDate } from '@/lib/dates';
+import {
+    daysBetween,
+    type ElectricityCalculation,
+    type ElectricityChain,
+    electricityCurrency,
+    type ElectricityStatement,
+    formatScaled,
+    monthLabel,
+    referenceOf,
+    scaledOrText,
+} from '@/lib/electricity';
+import { parseAmount } from '@/lib/money';
+
+interface Props {
+    statement: ElectricityStatement | null;
+    month: { year: number; month: number };
+    chain: ElectricityChain;
+    readOn: string;
+    dayBasis: number;
+    accountName: string;
+}
+
+type ReadingData = ReturnType<typeof readingData>;
+
+function readingData(props: Props) {
+    const { statement, month, chain, readOn, dayBasis } = props;
+    const previousReadOn = new Date(`${readOn}T00:00Z`);
+    previousReadOn.setUTCDate(previousReadOn.getUTCDate() - dayBasis);
+
+    return {
+        year: month.year,
+        month: month.month,
+        current_index: statement ? formatScaled(statement.current_index, 3).replaceAll(',', '') : '',
+        household: statement ? formatScaled(statement.household, 3).replaceAll(',', '') : '',
+        read_on: readOn,
+        previous_read_on:
+            statement?.previous_read_on ?? chain.previous_read_on ?? previousReadOn.toISOString().slice(0, 10),
+        notes: statement?.notes ?? '',
+        extras: (statement?.extras ?? []).map(({ label, amount }) => ({ label, amount: String(amount / 100) })),
+    };
+}
+
+/** What the server gets, which counts in Wh and cents. */
+function sent(data: ReadingData, chain: ElectricityChain) {
+    return {
+        ...data,
+        current_index: scaledOrText(data.current_index, 3),
+        household: scaledOrText(data.household, 3),
+        previous_read_on: chain.previous ? null : data.previous_read_on || null,
+        extras: data.extras.map(({ label, amount }) => ({ label, amount: parseAmount(amount) })),
+    };
+}
+
+export default function EditElectricity(props: Props) {
+    const { statement, chain, accountName } = props;
+    const [paying, setPaying] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const form = useForm<ReadingData>(readingData(props));
+    const isLocked = statement?.status === 'confirmed';
+    const isFirst = !chain.previous;
+    const previousIndex = statement?.previous_index ?? chain.previous_index;
+    const preview = usePreview(form.data, chain, statement);
+    const errors = form.errors as Record<string, string | undefined>;
+
+    function save(confirm = false) {
+        form.transform((data) => ({ ...sent(data, chain), confirm }));
+        if (statement) form.patch(`/electricity/${statement.id}`, { preserveScroll: true });
+        else form.post('/electricity');
+    }
+
+    function confirm() {
+        // What's saved is what's shown, so it's confirmed as it is...
+        if (statement && !form.isDirty)
+            router.post(`/electricity/${statement.id}/confirmation`, {}, { preserveScroll: true });
+        else save(true);
+    }
+
+    function setExtra(index: number, change: Partial<ReadingData['extras'][number]>) {
+        form.setData(
+            'extras',
+            form.data.extras.map((extra, i) => (i === index ? { ...extra, ...change } : extra)),
+        );
+    }
+
+    const days = daysBetween(form.data.previous_read_on, form.data.read_on);
+    const secondaryActions = statement
+        ? [
+              statement.paid_on
+                  ? {
+                        label: 'Mark unpaid',
+                        onClick: () => router.delete(`/electricity/${statement.id}/payment`, { preserveScroll: true }),
+                    }
+                  : { label: 'Mark paid', onClick: () => setPaying(true) },
+              { label: 'Delete', tone: 'critical' as const, onClick: () => setDeleting(true) },
+          ]
+        : [];
+
+    return (
+        <Page
+            heading={statement ? `${monthLabel(statement)} · ${referenceOf(statement)}` : 'New electricity receipt'}
+            accessory={
+                statement && (
+                    <>
+                        {isLocked ? <Badge tone="info">Confirmed</Badge> : <Badge>Draft</Badge>}
+                        {statement.paid_on && <Badge tone="success">Paid {formatDate(statement.paid_on)}</Badge>}
+                    </>
+                )
+            }
+            backTo={{ label: 'Electricity', href: '/electricity' }}
+            primaryAction={
+                isLocked
+                    ? {
+                          label: 'Reopen',
+                          onClick: () =>
+                              router.delete(`/electricity/${statement.id}/confirmation`, { preserveScroll: true }),
+                      }
+                    : { label: 'Confirm', onClick: confirm, disabled: form.processing }
+            }
+            secondaryActions={secondaryActions}
+        >
+            <div className="@container">
+                <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <div className="flex min-w-0 flex-col gap-4">
+                        {isLocked && (
+                            <Banner heading="This receipt is confirmed" tone="info">
+                                Reopen it to change the reading. Its tariff stays the one it was saved with.
+                            </Banner>
+                        )}
+                        {errors.status && <Banner heading={errors.status} tone="critical" />}
+                        {chain.following && (
+                            <Banner heading="The next month starts at this reading" tone="warning">
+                                {monthLabel(chain.following)} starts at this index, so the index and the reading date
+                                stay as they are until it's deleted.
+                            </Banner>
+                        )}
+                        <EditForm form={form} onSave={() => save()}>
+                            <Card heading={statement ? 'Reading' : monthLabel(form.data)}>
+                                <FormLayout>
+                                    {!statement && (
+                                        <FormLayout.Group>
+                                            <TextField
+                                                label="Month"
+                                                value={String(form.data.month)}
+                                                onChange={(month) => form.setData('month', Number(month))}
+                                                error={errors.month}
+                                                autoComplete="off"
+                                            />
+                                            <TextField
+                                                label="Year"
+                                                value={String(form.data.year)}
+                                                onChange={(year) => form.setData('year', Number(year))}
+                                                error={errors.year}
+                                                autoComplete="off"
+                                            />
+                                        </FormLayout.Group>
+                                    )}
+                                    <FormLayout.Group>
+                                        <TextField
+                                            label="Previous index (kWh)"
+                                            value={formatScaled(previousIndex, 3)}
+                                            details={
+                                                isFirst
+                                                    ? 'The starting index of the electricity settings.'
+                                                    : `Where ${monthLabel(chain.previous!)} ended.`
+                                            }
+                                            disabled
+                                        />
+                                        <DecimalField
+                                            label="New index (kWh)"
+                                            value={form.data.current_index}
+                                            onChange={(index) => form.setData('current_index', index)}
+                                            error={errors.current_index}
+                                            disabled={isLocked}
+                                            required
+                                        />
+                                    </FormLayout.Group>
+                                    <DecimalField
+                                        label="Household consumption (kWh)"
+                                        value={form.data.household}
+                                        onChange={(household) => form.setData('household', household)}
+                                        error={errors.household}
+                                        details={`The whole house, from the official bill. It chooses the tranche and the household's TPPAN, while ${accountName} pays for her own kWh.`}
+                                        disabled={isLocked}
+                                        required
+                                    />
+                                    <FormLayout.Group>
+                                        <DateField
+                                            label="Previous reading"
+                                            value={form.data.previous_read_on}
+                                            onChange={(date) => form.setData('previous_read_on', date)}
+                                            error={errors.previous_read_on}
+                                            disabled={isLocked || !isFirst}
+                                        />
+                                        <DateField
+                                            label="Reading date"
+                                            value={form.data.read_on}
+                                            onChange={(date) => form.setData('read_on', date)}
+                                            error={errors.read_on}
+                                            details={Number.isFinite(days) ? `${days} days` : undefined}
+                                            disabled={isLocked}
+                                            required
+                                        />
+                                    </FormLayout.Group>
+                                    <TextField
+                                        label="Notes (optional)"
+                                        value={form.data.notes}
+                                        onChange={(notes) => form.setData('notes', notes)}
+                                        error={errors.notes}
+                                        multiline={2}
+                                        maxLength={2000}
+                                        disabled={isLocked}
+                                    />
+                                </FormLayout>
+                            </Card>
+                            <Card
+                                heading="Extra charges"
+                                tooltip={`Each one is added in full to ${accountName}'s total, without VAT.`}
+                            >
+                                <div className="flex flex-col gap-3">
+                                    {form.data.extras.length === 0 && <Text color="subdued">No extra charges.</Text>}
+                                    {form.data.extras.map((extra, index) => (
+                                        <div key={index} className="flex items-start gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <TextField
+                                                    label="Label"
+                                                    value={extra.label}
+                                                    onChange={(label) => setExtra(index, { label })}
+                                                    error={errors[`extras.${index}.label`]}
+                                                    maxLength={120}
+                                                    autoComplete="off"
+                                                    disabled={isLocked}
+                                                />
+                                            </div>
+                                            <div className="w-36">
+                                                <DecimalField
+                                                    label="Amount"
+                                                    prefix={electricityCurrency}
+                                                    value={extra.amount}
+                                                    onChange={(amount) => setExtra(index, { amount })}
+                                                    error={errors[`extras.${index}.amount`]}
+                                                    disabled={isLocked}
+                                                />
+                                            </div>
+                                            <div className="pt-6">
+                                                <Button
+                                                    variant="tertiary"
+                                                    icon="delete"
+                                                    accessibilityLabel="Remove"
+                                                    disabled={isLocked}
+                                                    onClick={() =>
+                                                        form.setData(
+                                                            'extras',
+                                                            form.data.extras.filter((_, i) => i !== index),
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {!isLocked && form.data.extras.length < 12 && (
+                                        <div>
+                                            <Button
+                                                icon="plus"
+                                                onClick={() =>
+                                                    form.setData('extras', [
+                                                        ...form.data.extras,
+                                                        { label: '', amount: '' },
+                                                    ])
+                                                }
+                                            >
+                                                Add extra charge
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            </Card>
+                        </EditForm>
+                    </div>
+                    <Card heading="Receipt">
+                        {preview.calculation ? (
+                            <div className={preview.error ? 'opacity-50' : undefined}>
+                                <ElectricityBreakdown calculation={preview.calculation} accountName={accountName} />
+                            </div>
+                        ) : (
+                            <Text color="subdued">
+                                Write the new index and the household's consumption to see {accountName}'s receipt.
+                            </Text>
+                        )}
+                        {preview.error && <p className="mt-3 text-[13px] text-red-700">{preview.error}</p>}
+                    </Card>
+                </div>
+            </div>
+            {statement && (
+                <>
+                    <ElectricityPayment
+                        key={statement.paid_on ?? ''}
+                        statement={statement}
+                        open={paying}
+                        onClose={() => setPaying(false)}
+                    />
+                    <DeleteElectricityStatement
+                        statement={statement}
+                        open={deleting}
+                        onClose={() => setDeleting(false)}
+                    />
+                </>
+            )}
+        </Page>
+    );
+}
+
+/** Calculates the receipt on the server as the reading changes, starting with the saved one. */
+function usePreview(data: ReadingData, chain: ElectricityChain, statement: ElectricityStatement | null) {
+    const http = useHttp<Record<string, never>, ElectricityCalculation>({});
+    const [calculation, setCalculation] = useState(statement?.calculation);
+    const [error, setError] = useState<string>();
+    const payload = JSON.stringify({ ...sent(data, chain), statement_id: statement?.id ?? null });
+    const isComplete = data.current_index.trim() !== '' && data.household.trim() !== '';
+
+    useEffect(() => {
+        if (!isComplete) return;
+
+        const timer = setTimeout(async () => {
+            http.cancel();
+            http.transform(() => JSON.parse(payload));
+            try {
+                setCalculation(await http.post('/electricity/preview'));
+                setError(undefined);
+            } catch (failure) {
+                if (failure instanceof Error && failure.name === 'HttpCancelledError') return;
+                setError(Object.values(http.errors)[0] ?? "The receipt couldn't be calculated.");
+            }
+        }, 400);
+
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [payload, isComplete]);
+
+    return { calculation, error };
+}

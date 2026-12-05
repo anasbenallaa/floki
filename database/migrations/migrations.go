@@ -30,4 +30,6 @@ var All = []db.Migration{
 	{Name: "2026_12_05_180001_create_locked_months_table", Run: createLockedMonthsTable},
 	{Name: "2026_12_05_180002_create_filings_table", Run: createFilingsTable},
 	{Name: "2026_12_05_200000_add_stamp_to_organizations_table", Run: addStampToOrganizationsTable},
+	{Name: "2026_12_05_210000_create_electricity_settings_table", Run: createElectricitySettingsTable},
+	{Name: "2026_12_05_210001_create_electricity_statements_table", Run: createElectricityStatementsTable},
 }

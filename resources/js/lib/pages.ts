@@ -67,6 +67,12 @@ export const mainPages: AppPage[] = [
         isTopLevel: true,
     },
     {
+        label: 'Electricity',
+        href: '/electricity',
+        icon: 'bolt',
+        keywords: ['kahraba', 'sub-meter', 'meter', 'kwh', 'receipt', 'tranche', 'tppan', 'onee', 'household', 'bill'],
+    },
+    {
         label: 'Uptime',
         href: '/uptime',
         icon: 'status-active',
@@ -146,6 +152,17 @@ export const settingsSections: SettingsSection[] = [
                 href: '/settings/invoices',
                 icon: 'receipt',
                 keywords: ['organization', 'invoices', 'template', 'editor', 'style', 'logo'],
+            },
+        ],
+    },
+    {
+        heading: 'Household',
+        pages: [
+            {
+                label: 'Electricity',
+                href: '/settings/electricity',
+                icon: 'bolt',
+                keywords: ['kahraba', 'tariff', 'tranches', 'tppan', 'vat', 'fixed fees', 'sub-meter', 'kwh', 'onee'],
             },
         ],
     },
