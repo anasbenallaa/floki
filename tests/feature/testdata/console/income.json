@@ -1,41 +1,83 @@
 {
-  "clients": [
-    {"id": 1, "type": "company", "country": "US", "name": "Acme Studio LLC", "email": "billing@acme.example", "ein": "12-3456789", "address": "1 Example Way"},
-    {"id": 2, "type": "individual", "country": "MA", "name": "Sara Example", "cnie": "ab 123456"},
-    {"id": 3, "type": "individual", "country": "MA", "name": "Idle Client"}
-  ],
-  "self_employed_income": [
-    {
-      "id": 1, "entry_date": "2026-01-05", "client_name": "Sara Example", "amount": 1200,
-      "invoice": {
-        "number": "2026001", "status": "paid", "client_id": 2, "client_name": "Sara Example",
-        "issued_on": "2026-01-05", "currency": "MAD", "total": 1200,
-        "items": [
-          {"title": "Server setup", "note": null, "quantity": 1, "rate": 700, "amount": 700},
-          {"title": "Landing page", "note": null, "quantity": 1, "rate": 500, "amount": 500}
-        ]
-      }
-    },
-    {
-      "id": 2, "entry_date": "2026-08-04", "client_name": "Acme Studio LLC", "amount": 8757,
-      "invoice": {
-        "number": "2026002", "status": "paid", "client_id": 1, "client_name": "Acme Studio LLC",
-        "issued_on": "2026-08-04", "currency": "MAD", "total": 8756.47,
-        "items": [{"title": "Shopify app development", "note": null, "quantity": 1, "rate": 8756.47, "amount": 8756.47}]
-      }
-    },
-    {"id": 3, "entry_date": "2026-11-02", "client_name": "Own Company", "amount": 1200, "invoice": null}
-  ],
-  "unmatched_invoices": [
-    {
-      "number": "2026003", "status": "paid", "client_id": 2, "client_name": "Sara Example",
-      "issued_on": "2026-09-01", "currency": "MAD", "total": 250.5,
-      "items": [{"title": "Support days", "note": null, "quantity": 2.5, "rate": 100.2, "amount": 250.5}]
-    },
-    {
-      "number": "2026004", "status": "sent", "client_id": null, "client_name": "Someone Else",
-      "issued_on": "2026-09-02", "currency": "MAD", "total": 90,
-      "items": [{"title": "Quote", "note": null, "quantity": 1, "rate": 90, "amount": 90}]
-    }
-  ]
+    "clients": [
+        {
+            "id": 1,
+            "type": "company",
+            "country": "US",
+            "name": "Acme Studio LLC",
+            "email": "billing@acme.example",
+            "ein": "12-3456789",
+            "address": "1 Example Way"
+        },
+        { "id": 2, "type": "individual", "country": "MA", "name": "Sara Example", "cnie": "ab 123456" },
+        { "id": 3, "type": "individual", "country": "MA", "name": "Idle Client" }
+    ],
+    "self_employed_income": [
+        {
+            "id": 1,
+            "entry_date": "2026-01-05",
+            "client_name": "Sara Example",
+            "amount": 1200,
+            "invoice": {
+                "number": "2026001",
+                "status": "paid",
+                "client_id": 2,
+                "client_name": "Sara Example",
+                "issued_on": "2026-01-05",
+                "currency": "MAD",
+                "total": 1200,
+                "items": [
+                    { "title": "Server setup", "note": null, "quantity": 1, "rate": 700, "amount": 700 },
+                    { "title": "Landing page", "note": null, "quantity": 1, "rate": 500, "amount": 500 }
+                ]
+            }
+        },
+        {
+            "id": 2,
+            "entry_date": "2026-08-04",
+            "client_name": "Acme Studio LLC",
+            "amount": 8757,
+            "invoice": {
+                "number": "2026002",
+                "status": "paid",
+                "client_id": 1,
+                "client_name": "Acme Studio LLC",
+                "issued_on": "2026-08-04",
+                "currency": "MAD",
+                "total": 8756.47,
+                "items": [
+                    {
+                        "title": "Shopify app development",
+                        "note": null,
+                        "quantity": 1,
+                        "rate": 8756.47,
+                        "amount": 8756.47
+                    }
+                ]
+            }
+        },
+        { "id": 3, "entry_date": "2026-11-02", "client_name": "Own Company", "amount": 1200, "invoice": null }
+    ],
+    "unmatched_invoices": [
+        {
+            "number": "2026003",
+            "status": "paid",
+            "client_id": 2,
+            "client_name": "Sara Example",
+            "issued_on": "2026-09-01",
+            "currency": "MAD",
+            "total": 250.5,
+            "items": [{ "title": "Support days", "note": null, "quantity": 2.5, "rate": 100.2, "amount": 250.5 }]
+        },
+        {
+            "number": "2026004",
+            "status": "sent",
+            "client_id": null,
+            "client_name": "Someone Else",
+            "issued_on": "2026-09-02",
+            "currency": "MAD",
+            "total": 90,
+            "items": [{ "title": "Quote", "note": null, "quantity": 1, "rate": 90, "amount": 90 }]
+        }
+    ]
 }
