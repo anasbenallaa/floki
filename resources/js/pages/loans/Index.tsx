@@ -38,8 +38,7 @@ export default function Loans({ type, loans }: Props) {
                         <EmptyState heading={`No ${item}s yet`}>
                             {type === 'lent'
                                 ? 'Add the money you lent, and every payment you get back.'
-                                : 'Add the money you borrowed, and every payment you make.'}{' '}
-                            Your self-employed expenses count all of it by themselves.
+                                : 'Add the money you borrowed, and every payment you make.'}
                         </EmptyState>
                     ) : (
                         <LoanTable

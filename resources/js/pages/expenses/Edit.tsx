@@ -10,7 +10,6 @@ import { UnsavedChanges } from '@/components/unsaved-changes';
 import { YearBar } from '@/components/year-bar';
 import { type Line, type LineType, months, startYear, totals } from '@/lib/expenses';
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
-import type { LoanType } from '@/lib/loans';
 import { formatMoney, sum } from '@/lib/money';
 import { organizationViews } from '@/lib/organizations';
 
@@ -21,11 +20,9 @@ interface Props {
     lastYear: number;
     /** The sheet of the year, or of the last one before it that isn't empty. */
     latest: { year: number; lines: Line[] } | null;
-    /** What loans add to the months, in cents. They're personal, so the LLC has none. */
-    loans?: Record<LoanType, number[]>;
 }
 
-export default function Expenses({ organization, year, firstYear, lastYear, latest, loans }: Props) {
+export default function Expenses({ organization, year, firstYear, lastYear, latest }: Props) {
     const form = useForm({ lines: latest?.year === year ? latest.lines : [] });
     const [dialog, setDialog] = useState<{ of: Line | LineType; open: boolean; key: number }>({
         of: 'fixed',
@@ -90,11 +87,10 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
                     </Card>
                 ) : (
                     <>
-                        <Summary lines={lines} loans={loans} currency={currency} startedMonths={startedMonths} />
+                        <Summary lines={lines} currency={currency} startedMonths={startedMonths} />
                         <Card padding="none">
                             <ExpenseTable
                                 lines={lines}
-                                loans={loans}
                                 currentMonth={currentMonth}
                                 startedMonths={startedMonths}
                                 onChange={(lines) => form.setData('lines', lines)}
@@ -128,20 +124,17 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
 
 interface SummaryProps {
     lines: Line[];
-    loans?: Record<LoanType, number[]>;
     currency: string;
     startedMonths: number;
 }
 
 /** Leaves out the months that are only planned, unless all of them are. */
-function Summary({ lines, loans, currency, startedMonths }: SummaryProps) {
+function Summary({ lines, currency, startedMonths }: SummaryProps) {
     const soFar = startedMonths > 0 && startedMonths < 12 ? ' so far' : '';
-    const loanLines = Object.values(loans ?? {}).map((amounts) => ({ amounts }));
     const groups = {
         'Fixed expenses': lines.filter(({ type }) => type === 'fixed'),
         'Variable expenses': lines.filter(({ type }) => type === 'variable'),
-        ...(loans && { Loans: loanLines }),
-        'Total expenses': [...lines, ...loanLines],
+        'Total expenses': lines,
     };
 
     return (
