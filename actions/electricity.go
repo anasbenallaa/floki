@@ -27,23 +27,35 @@ func FindElectricitySetting(ctx context.Context) (models.ElectricitySetting, err
 
 // ElectricityReading is what is typed in for a month.
 type ElectricityReading struct {
-	Year         int       `json:"year"`
-	Month        int       `json:"month"`
-	CurrentIndex int64     `json:"current_index"`
-	Household    int64     `json:"household"`
-	ReadOn       date.Date `json:"read_on"`
+	Year         int   `json:"year"`
+	Month        int   `json:"month"`
+	CurrentIndex int64 `json:"current_index"`
+	// HouseholdMode is "kwh" for the household's consumption typed in, or "bill" to work it out from the total of
+	// its bill. It's "kwh" when left out.
+	HouseholdMode string `json:"household_mode"`
+	Household     int64  `json:"household"`
+	// HouseholdBill is the total with VAT of the household's bill in cents, for the "bill" mode.
+	HouseholdBill *int64    `json:"household_bill"`
+	ReadOn        date.Date `json:"read_on"`
 	// PreviousReadOn is only for the first month, as the others start where the month before them ended.
 	PreviousReadOn *date.Date                `json:"previous_read_on"`
 	Extras         []models.ElectricityExtra `json:"extras"`
 	Notes          *string                   `json:"notes"`
 }
 
+// FromBill tells that the household's consumption is worked out from its bill.
+func (f *ElectricityReading) FromBill() bool {
+	return f.HouseholdMode == models.HouseholdFromBill
+}
+
 func (f *ElectricityReading) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.HouseholdMode, rule.In(models.HouseholdFromKWh, models.HouseholdFromBill)).Label("household mode"),
 		rule.Field(&f.Year, rule.Required, rule.Between(2000, 2100)),
 		rule.Field(&f.Month, rule.Required, rule.Between(1, 12)),
 		rule.Field(&f.CurrentIndex, rule.Required, rule.Between(0, models.MaxElectricityIndex)).Label("index"),
-		rule.Field(&f.Household, rule.Required, rule.Between(0, models.MaxElectricityIndex)).Label("household consumption"),
+		rule.Field(&f.Household, rule.When(!f.FromBill(), rule.Required), rule.Between(0, models.MaxElectricityIndex)).Label("household consumption"),
+		rule.Field(&f.HouseholdBill, rule.When(f.FromBill(), rule.Required), rule.Between(0, models.MaxElectricityIndex)).Label("household bill"),
 		rule.Field(&f.ReadOn, rule.Required).Label("reading date"),
 		rule.Field(&f.Extras, rule.Max(12)).Label("extra charges"),
 		rule.Field(&f.Notes, rule.Max(2000)),
@@ -150,11 +162,17 @@ func CalculateElectricity(ctx context.Context, statement *models.ElectricityStat
 		return err
 	}
 
+	var householdBill *int64
+	if reading.FromBill() {
+		householdBill = reading.HouseholdBill
+	}
+
 	extras := append([]models.ElectricityExtra{}, reading.Extras...)
 	calculation, err := setting.Tariff.V.Calculate(models.ElectricityReading{
 		PreviousIndex:  chain.PreviousIndex,
 		CurrentIndex:   reading.CurrentIndex,
 		Household:      reading.Household,
+		HouseholdBill:  householdBill,
 		PreviousReadOn: *previousReadOn,
 		ReadOn:         reading.ReadOn,
 		Extras:         extras,
@@ -173,7 +191,11 @@ func CalculateElectricity(ctx context.Context, statement *models.ElectricityStat
 	statement.MeterNumber = setting.MeterNumber
 	statement.PreviousIndex = chain.PreviousIndex
 	statement.CurrentIndex = reading.CurrentIndex
-	statement.Household = reading.Household
+	statement.Household = calculation.Household
+	statement.HouseholdMode, statement.HouseholdBill = models.HouseholdFromKWh, nil
+	if householdBill != nil {
+		statement.HouseholdMode, statement.HouseholdBill = models.HouseholdFromBill, householdBill
+	}
 	statement.PreviousReadOn = *previousReadOn
 	statement.ReadOn = reading.ReadOn
 	statement.Extras = db.NewJSON(extras)
@@ -192,5 +214,32 @@ func ConfirmElectricity(ctx context.Context, statement *models.ElectricityStatem
 	statement.Status = models.ConfirmedElectricity
 	if statement.ConfirmedAt == nil {
 		statement.ConfirmedAt = new(date.Now(ctx).UTC().Truncate(time.Second))
+	}
+}
+
+// AssignElectricityReference gives a new statement the time that it's made as its reference, in the time zone of the
+// owner. A user who made another one in the same second gets the next second.
+func AssignElectricityReference(ctx context.Context, statement *models.ElectricityStatement) error {
+	zone, err := models.ElectricityLocation()
+	if err != nil {
+		return err
+	}
+
+	at := date.Now(ctx).In(zone)
+	for {
+		reference := models.ElectricityReference(at)
+		taken, err := model.Related[models.ElectricityStatement](models.CurrentUser(ctx), "electricity_statements").
+			WhereEq("reference", reference).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if !taken {
+			statement.Reference = reference
+
+			return nil
+		}
+
+		at = at.Add(time.Second)
 	}
 }

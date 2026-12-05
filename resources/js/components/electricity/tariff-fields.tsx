@@ -24,6 +24,7 @@ export function tariffData(tariff: ElectricityTariff) {
         tppan_enabled: tariff.tppan_enabled,
         tppan_exempt_up_to: text(tariff.tppan_exempt_up_to, 3),
         tppan_share: text(tariff.tppan_share, 2),
+        fee_share: text(tariff.fee_share, 2),
         tranches: tariff.tranches.map((t) => ({
             label: t.label,
             up_to: text(t.up_to, 3),
@@ -48,6 +49,7 @@ export function sentTariff(data: TariffData) {
         tppan_enabled: data.tppan_enabled,
         tppan_exempt_up_to: scaledOrText(data.tppan_exempt_up_to, 3),
         tppan_share: scaledOrText(data.tppan_share, 2),
+        fee_share: scaledOrText(data.fee_share, 2),
         tranches: data.tranches.map((t) => ({ ...t, up_to: optional(t.up_to, 3), rate: scaledOrText(t.rate, 6) })),
         tppan_bands: data.tppan_bands.map((b) => ({ width: optional(b.width, 3), rate: scaledOrText(b.rate, 6) })),
         fixed_fees: data.fixed_fees.map((f) => ({ ...f, amount: scaledOrText(f.amount, 2) })),
@@ -65,12 +67,18 @@ export function TariffFields<T extends { tariff: TariffData }>({ form }: Props<T
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const set = (change: Partial<TariffData>) => (form.setData as any)('tariff', { ...tariff, ...change });
 
-    const fees = tariff.fixed_fees.reduce((total, fee) => {
-        const ht = parseScaled(fee.amount, 2) ?? 0;
-        const vat = Math.round((ht * (parseScaled(tariff.vat_rate, 2) ?? 0)) / 10_000);
+    const share = parseScaled(tariff.fee_share, 2) ?? 0;
+    const vatRate = parseScaled(tariff.vat_rate, 2) ?? 0;
+    const half = (amount: number) => Math.round((amount * share) / 10_000);
+    const fees = tariff.fixed_fees.reduce(
+        (totals, fee) => {
+            const ht = parseScaled(fee.amount, 2) ?? 0;
+            const vat = Math.round((ht * vatRate) / 10_000);
 
-        return total + ht + vat;
-    }, 0);
+            return { household: totals.household + ht + vat, share: totals.share + half(ht) + half(vat) };
+        },
+        { household: 0, share: 0 },
+    );
 
     return (
         <div className="flex flex-col gap-6">
@@ -214,8 +222,16 @@ export function TariffFields<T extends { tariff: TariffData }>({ form }: Props<T
 
             <Section
                 heading="Fixed fees"
-                details={`Charged in full every month, with VAT. They come to ${formatDH(fees)} TTC.`}
+                details={`Charged every month, with VAT. The receipt has a share of them, like the TPPAN: ${formatDH(fees.share)} TTC of the household's ${formatDH(fees.household)}.`}
             >
+                <DecimalField
+                    label="Share on the receipt"
+                    suffix="%"
+                    value={tariff.fee_share}
+                    onChange={(fee_share) => set({ fee_share })}
+                    error={error('fee_share')}
+                    details="The console charges half of the household's fixed fees."
+                />
                 {tariff.fixed_fees.map((fee, index) => (
                     <div key={index} className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-start gap-2">
                         <TextField

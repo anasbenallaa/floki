@@ -32,6 +32,8 @@ export interface ElectricityTariff {
     tppan_enabled: boolean;
     tppan_exempt_up_to: number;
     tppan_share: number;
+    /** In hundredths of a percent, like the TPPAN share. */
+    fee_share: number;
     tranches: ElectricityTranche[];
     tppan_bands: TPPANBand[];
     fixed_fees: ElectricityFee[];
@@ -53,15 +55,42 @@ export interface ElectricityLine {
     ttc: number;
 }
 
+/** How a household's consumption was worked out from the total of its bill, in cents. */
+export interface HouseholdSource {
+    bill: number;
+    /** What the household pays for the consumption that was found. */
+    computed: number;
+    /** The bill minus the computed one, which is 0 when the consumption matches it exactly. */
+    difference: number;
+    exact: boolean;
+    /** The parts of the computed bill, where the energy and the fixed fees are without VAT. */
+    energy: number;
+    fees: number;
+    tppan: number;
+    vat: number;
+}
+
+export type HouseholdMode = 'kwh' | 'bill';
+
 export interface ElectricityCalculation {
     days: number;
     consumption: number;
     household: number;
+    /** Missing on receipts from before, and null when the household's consumption was typed in. */
+    household_source?: HouseholdSource | null;
     tranche: number;
     tranche_label: string;
     selective: boolean;
     energy: ElectricityLine[];
     fees: ElectricityLine[];
+    /** Missing on receipts that were saved before the fees were shared. */
+    fixed?: {
+        share: number;
+        household_ht: number;
+        household_vat: number;
+        household: number;
+        amount: number;
+    };
     tppan: {
         enabled: boolean;
         exempt: boolean;
@@ -80,6 +109,8 @@ export interface ElectricityCalculation {
 
 export interface ElectricityStatement {
     id: number;
+    /** The time that the receipt was made, like 20261205164512. */
+    reference: string;
     year: number;
     month: number;
     status: 'draft' | 'confirmed';
@@ -88,6 +119,9 @@ export interface ElectricityStatement {
     previous_index: number;
     current_index: number;
     household: number;
+    household_mode: HouseholdMode;
+    /** The total with VAT of the household's bill, in cents, when its consumption was worked out from it. */
+    household_bill: number | null;
     previous_read_on: string;
     read_on: string;
     extras: ElectricityExtra[];
@@ -106,11 +140,6 @@ export interface ElectricityChain {
 }
 
 export const electricityCurrency = 'MAD';
-
-/** Like the console names them: ELE-2026-09. */
-export function referenceOf({ year, month }: { year: number; month: number }) {
-    return `ELE-${year}-${String(month).padStart(2, '0')}`;
-}
 
 export function monthLabel({ year, month }: { year: number; month: number }) {
     return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });

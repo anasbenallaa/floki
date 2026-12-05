@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -8,6 +9,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+
+	"app/search"
 )
 
 // Electricity counts in Wh, which are thousandths of a kWh, so meter indexes like 84.705 kWh stay exact. Rates are in
@@ -45,7 +48,9 @@ type ElectricityTariff struct {
 	// TPPANExemptUpTo is in Wh. A household above it pays the TPPAN on all of its consumption.
 	TPPANExemptUpTo int64 `json:"tppan_exempt_up_to"`
 	// TPPANShare is the part of the household's TPPAN on the receipt, in hundredths of a percent.
-	TPPANShare int64                `json:"tppan_share"`
+	TPPANShare int64 `json:"tppan_share"`
+	// FeeShare is the part of the fixed fees on the receipt, in hundredths of a percent.
+	FeeShare   int64                `json:"fee_share"`
 	Tranches   []ElectricityTranche `json:"tranches"`
 	TPPANBands []TPPANBand          `json:"tppan_bands"`
 	FixedFees  []ElectricityFee     `json:"fixed_fees"`
@@ -96,6 +101,7 @@ func DefaultElectricityTariff() ElectricityTariff {
 		TPPANEnabled:    true,
 		TPPANExemptUpTo: 200_000,
 		TPPANShare:      5000,
+		FeeShare:        5000,
 		Tranches: []ElectricityTranche{
 			{Label: "Tranche 1", UpTo: kWh(100), Rate: 750_800},
 			{Label: "Tranche 2", UpTo: kWh(150), Rate: 894_300},
@@ -123,7 +129,8 @@ func (t *ElectricityTariff) Rules() validation.Rules {
 		rule.Field(&t.DayBasis, rule.Between(1, 366)).Label("day basis"),
 		rule.Field(&t.VATRate, rule.Between(0, 10000)).Label("VAT"),
 		rule.Field(&t.TPPANExemptUpTo, rule.Between(0, MaxElectricityIndex)).Label("exemption"),
-		rule.Field(&t.TPPANShare, rule.Between(0, 10000)).Label("share"),
+		rule.Field(&t.TPPANShare, rule.Between(0, 10000)).Label("TPPAN share"),
+		rule.Field(&t.FeeShare, rule.Between(0, 10000)).Label("fixed fees share"),
 		rule.Field(&t.Tranches, rule.Required, rule.Max(12)),
 		rule.Field(&t.TPPANBands, rule.Required, rule.Max(8)).Label("TPPAN bands"),
 		rule.Field(&t.FixedFees, rule.Present, rule.Max(12)).Label("fixed fees"),
@@ -206,17 +213,23 @@ const (
 // ElectricityStatement is the receipt of a month for the sub-meter. It isn't an invoice of the distributor: the
 // household's consumption only chooses the tranche and the TPPAN, and the sub-meter's own consumption is what's billed.
 type ElectricityStatement struct {
-	ID          int64             `json:"id"`
-	UserID      int64             `json:"-"`
+	ID     int64 `json:"id"`
+	UserID int64 `json:"-"`
+	// Reference is the time that the receipt was made, like 20261205164512. It stays the same for good.
+	Reference   string            `json:"reference"`
 	Year        int               `json:"year"`
 	Month       int               `json:"month"`
 	Status      ElectricityStatus `json:"status"`
 	AccountName string            `json:"account_name"`
 	MeterNumber *string           `json:"meter_number"`
 	// The indexes and the household are in Wh.
-	PreviousIndex  int64                       `json:"previous_index"`
-	CurrentIndex   int64                       `json:"current_index"`
-	Household      int64                       `json:"household"`
+	PreviousIndex int64 `json:"previous_index"`
+	CurrentIndex  int64 `json:"current_index"`
+	Household     int64 `json:"household"`
+	// HouseholdMode is "kwh" when the household's consumption was typed in, and "bill" when it was worked out from
+	// HouseholdBill, the total with VAT of the household's bill in cents.
+	HouseholdMode  string                      `json:"household_mode"`
+	HouseholdBill  *int64                      `json:"household_bill"`
 	PreviousReadOn date.Date                   `json:"previous_read_on"`
 	ReadOn         date.Date                   `json:"read_on"`
 	Extras         db.JSON[[]ElectricityExtra] `json:"extras"`
@@ -240,4 +253,47 @@ func (s ElectricityStatement) IsConfirmed() bool {
 // Before tells whether the statement is for an earlier month than another one.
 func (s ElectricityStatement) Before(year, month int) bool {
 	return s.Year < year || s.Year == year && s.Month < month
+}
+
+// UnmarshalJSON fills in a missing fee share with half, which is what later receipts use. A share that's written as 0 stays 0.
+func (t *ElectricityTariff) UnmarshalJSON(data []byte) error {
+	type tariff ElectricityTariff
+	var raw tariff
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*t = ElectricityTariff(raw)
+
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	if _, ok := keys["fee_share"]; !ok {
+		t.FeeShare = 5000
+	}
+
+	return nil
+}
+
+// electricityZone is where the owner is, so a receipt's reference reads like the clock on the wall.
+const electricityZone = "Africa/Casablanca"
+
+// ElectricityLocation is the time zone that the references are written in.
+func ElectricityLocation() (*time.Location, error) {
+	return time.LoadLocation(electricityZone)
+}
+
+// ElectricityReference writes a moment as yyyyMMddHHmmss, in the time zone of the owner.
+func ElectricityReference(at time.Time) string {
+	return at.Format("20060102150405")
+}
+
+// SearchEntries finds a receipt by its reference or its month.
+func (s ElectricityStatement) SearchEntries() []search.Entry {
+	return []search.Entry{{
+		Label:    s.Reference,
+		Detail:   time.Date(s.Year, time.Month(s.Month), 1, 0, 0, 0, 0, time.UTC).Format("January 2006"),
+		Keywords: []string{s.AccountName},
+		URL:      fmt.Sprintf("/electricity/%d", s.ID),
+	}}
 }

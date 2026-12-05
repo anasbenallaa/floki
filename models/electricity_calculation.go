@@ -8,9 +8,12 @@ import (
 
 // ElectricityReading is what a month is calculated from.
 type ElectricityReading struct {
-	PreviousIndex  int64
-	CurrentIndex   int64
-	Household      int64
+	PreviousIndex int64
+	CurrentIndex  int64
+	Household     int64
+	// HouseholdBill is the total with VAT of the household's bill in cents, which the household's consumption is
+	// worked out from instead of Household when it's set.
+	HouseholdBill  *int64
 	PreviousReadOn date.Date
 	ReadOn         date.Date
 	Extras         []ElectricityExtra
@@ -21,14 +24,18 @@ type ElectricityCalculation struct {
 	Days        int   `json:"days"`
 	Consumption int64 `json:"consumption"`
 	Household   int64 `json:"household"`
+	// HouseholdSource is there when the household's consumption was worked out from the total of its bill.
+	HouseholdSource *HouseholdSource `json:"household_source"`
 	// Tranche is the one that the household reached, counting from 1.
-	Tranche      int                `json:"tranche"`
-	TrancheLabel string             `json:"tranche_label"`
-	Selective    bool               `json:"selective"`
-	Energy       []ElectricityLine  `json:"energy"`
-	Fees         []ElectricityLine  `json:"fees"`
-	TPPAN        TPPANCharge        `json:"tppan"`
-	Extras       []ElectricityExtra `json:"extras"`
+	Tranche      int               `json:"tranche"`
+	TrancheLabel string            `json:"tranche_label"`
+	Selective    bool              `json:"selective"`
+	Energy       []ElectricityLine `json:"energy"`
+	Fees         []ElectricityLine `json:"fees"`
+	// Fixed is the household's fees and the share of them on the receipt.
+	Fixed  FeeCharge          `json:"fixed"`
+	TPPAN  TPPANCharge        `json:"tppan"`
+	Extras []ElectricityExtra `json:"extras"`
 	// HT also has the TPPAN, which has no VAT, like the console does.
 	HT     int64             `json:"ht"`
 	VAT    int64             `json:"vat"`
@@ -45,6 +52,16 @@ type ElectricityLine struct {
 	HT       int64  `json:"ht"`
 	VAT      int64  `json:"vat"`
 	TTC      int64  `json:"ttc"`
+}
+
+// FeeCharge is the household's fixed fees and the share of them on the receipt. Energy stays in full.
+type FeeCharge struct {
+	Share        int64 `json:"share"`
+	HouseholdHT  int64 `json:"household_ht"`
+	HouseholdVAT int64 `json:"household_vat"`
+	Household    int64 `json:"household"`
+	// Amount is the TTC of the share, which has the odd cent.
+	Amount int64 `json:"amount"`
 }
 
 type TPPANCharge struct {
@@ -95,8 +112,17 @@ func (t ElectricityTariff) Calculate(reading ElectricityReading) (ElectricityCal
 		return ElectricityCalculation{}, ElectricityError{"read_on", "A month can't be longer than a year."}
 	case consumption < 0:
 		return ElectricityCalculation{}, ElectricityError{"current_index", "The index can't be below the previous one."}
-	case reading.Household < consumption:
+	case reading.HouseholdBill == nil && reading.Household < consumption:
 		return ElectricityCalculation{}, ElectricityError{"household", "The household used at least what the sub-meter did."}
+	}
+
+	var source *HouseholdSource
+	if reading.HouseholdBill != nil {
+		household, found, err := t.HouseholdFromBill(*reading.HouseholdBill, days, consumption)
+		if err != nil {
+			return ElectricityCalculation{}, err
+		}
+		reading.Household, source = household, &found
 	}
 
 	prorate := func(wh int64) *big.Rat {
@@ -113,16 +139,17 @@ func (t ElectricityTariff) Calculate(reading ElectricityReading) (ElectricityCal
 	}
 
 	c := ElectricityCalculation{
-		Days:         days,
-		Consumption:  consumption,
-		Household:    reading.Household,
-		Tranche:      reached + 1,
-		TrancheLabel: t.Tranches[reached].Label,
-		Selective:    t.Tranches[reached].Selective,
-		Energy:       []ElectricityLine{},
-		Fees:         []ElectricityLine{},
-		Extras:       append([]ElectricityExtra{}, reading.Extras...),
-		Tariff:       t,
+		Days:            days,
+		Consumption:     consumption,
+		Household:       reading.Household,
+		HouseholdSource: source,
+		Tranche:         reached + 1,
+		TrancheLabel:    t.Tranches[reached].Label,
+		Selective:       t.Tranches[reached].Selective,
+		Energy:          []ElectricityLine{},
+		Fees:            []ElectricityLine{},
+		Extras:          append([]ElectricityExtra{}, reading.Extras...),
+		Tariff:          t,
 	}
 
 	own := big.NewRat(consumption, 1)
@@ -144,10 +171,19 @@ func (t ElectricityTariff) Calculate(reading ElectricityReading) (ElectricityCal
 		}
 	}
 
+	// Each fee is calculated in full, then the receipt takes its share of that fee's already rounded HT and VAT,
+	// so the odd cent of a half stays on the receipt. For the 2026 fees, that comes to 10.77 DH TTC of 21.51.
+	c.Fixed.Share = t.FeeShare
 	for _, fee := range t.FixedFees {
-		ht := fee.Amount
-		vat := t.vatOf(ht)
-		c.Fees = append(c.Fees, ElectricityLine{Label: fee.Label, HT: ht, VAT: vat, TTC: ht + vat})
+		ht, vat := fee.Amount, t.vatOf(fee.Amount)
+		c.Fixed.HouseholdHT += ht
+		c.Fixed.HouseholdVAT += vat
+		herHT, herVAT := t.shareOf(ht), t.shareOf(vat)
+		c.Fees = append(c.Fees, ElectricityLine{Label: fee.Label, HT: herHT, VAT: herVAT, TTC: herHT + herVAT})
+	}
+	c.Fixed.Household = c.Fixed.HouseholdHT + c.Fixed.HouseholdVAT
+	for _, fee := range c.Fees {
+		c.Fixed.Amount += fee.TTC
 	}
 
 	c.TPPAN = t.tppan(household, prorate)
@@ -175,6 +211,11 @@ func (t ElectricityTariff) line(label string, quantity *big.Rat, rate int64) Ele
 
 func (t ElectricityTariff) vatOf(ht int64) int64 {
 	return round(new(big.Rat).Quo(big.NewRat(ht*t.VATRate, 1), tenThousand))
+}
+
+// shareOf is the part of an already rounded amount that goes on the receipt. An odd cent stays there.
+func (t ElectricityTariff) shareOf(amount int64) int64 {
+	return round(new(big.Rat).Quo(big.NewRat(amount*t.FeeShare, 1), tenThousand))
 }
 
 // tppan is a gate, not a deduction: a household above the exemption pays it on everything from the first kWh.
