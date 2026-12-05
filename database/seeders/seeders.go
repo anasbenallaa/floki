@@ -12,5 +12,6 @@ var All = []laravel.Seeder{
 	{Name: "console-income", Run: consoleIncomes},
 	{Name: "console-expenses", Run: consoleExpensesSeeder},
 	{Name: "console-llc", Run: consoleLLCSeeder},
+	{Name: "console-loans", Run: consoleLoansSeeder},
 	{Name: "console", Run: console},
 }

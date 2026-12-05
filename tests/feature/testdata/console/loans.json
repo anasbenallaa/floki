@@ -1,0 +1,49 @@
+{
+    "meta": { "currency": "MAD" },
+    "lent": [
+        {
+            "borrower_name": "Omar",
+            "amount": 1000,
+            "currency": "MAD",
+            "issued_date": "2026-03-10",
+            "due_month": 12,
+            "due_year": 2026,
+            "notes": "For a car",
+            "repaid": 300,
+            "outstanding": 700,
+            "status": "active",
+            "repayments": [{ "amount": 300, "date": "2026-05-02", "notes": "Cash" }]
+        },
+        {
+            "borrower_name": "Sara",
+            "amount": 200,
+            "currency": "MAD",
+            "issued_date": "2026-08-26",
+            "due_month": 10,
+            "due_year": 2026,
+            "notes": null,
+            "repaid": 200,
+            "outstanding": 0,
+            "status": "settled",
+            "repayments": [{ "amount": 200, "date": "2026-10-05", "notes": null }]
+        }
+    ],
+    "borrowed": [
+        {
+            "lender_name": "Bank",
+            "amount": 5000.5,
+            "currency": "MAD",
+            "borrowed_date": "2026-01-15",
+            "due_month": 1,
+            "due_year": 2027,
+            "notes": "Laptop",
+            "repaid": 1000,
+            "outstanding": 4000.5,
+            "status": "pending",
+            "repayments": [
+                { "amount": 500, "date": "2026-02-15", "notes": null },
+                { "amount": 500, "date": "2026-03-15", "notes": "Transfer" }
+            ]
+        }
+    ]
+}
