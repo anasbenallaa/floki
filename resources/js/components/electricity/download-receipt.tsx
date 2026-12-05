@@ -55,8 +55,8 @@ export function DownloadElectricityReceipt({ statement, accountName }: Props) {
             </Tooltip>
             {shown &&
                 createPortal(
-                    <div ref={paper} inert className="fixed top-0 left-full">
-                        <ElectricityPrintedReceipt {...receiptFromStatement(statement, accountName)} />
+                    <div inert className="fixed top-0 left-full w-fit">
+                        <ElectricityPrintedReceipt ref={paper} {...receiptFromStatement(statement, accountName)} />
                     </div>,
                     document.body,
                 )}
