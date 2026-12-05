@@ -2,10 +2,12 @@ package feature_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
@@ -34,7 +36,9 @@ func TestChangingAnEmailRequiresVerifyingItAgain(t *testing.T) {
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).
-		Patch("/settings/profile", url.Values{"name": {user.Name}, "email": {"New@Example.com"}}).
+		Patch("/settings/profile", url.Values{
+			"name": {user.Name}, "email": {"New@Example.com"}, "current_password": {"password"},
+		}).
 		AssertRedirect("/settings/profile")
 
 	client.AssertDatabaseHas("users", db.Values{
@@ -44,6 +48,41 @@ func TestChangingAnEmailRequiresVerifyingItAgain(t *testing.T) {
 	})
 	emails.AssertQueuedTimes[auth.VerificationEmail](1)
 	client.AssertDatabaseHas("alerts", db.Values{"user_id": user.ID, "title": "Email changed"})
+}
+
+func TestChangingAnEmailTellsTheOldAddress(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).
+		Patch("/settings/profile", url.Values{
+			"name": {user.Name}, "email": {"new@example.com"}, "current_password": {"password"},
+		}).
+		AssertRedirect("/settings/profile")
+
+	emails.AssertQueued(func(m mail.Message, email mail.QueuedEmail) bool {
+		return m.Subject == "Your email address was changed" &&
+			len(email.To) == 1 && email.To[0].Email == user.Email &&
+			strings.Contains(m.Text, "new@example.com")
+	})
+}
+
+func TestChangingAnEmailNeedsThePassword(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.Patch("/settings/profile", url.Values{"name": {user.Name}, "email": {"new@example.com"}}).
+		AssertInvalid("current_password")
+	browser.Patch("/settings/profile", url.Values{
+		"name": {user.Name}, "email": {"new@example.com"}, "current_password": {"wrong"},
+	}).AssertInvalid("current_password")
+
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "email": user.Email})
+	emails.AssertNothingSent()
+	client.AssertDatabaseEmpty("alerts")
 }
 
 func TestUsersCantTakeAnotherUsersEmail(t *testing.T) {
