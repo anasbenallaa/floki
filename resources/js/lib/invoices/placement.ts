@@ -19,12 +19,29 @@ export function measureSpot(frame: Element): Spot | undefined {
     return { posX: percent((box.left - left) / width), posY: percent((box.top - top) / height) };
 }
 
-/** The spot of a box that has been moved on its paper, which keeps the whole box on the paper. */
-export function movedSpot(paper: DOMRect, box: DOMRect, distance: { x: number; y: number }): Spot {
-    const left = clamp(box.left - paper.left + distance.x, 0, Math.max(0, paper.width - box.width));
-    const top = clamp(box.top - paper.top + distance.y, 0, Math.max(0, paper.height - box.height));
+/** Where a block is held, and how large it is, in fractions of its paper, which stay the same when the zoom changes. */
+export interface Grip {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
 
-    return { posX: percent(left / paper.width), posY: percent(top / paper.height) };
+export function gripOf(paper: DOMRect, box: DOMRect, pointer: { x: number; y: number }): Grip {
+    return {
+        x: (pointer.x - box.left) / paper.width,
+        y: (pointer.y - box.top) / paper.height,
+        width: box.width / paper.width,
+        height: box.height / paper.height,
+    };
+}
+
+/** The spot of a block that's held and moved to the pointer, which keeps the whole block on the paper. */
+export function draggedSpot(paper: DOMRect, grip: Grip, pointer: { x: number; y: number }): Spot {
+    const left = clamp((pointer.x - paper.left) / paper.width - grip.x, 0, Math.max(0, 1 - grip.width));
+    const top = clamp((pointer.y - paper.top) / paper.height - grip.y, 0, Math.max(0, 1 - grip.height));
+
+    return { posX: percent(left), posY: percent(top) };
 }
 
 /** Finds the frame that the canvas shows for a block. */

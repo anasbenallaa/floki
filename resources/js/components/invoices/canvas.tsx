@@ -6,7 +6,7 @@ import { ZoomBar } from '@/components/invoices/zoom-bar';
 import { type BlockType, blocks, isPlaced, movable, paperSizes } from '@/lib/invoices/blocks';
 import type { Invoice } from '@/lib/invoices/invoice';
 import { type Block, findBlock, type Layout, type Part } from '@/lib/invoices/layout';
-import { measureSpot, movedSpot, type Spot } from '@/lib/invoices/placement';
+import { draggedSpot, gripOf, measureSpot, type Spot } from '@/lib/invoices/placement';
 import type { InvoiceOrganization, VariableGroup } from '@/lib/invoices/variables';
 import { useZoom } from '@/lib/use-zoom';
 
@@ -44,17 +44,20 @@ export function Canvas({ layout, selected, onSelect, onAdd, onPlace, ...paper }:
     }
 
     function drag(block: Block, event: PointerEvent, frame: HTMLElement) {
-        const paperBox = frame.closest('[data-paper]')?.getBoundingClientRect();
-        if (event.button !== 0 || !event.isPrimary || !paperBox) return;
+        const paperElement = frame.closest('[data-paper]');
+        if (event.button !== 0 || !event.isPrimary || !paperElement) return;
 
-        const box = frame.getBoundingClientRect();
+        // Selecting the block can resize the canvas, so the paper is measured again at every move...
+        const grip = gripOf(paperElement.getBoundingClientRect(), frame.getBoundingClientRect(), {
+            x: event.clientX,
+            y: event.clientY,
+        });
         let moving = false;
 
         onSelect(block.id);
 
         function move({ clientX, clientY }: globalThis.PointerEvent) {
-            const distance = { x: clientX - event.clientX, y: clientY - event.clientY };
-            if (!moving && Math.hypot(distance.x, distance.y) < dragDistance) return;
+            if (!moving && Math.hypot(clientX - event.clientX, clientY - event.clientY) < dragDistance) return;
 
             if (!moving) {
                 moving = true;
@@ -62,7 +65,10 @@ export function Canvas({ layout, selected, onSelect, onAdd, onPlace, ...paper }:
                 document.body.style.userSelect = 'none';
             }
 
-            place.current(block.id, movedSpot(paperBox!, box, distance));
+            place.current(
+                block.id,
+                draggedSpot(paperElement!.getBoundingClientRect(), grip, { x: clientX, y: clientY }),
+            );
         }
 
         function end() {
