@@ -55,31 +55,36 @@ export function AccountsCard({ accounts, rates }: Props) {
 interface ListProps extends Props {
     /** Without it, the accounts can only be seen. */
     onEdit?: (account: Account) => void;
+    /** Tighter padding, logos and rows, for the balances beside the ledger. */
+    compact?: boolean;
 }
 
 /** The accounts with their balances, by provider. */
-export function AccountList({ accounts, rates, onEdit }: ListProps) {
+export function AccountList({ accounts, rates, onEdit, compact = false }: ListProps) {
     return (
-        <div className="flex flex-col gap-3">
+        <div className={`flex flex-col ${compact ? 'gap-2' : 'gap-3'}`}>
             {groupAccounts(accounts).map((group) => (
-                <AccountGroup key={group[0].id} accounts={group} rates={rates} onEdit={onEdit} />
+                <AccountGroup key={group[0].id} accounts={group} rates={rates} onEdit={onEdit} compact={compact} />
             ))}
         </div>
     );
 }
 
 /** Two or more accounts of a provider share its logo and have a total. */
-function AccountGroup({ accounts, rates, onEdit }: ListProps) {
+function AccountGroup({ accounts, rates, onEdit, compact = false }: ListProps) {
     const [{ provider, type }] = accounts;
     const isShared = provider !== null && accounts.length > 1;
     const total = totalInDollars(accounts, rates);
     const isExact = accounts.every(({ currency }) => currency === 'USD');
+    const pad = compact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 p-3';
 
     return (
-        <section className="rounded-xl border border-neutral-200 text-[13px] leading-5">
+        <section
+            className={`border border-neutral-200 ${compact ? 'rounded-lg text-xs leading-4' : 'rounded-xl text-[13px] leading-5'}`}
+        >
             {isShared && (
-                <header className="flex items-center gap-3 border-b border-neutral-200 p-3">
-                    <AccountLogo provider={provider} type={type} />
+                <header className={`flex items-center border-b border-neutral-200 ${pad}`}>
+                    <AccountLogo provider={provider} type={type} compact={compact} />
                     <h3 className="flex-1 font-semibold text-neutral-950">{providers[provider].name}</h3>
                     {total !== undefined && (
                         <p className="text-neutral-500">
@@ -93,8 +98,8 @@ function AccountGroup({ accounts, rates, onEdit }: ListProps) {
             )}
             <ul className="divide-y divide-neutral-200">
                 {accounts.map((account) => (
-                    <li key={account.id} className="flex items-center gap-3 p-3">
-                        {!isShared && <AccountLogo provider={provider} type={type} />}
+                    <li key={account.id} className={`flex items-center ${pad}`}>
+                        {!isShared && <AccountLogo provider={provider} type={type} compact={compact} />}
                         <AccountDetails account={account} rates={rates} />
                         {onEdit && (
                             <Button
@@ -135,7 +140,7 @@ function AccountDetails({ account, rates }: { account: Account; rates?: Rates })
 /** Whether the books agree with the last statement of the bank, on its day. */
 function Statement({ account: { statement_on, statement_difference, currency } }: { account: Account }) {
     if (!statement_on || statement_difference === null) {
-        return <p className="text-neutral-500">No statement balance entered</p>;
+        return null;
     }
 
     if (statement_difference === 0) {
