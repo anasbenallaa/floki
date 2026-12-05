@@ -38,6 +38,14 @@ interface Definition<S extends Settings> {
     floats?: boolean;
 }
 
+export function isPlaced(settings: Settings) {
+    return settings.placed === true;
+}
+
+function isInFlow(settings: Settings) {
+    return !isPlaced(settings);
+}
+
 const define = <S extends Settings>(definition: Definition<S>) => definition;
 
 const weights: Option[] = [
@@ -86,13 +94,19 @@ const widthGroup: FieldGroup = {
         { key: 'atEnd', label: 'Keep at the right', type: 'toggle' },
     ],
 };
-/** Moves and turns an image away from its place, which dragging it on the paper does too. */
-const pressed = { x: 0, y: 0, rotate: 0 };
+/**
+ * Moves and turns an image away from its place, which dragging it on the paper does too. Once it's placed freely,
+ * it leaves the flow of the blocks, and posX and posY are where its top left corner is, in percent of the paper.
+ */
+const pressed = { placed: false, posX: 0, posY: 0, x: 0, y: 0, rotate: 0 };
 const pressedGroup: FieldGroup = {
     heading: 'Position',
     fields: [
-        { key: 'x', label: 'Horizontal', type: 'range', min: -800, max: 800, unit: 'px' },
-        { key: 'y', label: 'Vertical', type: 'range', min: -800, max: 800, unit: 'px' },
+        { key: 'placed', label: 'Free position', type: 'toggle' },
+        { key: 'posX', label: 'Horizontal', type: 'range', min: 0, max: 100, step: 0.5, unit: '%', when: isPlaced },
+        { key: 'posY', label: 'Vertical', type: 'range', min: 0, max: 100, step: 0.5, unit: '%', when: isPlaced },
+        { key: 'x', label: 'Horizontal', type: 'range', min: -800, max: 800, unit: 'px', when: isInFlow },
+        { key: 'y', label: 'Vertical', type: 'range', min: -800, max: 800, unit: 'px', when: isInFlow },
         { key: 'rotate', label: 'Rotation', type: 'range', min: -180, max: 180, unit: '°' },
     ],
 };
@@ -353,7 +367,12 @@ export const blocks = {
             },
             { heading: 'Text', fields: [size('size', 'Size', 32), weight('weight'), color('color')] },
             { ...pressedGroup, heading: 'Signature position' },
-            placementGroup,
+            {
+                ...placementGroup,
+                fields: placementGroup.fields.map((field) =>
+                    field.key === 'width' ? field : { ...field, when: isInFlow },
+                ),
+            },
             boxGroup,
         ],
     }),

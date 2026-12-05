@@ -2,7 +2,14 @@ import '@fontsource-variable/bricolage-grotesque';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { TextIcon } from '@/components/invoices/text-icon';
-import { type BlockSettings, type BlockType, floats, type PaperSettings, paperSizes } from '@/lib/invoices/blocks';
+import {
+    type BlockSettings,
+    type BlockType,
+    floats,
+    isPlaced,
+    type PaperSettings,
+    paperSizes,
+} from '@/lib/invoices/blocks';
 import { amountOf, type Format, formatMoney, type Invoice, subtotalOf, taxOf } from '@/lib/invoices/invoice';
 import { type Block, type Layout, type Part, parts } from '@/lib/invoices/layout';
 import { fillSample, type InvoiceOrganization, variable, type VariableGroup } from '@/lib/invoices/variables';
@@ -64,11 +71,14 @@ export function InvoicePaper({
                     fontFamily: fonts[settings.font],
                 } as CSSProperties
             }
+            data-paper
             className="relative isolate flex flex-col"
         >
             <Pattern {...settings} />
             {parts.map((part) => {
-                const { first, cells } = cellsOf(layout[part].filter(({ hidden }) => !hidden));
+                const { first, cells } = cellsOf(
+                    layout[part].filter(({ hidden, settings }) => !hidden && !isPlaced(settings)),
+                );
                 const float = (block: Block, left = 0) => (
                     <div
                         key={block.id}
@@ -112,8 +122,40 @@ export function InvoicePaper({
                     </div>
                 );
             })}
+            {parts.flatMap((part) =>
+                layout[part]
+                    .filter(({ hidden, settings }) => !hidden && isPlaced(settings))
+                    .map((block) => {
+                        const { posX, posY, width } = block.settings as BlockSettings<'signature'>;
+
+                        return (
+                            <div
+                                key={block.id}
+                                data-placed={block.id}
+                                style={{
+                                    left: `${posX}%`,
+                                    top: `${posY}%`,
+                                    // Like the cell that it had in the flow of the blocks...
+                                    width: block.type === 'signature' ? placedWidth(width, settings.margin) : undefined,
+                                    transform:
+                                        block.type === 'stamp'
+                                            ? turn(block.settings as BlockSettings<'stamp'>)
+                                            : undefined,
+                                }}
+                                className="absolute z-1"
+                            >
+                                {frame(block, renderBox(block, context))}
+                            </div>
+                        );
+                    }),
+            )}
         </div>
     );
+}
+
+/** The width of a block in the grid of 12 columns, without the gaps between them. */
+function placedWidth(columns: string, margin: number) {
+    return `calc((100% - ${2 * margin}px) * ${columns} / 12)`;
 }
 
 /** Puts each floating block with the one before it, or first in the part when there's none. */
@@ -129,7 +171,10 @@ function cellsOf(blocks: Block[]) {
     return { first, cells };
 }
 
-function turn({ x, y, rotate }: { x: number; y: number; rotate: number }) {
+/** A block that's placed freely is already where it should be, so it only turns. */
+function turn({ x, y, rotate, placed }: { x: number; y: number; rotate: number; placed: boolean }) {
+    if (placed) return rotate ? `rotate(${rotate}deg)` : undefined;
+
     return x || y || rotate ? `translate(${x}px, ${y}px) rotate(${rotate}deg)` : undefined;
 }
 

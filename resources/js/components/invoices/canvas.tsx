@@ -1,11 +1,12 @@
 import { Icon } from '@xco-agency/corex-ui';
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from 'react';
 
 import { InvoicePaper } from '@/components/invoices/invoice-paper';
 import { ZoomBar } from '@/components/invoices/zoom-bar';
-import { type BlockType, blocks, paperSizes } from '@/lib/invoices/blocks';
+import { type BlockType, blocks, isPlaced, movable, paperSizes } from '@/lib/invoices/blocks';
 import type { Invoice } from '@/lib/invoices/invoice';
 import { type Block, findBlock, type Layout, type Part } from '@/lib/invoices/layout';
+import { measureSpot, movedSpot, type Spot } from '@/lib/invoices/placement';
 import type { InvoiceOrganization, VariableGroup } from '@/lib/invoices/variables';
 import { useZoom } from '@/lib/use-zoom';
 
@@ -19,17 +20,69 @@ interface Props {
     selected?: string;
     onSelect: (id?: string) => void;
     onAdd: (part: Part, index: number, anchor: HTMLElement) => void;
+    /** Puts a block somewhere on the paper, which takes it out of the flow of the blocks. */
+    onPlace: (id: string, spot: Spot) => void;
 }
 
-/** The invoice, with blocks that can be selected. */
-export function Canvas({ layout, selected, onSelect, onAdd, ...paper }: Props) {
+/** How far the pointer goes before a press is a drag, and not a click that moves a bit. */
+const dragDistance = 4;
+
+/** The invoice, with blocks that can be selected, and signatures and stamps that can be dragged. */
+export function Canvas({ layout, selected, onSelect, onAdd, onPlace, ...paper }: Props) {
     const { refs, ready, ...bar } = useZoom(paperSizes[String(layout.settings.size)].width, margin);
     const { zoom } = bar;
+
+    // A block leaves its place in the tree once it's placed, which ends the press that moves it, so the
+    // window listens, and the latest callback is the one that gets called...
+    const place = useRef(onPlace);
+    place.current = onPlace;
 
     function add(block: Block, after: number, anchor: HTMLElement) {
         const { part, index } = findBlock(layout, block.id)!;
 
         onAdd(part, index + after, anchor);
+    }
+
+    function drag(block: Block, event: PointerEvent, frame: HTMLElement) {
+        const paperBox = frame.closest('[data-paper]')?.getBoundingClientRect();
+        if (event.button !== 0 || !event.isPrimary || !paperBox) return;
+
+        const box = frame.getBoundingClientRect();
+        let moving = false;
+
+        onSelect(block.id);
+
+        function move({ clientX, clientY }: globalThis.PointerEvent) {
+            const distance = { x: clientX - event.clientX, y: clientY - event.clientY };
+            if (!moving && Math.hypot(distance.x, distance.y) < dragDistance) return;
+
+            if (!moving) {
+                moving = true;
+                document.body.style.cursor = 'grabbing';
+                document.body.style.userSelect = 'none';
+            }
+
+            place.current(block.id, movedSpot(paperBox!, box, distance));
+        }
+
+        function end() {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', end);
+            window.removeEventListener('pointercancel', end);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        }
+
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', end);
+        window.addEventListener('pointercancel', end);
+    }
+
+    function nudge(block: Block, frame: HTMLElement, step: { x: number; y: number }) {
+        const { posX, posY } = isPlaced(block.settings) ? (block.settings as unknown as Spot) : measureSpot(frame)!;
+        const clamp = (value: number) => Math.min(Math.max(value, 0), 100);
+
+        onPlace(block.id, { posX: clamp(posX + step.x), posY: clamp(posY + step.y) });
     }
 
     return (
@@ -54,11 +107,14 @@ export function Canvas({ layout, selected, onSelect, onAdd, ...paper }: Props) {
                                     layout={layout}
                                     frame={(block, content) => (
                                         <BlockFrame
+                                            id={block.id}
                                             type={block.type}
                                             selected={block.id === selected}
                                             zoom={zoom}
                                             onSelect={() => onSelect(block.id)}
                                             onAdd={(after, anchor) => add(block, after, anchor)}
+                                            onDrag={(event, frame) => drag(block, event, frame)}
+                                            onNudge={(frame, step) => nudge(block, frame, step)}
                                         >
                                             {content ?? <Placeholder type={block.type} />}
                                         </BlockFrame>
@@ -75,18 +131,31 @@ export function Canvas({ layout, selected, onSelect, onAdd, ...paper }: Props) {
 }
 
 interface FrameProps {
+    id: string;
     type: BlockType;
     selected: boolean;
     zoom: number;
     onSelect: () => void;
     /** Adds another block before this one with 0, or after it with 1. */
     onAdd: (after: number, anchor: HTMLElement) => void;
+    /** Starts dragging the block, which only the ones that can be placed anywhere on the paper do. */
+    onDrag: (event: PointerEvent, frame: HTMLElement) => void;
+    /** Moves the block with the arrow keys, by a number of percent of the paper. */
+    onNudge: (frame: HTMLElement, step: { x: number; y: number }) => void;
     children: ReactNode;
 }
 
+const arrows: Record<string, { x: number; y: number }> = {
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },
+};
+
 /** The blocks get larger with the paper, but what's around them doesn't. */
-function BlockFrame({ type, selected, zoom, onSelect, onAdd, children }: FrameProps) {
+function BlockFrame({ id, type, selected, zoom, onSelect, onAdd, onDrag, onNudge, children }: FrameProps) {
     const { icon, label } = blocks[type];
+    const isMovable = movable.includes(type);
     const frame = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -96,9 +165,18 @@ function BlockFrame({ type, selected, zoom, onSelect, onAdd, children }: FramePr
         }
     }, [selected]);
 
+    function nudgeWith(event: KeyboardEvent) {
+        const step = arrows[event.key];
+        if (!step || !selected) return;
+
+        event.preventDefault();
+        onNudge(frame.current!, { x: step.x * (event.shiftKey ? 5 : 0.5), y: step.y * (event.shiftKey ? 5 : 0.5) });
+    }
+
     return (
         <div
             ref={frame}
+            data-frame={id}
             style={{ '--inset': `${8 * zoom}px` } as CSSProperties}
             className={`group/frame relative scroll-mx-4 scroll-my-16 ${selected ? 'z-20' : 'hover:z-10'}`}
         >
@@ -108,8 +186,10 @@ function BlockFrame({ type, selected, zoom, onSelect, onAdd, children }: FramePr
                 aria-label={`Edit ${label}`}
                 aria-pressed={selected}
                 onClick={onSelect}
-                style={{ outlineWidth: 2 / zoom }}
-                className={`absolute -inset-2 cursor-pointer rounded-xs outline-solid transition-[outline-color,background-color] duration-100 hover:outline-[#3b82f6] focus-visible:outline-[#3b82f6] ${selected ? 'bg-[#0053ff]/4 outline-[#3b82f6]' : 'outline-transparent'}`}
+                onPointerDown={isMovable ? (event) => onDrag(event, frame.current!) : undefined}
+                onKeyDown={isMovable ? (event) => nudgeWith(event) : undefined}
+                style={{ outlineWidth: 2 / zoom, touchAction: isMovable ? 'none' : undefined }}
+                className={`${isMovable ? 'cursor-grab' : 'cursor-pointer'} absolute -inset-2 rounded-xs outline-solid transition-[outline-color,background-color] duration-100 hover:outline-[#3b82f6] focus-visible:outline-[#3b82f6] ${selected ? 'bg-[#0053ff]/4 outline-[#3b82f6]' : 'outline-transparent'}`}
             />
             <div
                 aria-hidden

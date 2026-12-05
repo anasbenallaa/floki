@@ -22,6 +22,7 @@ import {
     removeBlock,
     updateBlock,
 } from '@/lib/invoices/layout';
+import { frameOf, measureSpot, type Spot } from '@/lib/invoices/placement';
 import { fillSample, type InvoiceDesign, type InvoiceOrganization, variablesOf } from '@/lib/invoices/variables';
 import { useShortcut } from '@/lib/shortcuts';
 import { useHistory } from '@/lib/use-history';
@@ -91,6 +92,22 @@ function DesignEditor({ design, organizations }: Props) {
     function remove(id: string) {
         change(removeBlock(layout, id));
         if (id === selectedID) setSelectedID(undefined);
+    }
+
+    /** Dragging a block, or moving it with the keys, takes it out of the flow of the blocks. */
+    function place(id: string, spot: Spot) {
+        const found = findBlock(layout, id);
+        if (!found) return;
+
+        change(updateBlock(layout, id, { settings: { ...found.block.settings, placed: true, ...spot } }), `${id}place`);
+    }
+
+    function changeBlock({ id, settings }: Block, key: string, value: string | number | boolean) {
+        // Placing a block from its settings starts where it is, and not in a corner...
+        const frame = key === 'placed' && value === true ? frameOf(id) : undefined;
+        const spot = frame && measureSpot(frame);
+
+        change(updateBlock(layout, id, { settings: { ...settings, [key]: value, ...spot } }), id + key);
     }
 
     return (
@@ -164,6 +181,7 @@ function DesignEditor({ design, organizations }: Props) {
                     selected={selectedID}
                     onSelect={setSelectedID}
                     onAdd={(part, index, anchor) => setAdding({ part, index, anchor })}
+                    onPlace={place}
                 />
 
                 <SidePanel label="Block settings" open={!!selected}>
@@ -172,11 +190,7 @@ function DesignEditor({ design, organizations }: Props) {
                             {...fieldContext}
                             key={selected.block.id}
                             block={selected.block}
-                            onChange={(key, value) => {
-                                const { id, settings } = selected.block;
-
-                                change(updateBlock(layout, id, { settings: { ...settings, [key]: value } }), id + key);
-                            }}
+                            onChange={(key, value) => changeBlock(selected.block, key, value)}
                             onDuplicate={() => addBlock(selected.part, selected.index + 1, copyBlock(selected.block))}
                             onRemove={() => remove(selected.block.id)}
                             onClose={() => setSelectedID(undefined)}
