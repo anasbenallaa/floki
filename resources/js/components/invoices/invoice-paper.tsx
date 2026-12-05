@@ -389,7 +389,12 @@ const renderers: Renderers = {
 
     stamp: ({ height }, { organization }) =>
         organization.stamp_path && (
-            <img src={`/${organization.stamp_path}`} alt="Stamp" style={{ height }} className="block w-auto max-w-none" />
+            <img
+                src={`/${organization.stamp_path}`}
+                alt="Stamp"
+                style={{ height }}
+                className="block w-auto max-w-none"
+            />
         ),
 
     divider: ({ thickness, line, color }) => (
