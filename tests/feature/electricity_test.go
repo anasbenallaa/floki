@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -64,6 +65,7 @@ func TestElectricitySettingsStartWithTheConsoleTariff(t *testing.T) {
 		AssertProp("setting.tariff.day_basis", 30).
 		AssertProp("setting.tariff.vat_rate", 2000).
 		AssertProp("setting.tariff.tppan_share", 5000).
+		AssertProp("setting.tariff.fee_share", 5000).
 		AssertProp("setting.tariff.tranches.3.rate", 973000).
 		AssertProp("setting.tariff.tranches.3.selective", true).
 		AssertProp("setting.tariff.tranches.5.up_to", nil).
@@ -130,7 +132,7 @@ func TestElectricityReceiptsFollowTheConsole(t *testing.T) {
 
 	browser.PostJSON("/electricity/preview", electricityInput(nil)).
 		AssertOK().
-		AssertJSONPath("total", 9782).
+		AssertJSONPath("total", 8708).
 		AssertJSONPath("tranche", 1).
 		AssertJSONPath("tppan.exempt", true)
 	client.AssertDatabaseCount("electricity_statements", 0)
@@ -142,7 +144,7 @@ func TestElectricityReceiptsFollowTheConsole(t *testing.T) {
 		AssertProp("statement.status", "draft").
 		AssertProp("statement.account_name", "Sayda").
 		AssertProp("statement.previous_index", 0).
-		AssertProp("statement.total", 9782).
+		AssertProp("statement.total", 8708).
 		AssertProp("statement.calculation.days", 30)
 
 	// October can't start before September is confirmed...
@@ -153,7 +155,7 @@ func TestElectricityReceiptsFollowTheConsole(t *testing.T) {
 	browser.PostJSON("/electricity/preview", october).AssertJSONPath("tranche", 5).AssertJSONPath("tppan.amount", 2445)
 	browser.PostJSON("/electricity", october)
 	second := latestElectricity(t, client)
-	if second.PreviousIndex != 84_700 || second.PreviousReadOn.String() != "2026-09-30" || second.Total != 6738 {
+	if second.PreviousIndex != 84_700 || second.PreviousReadOn.String() != "2026-09-30" || second.Total != 5664 {
 		t.Errorf("October starts at %d on %s and comes to %d", second.PreviousIndex, second.PreviousReadOn, second.Total)
 	}
 
@@ -177,7 +179,7 @@ func TestElectricityKeepsTheTariffItWasSavedWith(t *testing.T) {
 		AssertRedirect("/settings/electricity")
 
 	page := fmt.Sprintf("/electricity/%d", statement.ID)
-	browser.Get(page).AssertProp("statement.status", "confirmed").AssertProp("statement.total", 9782)
+	browser.Get(page).AssertProp("statement.status", "confirmed").AssertProp("statement.total", 8708)
 	browser.PatchJSON(page, electricityInput(nil)).AssertInvalid("status")
 
 	browser.Delete(page + "/confirmation")
@@ -186,7 +188,7 @@ func TestElectricityKeepsTheTariffItWasSavedWith(t *testing.T) {
 		AssertProp("statement.status", "draft").
 		AssertProp("statement.notes", "New rates").
 		AssertProp("statement.calculation.tariff.tranches.0.rate", 2_000_000).
-		AssertProp("statement.total", 22479)
+		AssertProp("statement.total", 21405)
 }
 
 func TestElectricityReadingsAreCheckedByTheServer(t *testing.T) {
@@ -278,4 +280,31 @@ func TestElectricityOfOthersCantBeOpened(t *testing.T) {
 	browser.Get("/electricity").AssertProp("statements", []any{})
 	browser.PostJSON("/electricity", electricityInput(nil)).AssertRedirect(fmt.Sprintf("/electricity/%d", statement.ID+1))
 	client.AssertDatabaseCount("electricity_statements", 2)
+}
+
+func TestConfirmedElectricityKeepsTheFeesItWasSavedWith(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.PostJSON("/electricity", electricityInput(map[string]any{"confirm": true}))
+	statement := latestElectricity(t, client)
+
+	// A receipt that was confirmed when the fees were still charged in full stays as it was...
+	calculation := statement.Calculation.V
+	calculation.Total = 9782
+	statement.Total = 9782
+	statement.Calculation = db.NewJSON(calculation)
+	if err := model.Save(client.Context(), &statement); err != nil {
+		t.Fatal(err)
+	}
+
+	page := fmt.Sprintf("/electricity/%d", statement.ID)
+	browser.Get(page).AssertProp("statement.total", 9782)
+
+	browser.Delete(page + "/confirmation")
+	browser.Get(page).AssertProp("statement.status", "draft").AssertProp("statement.total", 9782)
+
+	browser.PatchJSON(page, electricityInput(nil)).AssertRedirect(page)
+	browser.Get(page).AssertProp("statement.total", 8708)
 }

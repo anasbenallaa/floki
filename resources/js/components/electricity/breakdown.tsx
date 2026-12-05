@@ -47,6 +47,11 @@ export function ElectricityBreakdown({ calculation: c, accountName }: Props) {
                 {c.fees.map((fee, index) => (
                     <Row key={index} label={fee.label} detail={`${formatDH(fee.ht)} + VAT`} amount={fee.ttc} />
                 ))}
+                {c.fixed && c.fixed.household > 0 && (
+                    <Text color="subdued">
+                        {formatPercent(c.fixed.share)} of the household's {formatDH(c.fixed.household)} TTC
+                    </Text>
+                )}
             </Section>
             <Section heading="TPPAN">
                 <Row

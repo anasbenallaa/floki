@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -45,7 +46,9 @@ type ElectricityTariff struct {
 	// TPPANExemptUpTo is in Wh. A household above it pays the TPPAN on all of its consumption.
 	TPPANExemptUpTo int64 `json:"tppan_exempt_up_to"`
 	// TPPANShare is the part of the household's TPPAN on the receipt, in hundredths of a percent.
-	TPPANShare int64                `json:"tppan_share"`
+	TPPANShare int64 `json:"tppan_share"`
+	// FeeShare is the part of the fixed fees on the receipt, in hundredths of a percent.
+	FeeShare   int64                `json:"fee_share"`
 	Tranches   []ElectricityTranche `json:"tranches"`
 	TPPANBands []TPPANBand          `json:"tppan_bands"`
 	FixedFees  []ElectricityFee     `json:"fixed_fees"`
@@ -96,6 +99,7 @@ func DefaultElectricityTariff() ElectricityTariff {
 		TPPANEnabled:    true,
 		TPPANExemptUpTo: 200_000,
 		TPPANShare:      5000,
+		FeeShare:        5000,
 		Tranches: []ElectricityTranche{
 			{Label: "Tranche 1", UpTo: kWh(100), Rate: 750_800},
 			{Label: "Tranche 2", UpTo: kWh(150), Rate: 894_300},
@@ -123,7 +127,8 @@ func (t *ElectricityTariff) Rules() validation.Rules {
 		rule.Field(&t.DayBasis, rule.Between(1, 366)).Label("day basis"),
 		rule.Field(&t.VATRate, rule.Between(0, 10000)).Label("VAT"),
 		rule.Field(&t.TPPANExemptUpTo, rule.Between(0, MaxElectricityIndex)).Label("exemption"),
-		rule.Field(&t.TPPANShare, rule.Between(0, 10000)).Label("share"),
+		rule.Field(&t.TPPANShare, rule.Between(0, 10000)).Label("TPPAN share"),
+		rule.Field(&t.FeeShare, rule.Between(0, 10000)).Label("fixed fees share"),
 		rule.Field(&t.Tranches, rule.Required, rule.Max(12)),
 		rule.Field(&t.TPPANBands, rule.Required, rule.Max(8)).Label("TPPAN bands"),
 		rule.Field(&t.FixedFees, rule.Present, rule.Max(12)).Label("fixed fees"),
@@ -240,4 +245,24 @@ func (s ElectricityStatement) IsConfirmed() bool {
 // Before tells whether the statement is for an earlier month than another one.
 func (s ElectricityStatement) Before(year, month int) bool {
 	return s.Year < year || s.Year == year && s.Month < month
+}
+
+// UnmarshalJSON fills in a missing fee share with half, which is what later receipts use. A share that's written as 0 stays 0.
+func (t *ElectricityTariff) UnmarshalJSON(data []byte) error {
+	type tariff ElectricityTariff
+	var raw tariff
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*t = ElectricityTariff(raw)
+
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	if _, ok := keys["fee_share"]; !ok {
+		t.FeeShare = 5000
+	}
+
+	return nil
 }

@@ -32,6 +32,8 @@ export interface ElectricityTariff {
     tppan_enabled: boolean;
     tppan_exempt_up_to: number;
     tppan_share: number;
+    /** In hundredths of a percent, like the TPPAN share. */
+    fee_share: number;
     tranches: ElectricityTranche[];
     tppan_bands: TPPANBand[];
     fixed_fees: ElectricityFee[];
@@ -62,6 +64,14 @@ export interface ElectricityCalculation {
     selective: boolean;
     energy: ElectricityLine[];
     fees: ElectricityLine[];
+    /** Missing on receipts that were saved before the fees were shared. */
+    fixed?: {
+        share: number;
+        household_ht: number;
+        household_vat: number;
+        household: number;
+        amount: number;
+    };
     tppan: {
         enabled: boolean;
         exempt: boolean;

@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -44,9 +45,9 @@ func TestElectricityStaysInTheFirstTranche(t *testing.T) {
 	assertCents(t, "energy", int64(len(c.Energy)), 1)
 	assertCents(t, "energy HT", c.Energy[0].HT, 6359)
 	assertCents(t, "energy VAT", c.Energy[0].VAT, 1272)
-	assertCents(t, "HT", c.HT, 8151)
-	assertCents(t, "VAT", c.VAT, 1631)
-	assertCents(t, "total", c.Total, 9782)
+	assertCents(t, "HT", c.HT, 7256)
+	assertCents(t, "VAT", c.VAT, 1452)
+	assertCents(t, "total", c.Total, 8708)
 	if !c.TPPAN.Exempt || c.TPPAN.Amount != 0 {
 		t.Errorf("the TPPAN is %+v, want it exempt", c.TPPAN)
 	}
@@ -56,7 +57,7 @@ func TestElectricityFixedFeesAddUpLineByLine(t *testing.T) {
 	c := calculateElectricity(t, models.DefaultElectricityTariff(), 84_700, 84_700, 84_700, 30)
 
 	assertCents(t, "energy lines", int64(len(c.Energy)), 0)
-	assertCents(t, "total", c.Total, 2151)
+	assertCents(t, "total", c.Total, 1077)
 }
 
 func TestElectricityPricesEveryProgressiveTranche(t *testing.T) {
@@ -69,7 +70,7 @@ func TestElectricityPricesEveryProgressiveTranche(t *testing.T) {
 	assertCents(t, "third", c.Energy[2].HT, 626)
 	assertCents(t, "third quantity", c.Energy[2].Quantity, 7000)
 	assertCents(t, "VAT", c.Energy[0].VAT+c.Energy[1].VAT+c.Energy[2].VAT, 2521)
-	assertCents(t, "total", c.Total, 17278)
+	assertCents(t, "total", c.Total, 16204)
 }
 
 func TestElectricityPricesAllOfASelectiveTranche(t *testing.T) {
@@ -79,8 +80,8 @@ func TestElectricityPricesAllOfASelectiveTranche(t *testing.T) {
 	assertCents(t, "energy TTC", c.Energy[0].TTC, 28840)
 	assertCents(t, "household TPPAN", c.TPPAN.Household, 3440)
 	assertCents(t, "TPPAN", c.TPPAN.Amount, 1720)
-	assertCents(t, "HT", c.HT, 27545)
-	assertCents(t, "total", c.Total, 32711)
+	assertCents(t, "HT", c.HT, 26650)
+	assertCents(t, "total", c.Total, 31637)
 }
 
 func TestTheHouseholdChoosesTheTranche(t *testing.T) {
@@ -95,14 +96,14 @@ func TestTheHouseholdChoosesTheTranche(t *testing.T) {
 	assertCents(t, "last band", c.TPPAN.Bands[2].Amount, 2307)
 	assertCents(t, "household TPPAN", c.TPPAN.Household, 4890)
 	assertCents(t, "TPPAN", c.TPPAN.Amount, 2445)
-	assertCents(t, "total", c.Total, 6738)
+	assertCents(t, "total", c.Total, 5664)
 
 	c = calculateElectricity(t, models.DefaultElectricityTariff(), 0, 85_000, 322_000, 30)
 
 	assertCents(t, "energy TTC", c.Energy[0].TTC, 11744)
 	assertCents(t, "household TPPAN", c.TPPAN.Household, 4940)
 	assertCents(t, "TPPAN", c.TPPAN.Amount, 2470)
-	assertCents(t, "total", c.Total, 16365)
+	assertCents(t, "total", c.Total, 15291)
 }
 
 func TestElectricityThresholdsFollowTheDays(t *testing.T) {
@@ -141,10 +142,10 @@ func TestElectricityExtrasAndTPPANSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertCents(t, "total with an extra", c.Total, 10783)
+	assertCents(t, "total with an extra", c.Total, 9709)
 
 	tariff.TPPANEnabled = false
-	assertCents(t, "total without TPPAN", calculateElectricity(t, tariff, 0, 247_000, 247_000, 30).Total, 30991)
+	assertCents(t, "total without TPPAN", calculateElectricity(t, tariff, 0, 247_000, 247_000, 30).Total, 29917)
 
 	tariff.TPPANEnabled = true
 	tariff.TPPANShare = 10000
@@ -166,4 +167,55 @@ func TestElectricityReadingsAreChecked(t *testing.T) {
 			t.Errorf("%s: got %v", field, err)
 		}
 	}
+}
+
+func TestElectricitySplitsTheFixedFees(t *testing.T) {
+	c := calculateElectricity(t, models.DefaultElectricityTariff(), 84_700, 84_700, 84_700, 30)
+
+	assertCents(t, "first fee HT", c.Fees[0].HT, 358)
+	assertCents(t, "first fee VAT", c.Fees[0].VAT, 72)
+	assertCents(t, "first fee TTC", c.Fees[0].TTC, 430)
+	assertCents(t, "second fee TTC", c.Fees[1].TTC, 384)
+	assertCents(t, "third fee TTC", c.Fees[2].TTC, 263)
+	assertCents(t, "household fees", c.Fixed.Household, 2151)
+	assertCents(t, "household HT", c.Fixed.HouseholdHT, 1792)
+	assertCents(t, "household VAT", c.Fixed.HouseholdVAT, 359)
+	assertCents(t, "fee share", c.Fixed.Share, 5000)
+	assertCents(t, "fees on the receipt", c.Fixed.Amount, 1077)
+	assertCents(t, "total", c.Total, 1077)
+}
+
+func TestOctoberTwentyTwentySixComesToOneHundredTwentyNine(t *testing.T) {
+	// 85 kWh of her own, household 272 kWh, 31 days: tranche 4 at 0.973 DH/kWh HT.
+	c := calculateElectricity(t, models.DefaultElectricityTariff(), 0, 85_000, 272_000, 31)
+
+	assertCents(t, "tranche", int64(c.Tranche), 4)
+	assertCents(t, "energy TTC", c.Energy[0].TTC, 9925)
+	assertCents(t, "household TPPAN", c.TPPAN.Household, 3890)
+	assertCents(t, "TPPAN", c.TPPAN.Amount, 1945)
+	assertCents(t, "fees", c.Fixed.Amount, 1077)
+	assertCents(t, "HT", c.HT, 11113)
+	assertCents(t, "VAT", c.VAT, 1834)
+	assertCents(t, "total", c.Total, 12947)
+}
+
+func TestElectricityFeeShareCanBeAllOrNone(t *testing.T) {
+	tariff := models.DefaultElectricityTariff()
+	tariff.FeeShare = 10000
+	assertCents(t, "full fees", calculateElectricity(t, tariff, 84_700, 84_700, 84_700, 30).Total, 2151)
+
+	tariff.FeeShare = 0
+	assertCents(t, "no fees", calculateElectricity(t, tariff, 84_700, 84_700, 84_700, 30).Total, 0)
+
+	var missing models.ElectricityTariff
+	if err := json.Unmarshal([]byte(`{
+		"day_basis": 30, "vat_rate": 2000, "tppan_enabled": false, "tppan_share": 5000,
+		"tranches": [{"label": "All", "rate": 0, "selective": false}],
+		"tppan_bands": [{"rate": 0}],
+		"fixed_fees": [{"label": "Entretien compteur", "amount": 715}, {"label": "Location compteur", "amount": 639}, {"label": "Entretien branchement", "amount": 438}]
+	}`), &missing); err != nil {
+		t.Fatal(err)
+	}
+	assertCents(t, "missing fee share", missing.FeeShare, 5000)
+	assertCents(t, "defaults to half", calculateElectricity(t, missing, 0, 0, 0, 30).Total, 1077)
 }
