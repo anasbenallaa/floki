@@ -1,8 +1,11 @@
 import { useForm } from '@inertiajs/react';
-import { DropZone, FormLayout, Modal, NumberField, Select, Text, TextField } from '@xco-agency/corex-ui';
+import { DropZone, FormLayout, Modal, NumberField, Text, TextField } from '@xco-agency/corex-ui';
+import { useMemo } from 'react';
 
+import { ComboboxField } from '@/components/combobox-field';
 import type { DocumentType } from '@/components/documents-card';
 import { Form } from '@/components/form';
+import { findIn } from '@/lib/search';
 
 interface Props {
     types: DocumentType[];
@@ -18,6 +21,7 @@ export function AddDocument({ types, path, open, onClose }: Props) {
         title: '',
         file: null as File | null,
     });
+    const findTypes = useMemo(() => findIn(types), [types]);
 
     function close() {
         onClose();
@@ -43,9 +47,9 @@ export function AddDocument({ types, path, open, onClose }: Props) {
         >
             <Form processing={form.processing} onSubmit={submit}>
                 <FormLayout.Group>
-                    <Select
+                    <ComboboxField
                         label="Type"
-                        options={types}
+                        find={findTypes}
                         value={form.data.type}
                         onChange={(type) => form.setData('type', type)}
                         error={form.errors.type}
