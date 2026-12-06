@@ -1,4 +1,4 @@
-import { Button, Card, EmptyState, InlineStack, Link, Table, Text } from '@xco-agency/corex-ui';
+import { Button, Card, EmptyState, Icon, InlineStack, Link } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { AddDocument } from '@/components/add-document';
@@ -43,43 +43,57 @@ export function DocumentsCard({
                 </EmptyState>
             ) : (
                 <>
-                    <Table variant="list">
-                        <Table.HeaderRow>
-                            <Table.HeaderCell listSlot="primary">Title</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Type</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Year</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="inline">
-                                <Text accessibilityVisibility="exclusive">Actions</Text>
-                            </Table.HeaderCell>
-                        </Table.HeaderRow>
-                        <Table.Body>
-                            {documents.map((document) => (
-                                <Table.Row key={document.id}>
-                                    <Table.Cell>
-                                        <Link href={`${path}/documents/${document.id}`} target="_blank">
-                                            {document.title}
-                                        </Link>
-                                    </Table.Cell>
-                                    <Table.Cell>{types.find((type) => type.value === document.type)?.label}</Table.Cell>
-                                    <Table.Cell>{document.year ?? 'None'}</Table.Cell>
-                                    <Table.Cell>
-                                        <Button
-                                            variant="tertiary"
-                                            tone="critical"
-                                            icon="delete"
-                                            accessibilityLabel={`Delete ${document.title}`}
-                                            onClick={() => setDeleting(document)}
-                                        />
-                                    </Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
+                    <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 text-[13px] leading-5">
+                        {documents.map((document) => (
+                            <DocumentRow
+                                key={document.id}
+                                document={document}
+                                type={types.find((type) => type.value === document.type)?.label}
+                                href={`${path}/documents/${document.id}`}
+                                onDelete={() => setDeleting(document)}
+                            />
+                        ))}
+                    </ul>
                     <InlineStack>{addButton}</InlineStack>
                 </>
             )}
             <AddDocument path={path} types={types} open={adding} onClose={() => setAdding(false)} />
             <DeleteDocument path={path} document={deleting} onClose={() => setDeleting(undefined)} />
         </Card>
+    );
+}
+
+interface RowProps {
+    document: Document;
+    type?: string;
+    href: string;
+    onDelete: () => void;
+}
+
+function DocumentRow({ document, type, href, onDelete }: RowProps) {
+    // Without a title of its own, the type is the title already...
+    const details = [type !== document.title && type, document.year].filter(Boolean).join(' · ');
+
+    return (
+        <li className="flex items-center gap-3 p-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500">
+                <Icon source="file" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                    <Link href={href} target="_blank">
+                        {document.title}
+                    </Link>
+                </p>
+                {details && <p className="text-neutral-500">{details}</p>}
+            </div>
+            <Button
+                variant="tertiary"
+                tone="critical"
+                icon="delete"
+                accessibilityLabel={`Delete ${document.title}`}
+                onClick={onDelete}
+            />
+        </li>
     );
 }

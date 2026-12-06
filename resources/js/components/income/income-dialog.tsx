@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, TextField } from '@xco-agency/corex-ui';
+import { Button, Drawer, TextField } from '@xco-agency/corex-ui';
 
 import { AmountField } from '@/components/amount-field';
 import { Form } from '@/components/form';
@@ -43,55 +43,65 @@ export function IncomeDialog({ of, clients, open, onClose, onDelete }: Props) {
     }
 
     return (
-        <Modal
-            heading={income ? 'Edit income' : 'Add income'}
-            open={open}
-            onClose={onClose}
-            primaryAction={{ content: income ? 'Save' : 'Add', loading: form.processing, onAction: submit }}
-            secondaryActions={[
-                { content: 'Cancel', onAction: onClose },
-                ...(income ? [{ content: 'Delete', destructive: true, onAction: () => onDelete(income) }] : []),
-            ]}
-        >
-            <Form processing={form.processing} onSubmit={submit}>
-                <DetailsFields
-                    // The list of clients opens with the focus, which would be in the way of other changes...
-                    clientRef={income ? undefined : firstField}
-                    clients={clients}
-                    data={form.data}
-                    dateLabel="Received on"
-                    onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))}
-                    errors={form.errors}
-                />
-                {invoiceless ? (
-                    <>
-                        <AmountField
-                            ref={firstField}
-                            currency={incomeCurrency}
-                            label="Amount"
-                            value={form.data.amount}
-                            onChange={(amount) => form.setData('amount', amount)}
-                            error={form.errors.amount}
-                            required
+        // Swiping would dismiss the changes, and keeps a phone from scrolling through the lines...
+        <Drawer open={open} onOpenChange={(open) => !open && onClose()} swipeable={false}>
+            <Drawer.Content width="large-200">
+                <Drawer.Header separator="divider">
+                    <Drawer.Title>{income ? 'Edit income' : 'Add income'}</Drawer.Title>
+                </Drawer.Header>
+                <Drawer.Body>
+                    <Form processing={form.processing} onSubmit={submit}>
+                        <DetailsFields
+                            // The list of clients opens with the focus, which would be in the way of other changes...
+                            clientRef={income ? undefined : firstField}
+                            clients={clients}
+                            data={form.data}
+                            dateLabel="Received on"
+                            onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))}
+                            errors={form.errors}
                         />
-                        <TextField
-                            label="Note (optional)"
-                            value={form.data.note}
-                            onChange={(note) => form.setData('note', note)}
-                            error={form.errors.note}
-                            maxLength={255}
-                            autoComplete="off"
-                        />
-                    </>
-                ) : (
-                    <LinesField
-                        priceRef={income ? firstField : undefined}
-                        lines={form.data.lines}
-                        onChange={(lines) => form.setData('lines', lines)}
-                        errors={form.errors}
-                    />
-                )}
-            </Form>
-        </Modal>
+                        {invoiceless ? (
+                            <>
+                                <AmountField
+                                    ref={firstField}
+                                    currency={incomeCurrency}
+                                    label="Amount"
+                                    value={form.data.amount}
+                                    onChange={(amount) => form.setData('amount', amount)}
+                                    error={form.errors.amount}
+                                    required
+                                />
+                                <TextField
+                                    label="Note (optional)"
+                                    value={form.data.note}
+                                    onChange={(note) => form.setData('note', note)}
+                                    error={form.errors.note}
+                                    maxLength={255}
+                                    autoComplete="off"
+                                />
+                            </>
+                        ) : (
+                            <LinesField
+                                priceRef={income ? firstField : undefined}
+                                lines={form.data.lines}
+                                onChange={(lines) => form.setData('lines', lines)}
+                                errors={form.errors}
+                            />
+                        )}
+                    </Form>
+                </Drawer.Body>
+                <Drawer.Footer separator="divider">
+                    <Button onClick={onClose}>Cancel</Button>
+                    {income && (
+                        <Button tone="critical" onClick={() => onDelete(income)}>
+                            Delete
+                        </Button>
+                    )}
+                    <Button variant="primary" loading={form.processing} onClick={submit}>
+                        {income ? 'Save' : 'Add'}
+                    </Button>
+                </Drawer.Footer>
+            </Drawer.Content>
+        </Drawer>
     );
 }

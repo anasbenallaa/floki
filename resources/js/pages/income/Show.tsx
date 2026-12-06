@@ -9,7 +9,7 @@ import { DeleteTransaction } from '@/components/transactions/delete-transaction'
 import { LedgerStats } from '@/components/transactions/ledger-stats';
 import { LLCIncome } from '@/components/transactions/llc-income';
 import { TransactionDialog } from '@/components/transactions/transaction-dialog';
-import { YearBar } from '@/components/year-bar';
+import { YearSwitcher } from '@/components/year-switcher';
 import type { Rates } from '@/lib/accounts';
 import { today } from '@/lib/dates';
 import { type Books, type Income, newDayIn } from '@/lib/income';
@@ -58,6 +58,9 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
             heading="Income"
             views={organizationViews('/income', year)}
             inlineSize="large"
+            controls={
+                <YearSwitcher page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear} />
+            }
             primaryAction={{
                 label: 'Add income',
                 phoneIcon: 'plus',
@@ -66,9 +69,11 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
-                    <IncomeStats books={books} year={year} />
-                </YearBar>
+                <div className="@container relative z-10">
+                    <div className="mx-auto w-fit @max-4xl:w-full">
+                        <IncomeStats books={books} year={year} />
+                    </div>
+                </div>
                 <SelfEmployedIncome books={books} year={year} onAdd={dialog.show} onEdit={dialog.show} />
             </div>
             <IncomeDialog
@@ -97,6 +102,9 @@ function LLCPage({ organization, year, firstYear, lastYear, ledger, rates }: Pro
             heading="Income"
             views={organizationViews('/income', year)}
             inlineSize="large"
+            controls={
+                <YearSwitcher page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear} />
+            }
             primaryAction={{
                 label: 'Add transaction',
                 phoneIcon: 'plus',
@@ -105,9 +113,11 @@ function LLCPage({ organization, year, firstYear, lastYear, ledger, rates }: Pro
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
-                    <LedgerStats ledger={ledger} year={year} />
-                </YearBar>
+                <div className="@container relative z-10">
+                    <div className="mx-auto w-fit @max-4xl:w-full">
+                        <LedgerStats ledger={ledger} year={year} />
+                    </div>
+                </div>
                 <LLCIncome ledger={ledger} year={year} rates={rates} onAdd={dialog.show} onEdit={dialog.show} />
             </div>
             <TransactionDialog

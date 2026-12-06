@@ -31,6 +31,8 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
     accessory?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
     views?: PageView[];
+    /** Before the actions, like a switcher of the year. */
+    controls?: ReactNode;
     primaryAction?: PageAction;
     secondaryActions?: PageAction[];
     /** The page of a sidebar that this one belongs to, unless it's another, or null when it's one of its views. */
@@ -38,7 +40,16 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
 }
 
 /** A page with a header that stays at the top, unlike the one of Corex, which only shows the heading after scrolling. */
-export function Page({ heading, accessory, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
+export function Page({
+    heading,
+    accessory,
+    views = [],
+    controls,
+    primaryAction,
+    secondaryActions = [],
+    backTo,
+    ...page
+}: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
     const parent: PageLink | undefined =
@@ -57,6 +68,7 @@ export function Page({ heading, accessory, views = [], primaryAction, secondaryA
                     <Views views={views} path={path} />
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
+                    {controls}
                     {secondaryActions.length > 0 && (
                         <>
                             <div className="flex gap-1.5 max-md:hidden">

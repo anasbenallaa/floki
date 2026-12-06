@@ -7,7 +7,7 @@ import { LineDialog } from '@/components/expenses/line-dialog';
 import { Page } from '@/components/page';
 import { useSaveBar } from '@/components/save-bar';
 import { UnsavedChanges } from '@/components/unsaved-changes';
-import { YearBar } from '@/components/year-bar';
+import { YearSwitcher } from '@/components/year-switcher';
 import { type Line, type LineType, months, startYear, totals } from '@/lib/expenses';
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
 import { formatMoney, sum } from '@/lib/money';
@@ -66,11 +66,18 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
             heading="Expenses"
             views={organizationViews('/expenses', year)}
             inlineSize="large"
+            controls={
+                <YearSwitcher
+                    page={`/expenses/${organization}`}
+                    year={year}
+                    firstYear={firstYear}
+                    lastYear={lastYear}
+                />
+            }
             primaryAction={{ label: 'Add expense', phoneIcon: 'plus', onClick: () => open('fixed') }}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <YearBar page={`/expenses/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear} />
                 {lines.length === 0 && latest && latest.year !== year && !startsEmpty ? (
                     <Card>
                         <EmptyState
