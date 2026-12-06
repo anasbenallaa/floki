@@ -22,7 +22,7 @@ export function completeLayout(saved: SavedLayout): Layout {
     const complete = (part: Part) =>
         (saved[part] ?? []).map((block) => ({
             ...block,
-            settings: completeSettings(blocks[block.type].defaults, block.settings),
+            settings: completeSettings(blocks[block.type].defaults, upgradeSettings(block)),
         }));
 
     return {
@@ -31,6 +31,15 @@ export function completeLayout(saved: SavedLayout): Layout {
         body: complete('body'),
         footer: complete('footer'),
     };
+}
+
+/** Designs saved before every column of the items had its own alignment had one for all the numbers. */
+function upgradeSettings({ type, settings }: SavedBlock): SavedSettings {
+    if (type !== 'items' || !settings || !('numberAlign' in settings)) return settings;
+
+    const { numberAlign, ...rest } = settings;
+
+    return { quantityAlign: numberAlign, priceAlign: numberAlign, amountAlign: numberAlign, ...rest };
 }
 
 function completeSettings(defaults: Settings, saved: SavedSettings): Settings {

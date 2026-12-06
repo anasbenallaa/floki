@@ -288,20 +288,30 @@ const renderers: Renderers = {
         const money = (amount: number) => formatMoney(amount, invoice, format, { hideZeroCents });
 
         const all: Column[] = [
-            { heading: settings.description, value: ({ description }) => description },
+            {
+                heading: settings.description,
+                align: settings.descriptionAlign,
+                value: ({ description }) => description,
+            },
             {
                 heading: settings.quantity,
+                align: settings.quantityAlign,
                 value: ({ quantity }) => quantity.toLocaleString(format.locale),
                 hidden: !showQuantity,
             },
-            { heading: settings.price, value: ({ price }) => money(price), hidden: !showPrice },
-            { heading: settings.amount, value: (item) => money(amountOf(item)) },
+            {
+                heading: settings.price,
+                align: settings.priceAlign,
+                value: ({ price }) => money(price),
+                hidden: !showPrice,
+            },
+            { heading: settings.amount, align: settings.amountAlign, value: (item) => money(amountOf(item)) },
         ];
         const columns = all.filter(({ hidden }) => !hidden);
 
         const cellStyle = (column: number, isLastRow: boolean): CSSProperties => {
             const isNumber = column > 0;
-            const align = isNumber ? settings.numberAlign : settings.descriptionAlign;
+            const { align } = columns[column];
             const space = lines === 'rows' && !settings.headerBackground ? 0 : 10;
 
             return {
@@ -451,6 +461,7 @@ const renderers: Renderers = {
 
 interface Column {
     heading: string;
+    align: string;
     value: (item: Invoice['items'][number]) => string;
     hidden?: boolean;
 }

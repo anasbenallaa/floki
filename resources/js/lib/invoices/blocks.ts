@@ -116,6 +116,21 @@ const placementGroup: FieldGroup = {
     fields: [{ key: 'align', label: 'Alignment', type: 'align' }, ...widthGroup.fields],
 };
 
+/** A column of the items, with its own name and alignment, which only matter while it's shown. */
+const itemsColumn = (key: string, heading: string, show?: string): FieldGroup => {
+    const when = show ? (settings: Settings) => settings[show] === true : undefined;
+    const toggle: Field[] = show ? [{ key: show, label: 'Show', type: 'toggle' }] : [];
+
+    return {
+        heading,
+        fields: [
+            ...toggle,
+            { key, label: 'Name', type: 'text', when },
+            { key: `${key}Align`, label: 'Alignment', type: 'align', when },
+        ],
+    };
+};
+
 /** The types of blocks, with the settings that the editor shows for each. */
 export const blocks = {
     text: define({
@@ -211,14 +226,16 @@ export const blocks = {
         icon: 'table',
         defaults: {
             description: 'Description',
+            descriptionAlign: 'left',
             showQuantity: true,
             quantity: 'Quantity',
+            quantityAlign: 'right',
             showPrice: true,
             price: 'Price',
+            priceAlign: 'right',
             amount: 'Amount',
+            amountAlign: 'right',
             hideZeroCents: false,
-            descriptionAlign: 'left',
-            numberAlign: 'right',
             headerSize: 12,
             headerWeight: '600',
             headerColor: '',
@@ -235,25 +252,10 @@ export const blocks = {
             ...box,
         },
         groups: [
-            {
-                heading: 'Columns',
-                fields: [
-                    { key: 'description', label: 'Description', type: 'text' },
-                    { key: 'showQuantity', label: 'Show quantity', type: 'toggle' },
-                    { key: 'quantity', label: 'Quantity', type: 'text' },
-                    { key: 'showPrice', label: 'Show price', type: 'toggle' },
-                    { key: 'price', label: 'Price', type: 'text' },
-                    { key: 'amount', label: 'Amount', type: 'text' },
-                    { key: 'hideZeroCents', label: 'Hide zero cents', type: 'toggle' },
-                ],
-            },
-            {
-                heading: 'Alignment',
-                fields: [
-                    { key: 'descriptionAlign', label: 'Description', type: 'align' },
-                    { key: 'numberAlign', label: 'Numbers', type: 'align' },
-                ],
-            },
+            itemsColumn('description', 'Description'),
+            itemsColumn('quantity', 'Quantity', 'showQuantity'),
+            itemsColumn('price', 'Price', 'showPrice'),
+            itemsColumn('amount', 'Amount'),
             {
                 heading: 'Header row',
                 fields: [
@@ -270,6 +272,7 @@ export const blocks = {
                     size('size', 'Size', 32),
                     weight('weight'),
                     color('color'),
+                    { key: 'hideZeroCents', label: 'Hide zero cents', type: 'toggle' },
                     { key: 'spacing', label: 'Spacing', type: 'range', min: 2, max: 32, unit: 'px' },
                     {
                         key: 'lines',
