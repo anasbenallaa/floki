@@ -41,7 +41,7 @@ export default function Dashboard({ cards: savedCards, uptimeConnected, ...data 
     return (
         <Page
             heading="Home"
-            center={<div className="max-xl:hidden">{stats}</div>}
+            center={<div className="py-3 max-xl:hidden">{stats}</div>}
             inlineSize="large"
             primaryAction={isArranging ? { label: 'Done', onClick: () => setArranging(false) } : undefined}
             secondaryActions={

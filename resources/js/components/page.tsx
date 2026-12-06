@@ -29,7 +29,7 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
     heading: string;
     /** Beside the heading, like a badge with the status. */
     accessory?: ReactNode;
-    /** In the middle of the header, between the heading and the actions, like the numbers of the page. */
+    /** In the middle of the header, between the heading and the actions, like the numbers of the page. The header grows with it. */
     center?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
     views?: PageView[];
@@ -57,7 +57,7 @@ export function Page({
     return (
         <>
             <header
-                className={`sticky top-0 z-400 flex h-13 items-center gap-4 border-b border-transparent scrolled-border bg-white px-4 text-[13px] tracking-[-0.01em] text-neutral-950 ${center ? '@container' : ''}`}
+                className={`sticky top-0 z-400 flex items-center gap-4 border-b border-transparent scrolled-border bg-white px-4 text-[13px] tracking-[-0.01em] text-neutral-950 ${center ? '@container min-h-13' : 'h-13'}`}
             >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                     {parent && <BackButton {...parent} />}
