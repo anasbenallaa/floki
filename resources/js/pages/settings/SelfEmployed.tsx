@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { BlockStack, Card, EmailField, FormLayout, TextField } from '@xco-agency/corex-ui';
 
+import { type Document, DocumentsCard, type DocumentType } from '@/components/documents-card';
 import { EditForm } from '@/components/edit-form';
 import { ImageCard } from '@/components/image-card';
 import { Page } from '@/components/page';
@@ -8,7 +9,15 @@ import { SignatureCard } from '@/components/signature-card';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import type { Organization } from '@/types';
 
-export default function SelfEmployed({ organization }: { organization: Organization }) {
+export default function SelfEmployed({
+    organization,
+    documents,
+    documentTypes,
+}: {
+    organization: Organization;
+    documents: Document[];
+    documentTypes: DocumentType[];
+}) {
     const form = useForm({
         logo: organization.logo_path as ImageValue,
         signature: organization.signature_path as ImageValue,
@@ -28,10 +37,10 @@ export default function SelfEmployed({ organization }: { organization: Organizat
 
     return (
         <Page heading="Self-employed">
-            <EditForm form={form} onSave={() => saveOrganization(form, '/settings/self-employed')}>
-                <div className="@container">
-                    <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_20rem]">
-                        <div className="flex min-w-0 flex-col gap-4">
+            <div className="@container">
+                <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_20rem]">
+                    <div className="flex min-w-0 flex-col gap-4">
+                        <EditForm form={form} onSave={() => saveOrganization(form, '/settings/self-employed')}>
                             <Card heading="Business" tooltip="Your self-employed activity in Morocco.">
                                 <FormLayout>
                                     <TextField
@@ -130,33 +139,39 @@ export default function SelfEmployed({ organization }: { organization: Organizat
                                     </FormLayout.Group>
                                 </FormLayout>
                             </Card>
-                        </div>
-                        {/* Stays in view below the header while the form scrolls, when the two sit side by side... */}
-                        <div className="@3xl:sticky @3xl:top-17">
-                            <BlockStack gap="base">
-                                <ImageCard
-                                    name="Logo"
-                                    value={form.data.logo}
-                                    error={form.errors.logo}
-                                    onChange={(logo) => form.setData('logo', logo)}
-                                />
-                                <SignatureCard
-                                    value={form.data.signature}
-                                    error={form.errors.signature}
-                                    onChange={(signature) => form.setData('signature', signature)}
-                                />
-                                <ImageCard
-                                    name="Stamp"
-                                    tooltip="Your cachet, for the Stamp block of your invoice designs. A PNG with a clear background looks best."
-                                    value={form.data.stamp}
-                                    error={form.errors.stamp}
-                                    onChange={(stamp) => form.setData('stamp', stamp)}
-                                />
-                            </BlockStack>
-                        </div>
+                        </EditForm>
+                    </div>
+                    {/* Stays in view below the header while the form scrolls, when the two sit side by side... */}
+                    <div className="@3xl:sticky @3xl:top-17">
+                        <BlockStack gap="base">
+                            <ImageCard
+                                name="Logo"
+                                value={form.data.logo}
+                                error={form.errors.logo}
+                                onChange={(logo) => form.setData('logo', logo)}
+                            />
+                            <SignatureCard
+                                value={form.data.signature}
+                                error={form.errors.signature}
+                                onChange={(signature) => form.setData('signature', signature)}
+                            />
+                            <ImageCard
+                                name="Stamp"
+                                tooltip="Your cachet, for the Stamp block of your invoice designs. A PNG with a clear background looks best."
+                                value={form.data.stamp}
+                                error={form.errors.stamp}
+                                onChange={(stamp) => form.setData('stamp', stamp)}
+                            />
+                            <DocumentsCard
+                                documents={documents}
+                                types={documentTypes}
+                                path="/settings/self-employed"
+                                tooltip="Attestation auto-entrepreneur (AE), Attestation CNSS and other papers."
+                            />
+                        </BlockStack>
                     </div>
                 </div>
-            </EditForm>
+            </div>
         </Page>
     );
 }

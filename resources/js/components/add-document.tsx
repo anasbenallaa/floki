@@ -6,11 +6,12 @@ import { Form } from '@/components/form';
 
 interface Props {
     types: DocumentType[];
+    path: string;
     open: boolean;
     onClose: () => void;
 }
 
-export function AddDocument({ types, open, onClose }: Props) {
+export function AddDocument({ types, path, open, onClose }: Props) {
     const form = useForm({
         type: types[0].value,
         year: String(new Date().getFullYear()),
@@ -29,7 +30,7 @@ export function AddDocument({ types, open, onClose }: Props) {
     }
 
     function submit() {
-        form.post('/settings/llc/documents', { preserveScroll: true, onSuccess: close });
+        form.post(`${path}/documents`, { preserveScroll: true, onSuccess: close });
     }
 
     return (
