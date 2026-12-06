@@ -58,6 +58,23 @@ export const statusLabels: Record<Status, string> = {
     maintenance: 'Maintenance',
 };
 
+const states: Record<Status, string> = {
+    up: 'up',
+    down: 'down',
+    pending: 'being checked again',
+    maintenance: 'in maintenance',
+};
+
+/** Tells about the worst status, which is the one of the first monitor. */
+export function summarizeUptime(monitors: Monitor[]) {
+    const { name, status } = monitors[0];
+    const count = monitors.filter((monitor) => monitor.status === status).length;
+
+    if (count === 1) return `${name} is ${states[status]}`;
+
+    return `${count === monitors.length ? 'All' : `${count} of`} ${monitors.length} are ${states[status]}`;
+}
+
 /** Rounds down, so only what never was down gets 100%. */
 export function formatUptime(ratio: number | null) {
     return ratio === null ? '–' : `${Math.floor(ratio * 10000) / 100}%`;

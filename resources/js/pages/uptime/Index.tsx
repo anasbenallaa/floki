@@ -1,6 +1,5 @@
-import { Link, router, usePoll } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { BlockStack, Card, EmptyState, Skeleton } from '@xco-agency/corex-ui';
-import { useRef } from 'react';
 
 import { MonitorDetails } from '@/components/monitor-details';
 import { Page } from '@/components/page';
@@ -14,10 +13,11 @@ import {
     keepMonitors,
     type Monitor,
     type Period,
-    type Status,
+    summarizeUptime,
     typeLabel,
     type Uptime,
 } from '@/lib/uptime';
+import { useLiveUptime } from '@/lib/use-live-uptime';
 
 interface Props {
     /** Empty for all monitors. */
@@ -29,10 +29,8 @@ interface Props {
     uptime?: Uptime;
 }
 
-const seconds = 1000;
-
 export default function UptimePage({ type, monitor: id, period, history, uptime }: Props) {
-    useLiveUptime();
+    useLiveUptime(['uptime', 'history']);
 
     const monitor = uptime?.monitors.find((monitor) => monitor.id === id);
     const backToType = { label: typeLabel(type), href: `/uptime/${type}`, visit: uptime && keepMonitors };
@@ -62,39 +60,6 @@ export default function UptimePage({ type, monitor: id, period, history, uptime 
                 </Card>
             )}
         </Page>
-    );
-}
-
-function useLiveUptime() {
-    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-    // What the app last said may be wrong by now...
-    function forget() {
-        router.replaceProp('uptime', {
-            monitors: [],
-            problem: "This app isn't answering, so your server or your internet connection may be down.",
-            checkedAt: '',
-        } satisfies Uptime);
-
-        return false;
-    }
-
-    usePoll(
-        10 * seconds,
-        {
-            only: ['uptime', 'history'],
-            onCancelToken: ({ cancel }) => {
-                // Browsers wait minutes for a server that's off...
-                timer.current = setTimeout(() => {
-                    cancel();
-                    forget();
-                }, 8 * seconds);
-            },
-            onNetworkError: forget,
-            onHttpException: forget,
-            onFinish: () => clearTimeout(timer.current),
-        },
-        { mode: 'rest', background: 'pause' },
     );
 }
 
@@ -138,7 +103,7 @@ function Summary({ monitors, checkedAt }: { monitors: Monitor[]; checkedAt: stri
                 </span>
                 <div className="min-w-0 flex-1 text-[13px] leading-5">
                     <div role="status" className="truncate font-medium text-neutral-950">
-                        {summarize(monitors)}
+                        {summarizeUptime(monitors)}
                     </div>
                     <div className="text-neutral-500 tabular-nums">
                         Live, updated at {new Date(checkedAt).toLocaleTimeString()}
@@ -147,23 +112,6 @@ function Summary({ monitors, checkedAt }: { monitors: Monitor[]; checkedAt: stri
             </div>
         </Card>
     );
-}
-
-const states: Record<Status, string> = {
-    up: 'up',
-    down: 'down',
-    pending: 'being checked again',
-    maintenance: 'in maintenance',
-};
-
-/** Tells about the worst status, which is the one of the first monitor. */
-function summarize(monitors: Monitor[]) {
-    const { name, status } = monitors[0];
-    const count = monitors.filter((monitor) => monitor.status === status).length;
-
-    if (count === 1) return `${name} is ${states[status]}`;
-
-    return `${count === monitors.length ? 'All' : `${count} of`} ${monitors.length} are ${states[status]}`;
 }
 
 function MonitorList({ heading, monitors }: { heading?: string; monitors: Monitor[] }) {

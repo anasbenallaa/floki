@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 )
 
@@ -19,8 +20,10 @@ type User struct {
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
 	PasskeyUserID   uuid.UUID  `json:"-" db:",default"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// DashboardCards is nil until the user arranges the dashboard.
+	DashboardCards *db.JSON[[]DashboardCard] `json:"-"`
+	CreatedAt      time.Time                 `json:"created_at"`
+	UpdatedAt      time.Time                 `json:"updated_at"`
 
 	Passkeys       []Passkey       `json:"-" model:"has_many"`
 	Alerts         []Alert         `json:"-" model:"has_many"`
