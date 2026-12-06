@@ -35,6 +35,10 @@ func (d *IncomeDetails) Rules(r *web.Request) (validation.Rules, error) {
 
 // UpdateBareIncome changes income that has no invoice, without making one for it.
 func UpdateBareIncome(ctx context.Context, income *models.Income, details IncomeDetails) error {
+	if err := RejectDeclaredQuarter(ctx, income.OrganizationID, "received_on", income.ReceivedOn, details.ReceivedOn); err != nil {
+		return err
+	}
+
 	income.ClientID = details.ClientID
 	income.ClientName = details.ClientName
 	if details.ClientID != nil {

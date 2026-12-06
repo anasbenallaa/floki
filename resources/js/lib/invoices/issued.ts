@@ -31,6 +31,8 @@ export interface IssuedInvoice {
     proforma: boolean;
     /** In cents. */
     total: number;
+    /** Its income is in a declared quarter, so it can't be changed. */
+    locked?: boolean;
 }
 
 /** The next number of every year. */

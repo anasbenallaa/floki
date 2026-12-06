@@ -1,4 +1,4 @@
-import { Button, Card, Link, Table, Text } from '@xco-agency/corex-ui';
+import { Badge, Button, Card, Link, Table, Text } from '@xco-agency/corex-ui';
 
 import { CollapsibleMonthTable, MonthCollapseToggle } from '@/components/month-collapse';
 import { formatDate, today } from '@/lib/dates';
@@ -12,11 +12,13 @@ interface Props {
     month: number;
     year: number;
     incomes: Income[];
+    /** A declared quarter, so its income stays as it was declared. */
+    locked?: boolean;
     onAdd: (day: string) => void;
     onEdit: (income: Income) => void;
 }
 
-export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
+export function MonthCard({ month, year, incomes, locked = false, onAdd, onEdit }: Props) {
     const name = months[month];
     const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
     const firstDay = `${prefix}-01`;
@@ -30,7 +32,10 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
             {/* Corex leaves a gap between what is in a card... */}
             <div>
                 <div className="flex min-h-12 items-center gap-3 py-2 pr-2 pl-4 text-[13px] text-neutral-950">
-                    <h2 className="flex-1 font-semibold">{name}</h2>
+                    <div className="flex flex-1 items-center gap-2">
+                        <h2 className="font-semibold">{name}</h2>
+                        {locked && <Badge tone="success">Locked</Badge>}
+                    </div>
                     {incomes.length > 0 ? (
                         <span className="font-semibold tabular-nums">
                             {formatAmount(sum(incomes.map(({ amount }) => amount)))}
@@ -41,7 +46,7 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                     {canCollapse && (
                         <MonthCollapseToggle name={name} folded={folded} onToggle={() => setCollapsed(!collapsed)} />
                     )}
-                    {firstDay <= today() && (
+                    {firstDay <= today() && !locked && (
                         <Button
                             variant="tertiary"
                             icon="plus"
@@ -79,7 +84,7 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                             </Table.HeaderRow>
                             <Table.Body>
                                 {incomes.map((income) => (
-                                    <Table.Row key={income.id} onClick={() => onEdit(income)}>
+                                    <Table.Row key={income.id} onClick={locked ? undefined : () => onEdit(income)}>
                                         <Table.Cell>
                                             <span className="font-medium text-neutral-950">{income.name}</span>
                                             {/* Without a width of its own, it doesn't make the table wider than the card... */}
@@ -110,13 +115,15 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                                         <Table.Cell>{formatAmount(income.amount - income.tax)}</Table.Cell>
                                         <Table.Cell>
                                             {/* A click on it reaches the row... */}
-                                            <div className="flex justify-end">
-                                                <Button
-                                                    variant="tertiary"
-                                                    icon="edit"
-                                                    accessibilityLabel={`Edit the income from ${income.name} on ${formatDate(income.received_on)}`}
-                                                />
-                                            </div>
+                                            {!locked && (
+                                                <div className="flex justify-end">
+                                                    <Button
+                                                        variant="tertiary"
+                                                        icon="edit"
+                                                        accessibilityLabel={`Edit the income from ${income.name} on ${formatDate(income.received_on)}`}
+                                                    />
+                                                </div>
+                                            )}
                                         </Table.Cell>
                                     </Table.Row>
                                 ))}
