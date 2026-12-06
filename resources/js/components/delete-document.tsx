@@ -3,15 +3,16 @@ import { Modal, Text } from '@xco-agency/corex-ui';
 
 interface Props {
     document?: { id: number; title: string };
+    path: string;
     onClose: () => void;
 }
 
-export function DeleteDocument({ document, onClose }: Props) {
+export function DeleteDocument({ document, path, onClose }: Props) {
     const form = useForm({});
 
     function submit() {
         if (document) {
-            form.delete(`/settings/llc/documents/${document.id}`, { preserveScroll: true, onSuccess: onClose });
+            form.delete(`${path}/documents/${document.id}`, { preserveScroll: true, onSuccess: onClose });
         }
     }
 

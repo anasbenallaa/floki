@@ -16,14 +16,27 @@ export interface DocumentType {
     label: string;
 }
 
-export function DocumentsCard({ documents, types }: { documents: Document[]; types: DocumentType[] }) {
+interface Props {
+    documents: Document[];
+    types: DocumentType[];
+    /** The settings page that holds the documents, like /settings/llc. */
+    path?: string;
+    tooltip?: string;
+}
+
+export function DocumentsCard({
+    documents,
+    types,
+    path = '/settings/llc',
+    tooltip = 'Articles of Organization, EIN letter, filed 5472s and annual reports.',
+}: Props) {
     const [adding, setAdding] = useState(false);
     const [deleting, setDeleting] = useState<Document>();
 
     const addButton = <Button onClick={() => setAdding(true)}>Add document</Button>;
 
     return (
-        <Card heading="Documents" tooltip="Articles of Organization, EIN letter, filed 5472s and annual reports.">
+        <Card heading="Documents" tooltip={tooltip}>
             {documents.length === 0 ? (
                 <EmptyState heading="No documents yet" action={addButton}>
                     Keep your company's papers here, where only you can open them.
@@ -43,7 +56,7 @@ export function DocumentsCard({ documents, types }: { documents: Document[]; typ
                             {documents.map((document) => (
                                 <Table.Row key={document.id}>
                                     <Table.Cell>
-                                        <Link href={`/settings/llc/documents/${document.id}`} target="_blank">
+                                        <Link href={`${path}/documents/${document.id}`} target="_blank">
                                             {document.title}
                                         </Link>
                                     </Table.Cell>
@@ -65,8 +78,8 @@ export function DocumentsCard({ documents, types }: { documents: Document[]; typ
                     <InlineStack>{addButton}</InlineStack>
                 </>
             )}
-            <AddDocument types={types} open={adding} onClose={() => setAdding(false)} />
-            <DeleteDocument document={deleting} onClose={() => setDeleting(undefined)} />
+            <AddDocument path={path} types={types} open={adding} onClose={() => setAdding(false)} />
+            <DeleteDocument path={path} document={deleting} onClose={() => setDeleting(undefined)} />
         </Card>
     );
 }

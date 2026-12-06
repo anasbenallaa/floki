@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -50,9 +51,18 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	documents, err := model.Related[models.Document](&organization, "documents").Latest("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	head.Merge(r, head.Head{Title: "Self-employed settings"})
 
-	return inertia.Render("settings/SelfEmployed", inertia.Props{"organization": organization})
+	return inertia.Render("settings/SelfEmployed", inertia.Props{
+		"organization":  organization,
+		"documents":     documents,
+		"documentTypes": models.DocumentTypeOptions(models.SelfEmployed),
+	})
 }
 
 func Update(r *web.Request) *web.Response {
