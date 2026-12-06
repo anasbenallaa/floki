@@ -210,14 +210,14 @@ func TestUsersCanArrangeTheirDashboard(t *testing.T) {
 	user := client.Create(factories.User)
 
 	saveCards(t, client, &user,
-		card("llc", "small", false),
+		card("llc", "small", true),
 		card("vault", "full", true),
 		card("llc", "full", false),
 	)
 
 	page := client.ActingAs(&user).Get("/dashboard").
 		AssertProp("cards", []any{
-			card("llc", "small", false),
+			card("llc", "small", true),
 			card("vault", "full", true),
 			card("income", "large", false),
 			card("uptime", "small", false),
@@ -226,9 +226,9 @@ func TestUsersCanArrangeTheirDashboard(t *testing.T) {
 			card("clients", "small", false),
 			card("spending", "small", false),
 		}).
-		AssertDeferred("income", "expenses", "ledger").
+		AssertDeferred("income", "expenses").
 		LoadDeferredProps().
-		AssertProp("ledger.revenue", make([]int64, 12)).
+		AssertPropMissing("ledger").
 		AssertPropMissing("logins")
 
 	saveCards(t, client, &user, card("vault", "full", false))

@@ -9,7 +9,7 @@ import { DeleteTransaction } from '@/components/transactions/delete-transaction'
 import { LedgerStats } from '@/components/transactions/ledger-stats';
 import { LLCIncome } from '@/components/transactions/llc-income';
 import { TransactionDialog } from '@/components/transactions/transaction-dialog';
-import { YearBar } from '@/components/year-bar';
+import { YearBar, YearNav } from '@/components/year-bar';
 import type { Rates } from '@/lib/accounts';
 import { today } from '@/lib/dates';
 import { type Books, type Income, newDayIn } from '@/lib/income';
@@ -52,11 +52,15 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
     const dialog = useDialog<Income>();
     const [deleting, setDeleting] = useState<Income>();
     const { starts_on, ends_on } = books.quarters[books.quarter - 1];
+    const nav = { page: `/income/${organization}`, year, firstYear, lastYear };
+    const stats = <IncomeStats books={books} year={year} />;
 
     return (
         <Page
             heading="Income"
             views={organizationViews('/income', year)}
+            center={<div className="py-3 max-2xl:hidden">{stats}</div>}
+            controls={<YearNav {...nav} className="mr-3 max-2xl:hidden" />}
             inlineSize="large"
             primaryAction={{
                 label: 'Add income',
@@ -66,9 +70,10 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
-                    <IncomeStats books={books} year={year} />
-                </YearBar>
+                {/* The header has room for the numbers and the year on the widest screens only... */}
+                <div className="2xl:hidden">
+                    <YearBar {...nav}>{stats}</YearBar>
+                </div>
                 <SelfEmployedIncome books={books} year={year} onAdd={dialog.show} onEdit={dialog.show} />
             </div>
             <IncomeDialog
@@ -91,11 +96,15 @@ function LLCPage({ organization, year, firstYear, lastYear, ledger, rates }: Pro
     const dialog = useDialog<Transaction>();
     const [deleting, setDeleting] = useState<Transaction>();
     const months = monthsOfQuarter(ledger.quarter);
+    const nav = { page: `/income/${organization}`, year, firstYear, lastYear };
+    const stats = <LedgerStats ledger={ledger} year={year} />;
 
     return (
         <Page
             heading="Income"
             views={organizationViews('/income', year)}
+            center={<div className="py-3 max-2xl:hidden">{stats}</div>}
+            controls={<YearNav {...nav} className="mr-3 max-2xl:hidden" />}
             inlineSize="large"
             primaryAction={{
                 label: 'Add transaction',
@@ -105,9 +114,10 @@ function LLCPage({ organization, year, firstYear, lastYear, ledger, rates }: Pro
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <YearBar page={`/income/${organization}`} year={year} firstYear={firstYear} lastYear={lastYear}>
-                    <LedgerStats ledger={ledger} year={year} />
-                </YearBar>
+                {/* The header has room for the numbers and the year on the widest screens only... */}
+                <div className="2xl:hidden">
+                    <YearBar {...nav}>{stats}</YearBar>
+                </div>
                 <LLCIncome ledger={ledger} year={year} rates={rates} onAdd={dialog.show} onEdit={dialog.show} />
             </div>
             <TransactionDialog

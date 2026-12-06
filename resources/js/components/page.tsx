@@ -31,6 +31,8 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
     accessory?: ReactNode;
     /** In the middle of the header, between the heading and the actions, like the numbers of the page. The header grows with it. */
     center?: ReactNode;
+    /** Before the actions, like the year that the page shows. */
+    controls?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
     views?: PageView[];
     primaryAction?: PageAction;
@@ -44,6 +46,7 @@ export function Page({
     heading,
     accessory,
     center,
+    controls,
     views = [],
     primaryAction,
     secondaryActions = [],
@@ -71,6 +74,7 @@ export function Page({
                 {center}
                 {/* As wide as the heading's side, so the middle is in the middle... */}
                 <div className={`flex shrink-0 items-center gap-1.5 ${center ? 'flex-1 justify-end' : ''}`}>
+                    {controls}
                     {secondaryActions.length > 0 && (
                         <>
                             <div className="flex gap-1.5 max-md:hidden">

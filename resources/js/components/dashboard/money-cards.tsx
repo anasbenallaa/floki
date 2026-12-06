@@ -4,7 +4,6 @@ import { CardFrame, CardLoading, CardNote } from '@/components/dashboard/card-gr
 import { ColumnChart } from '@/components/dashboard/column-chart';
 import { RankedBars } from '@/components/dashboard/ranked-bars';
 import { StatChart } from '@/components/stats/stat-chart';
-import { YearStats } from '@/components/stats/year-stats';
 import {
     type Expenses,
     expenseTotals,
@@ -68,73 +67,6 @@ function Figure({
         </p>
     );
 }
-
-/** The numbers of the year so far, of both organizations, like at the top of the income page. */
-export const ThisYearStats = memo(function ThisYearStats(props: {
-    income?: Income;
-    expenses?: Expenses;
-    ledger?: Ledger;
-}) {
-    const { now, year } = thisYear();
-    const { income, expenses, ledger } = props;
-
-    if (!income || !expenses || !ledger) {
-        return <div aria-hidden className="h-12 w-xl max-w-full animate-pulse rounded-lg bg-neutral-100" />;
-    }
-
-    const spent = expenseTotals(expenses);
-    const leftOver = income.months.map((amount, month) => amount - spent[month]);
-    const leftOverBefore =
-        income.before && expenses.before
-            ? {
-                  amounts: income.before.months.map((amount, month) => amount - expenses.before!.months[month]),
-                  soFar: income.before.soFar - expenses.before.soFar,
-              }
-            : null;
-
-    return (
-        <YearStats
-            stats={[
-                {
-                    label: 'Revenue',
-                    heading: 'Revenue by month',
-                    description: 'All that clients paid you as self-employed',
-                    times,
-                    amounts: startedMonths(income.months, now),
-                    before: toBefore(income.before),
-                },
-                {
-                    label: 'Expenses',
-                    heading: 'Expenses by month',
-                    description: 'The lines of your expenses, with what loans add',
-                    isNeutral: true,
-                    times,
-                    amounts: startedMonths(spent, now),
-                    before: toBefore(expenses.before),
-                },
-                {
-                    label: 'Left over',
-                    heading: 'Left over by month',
-                    description: 'What the expenses leave of the revenue',
-                    times,
-                    amounts: startedMonths(leftOver, now),
-                    before: leftOverBefore,
-                },
-                {
-                    label: 'LLC profit',
-                    heading: 'LLC profit by month',
-                    description: "In dirhams, at the rate of each transaction's day",
-                    times,
-                    amounts: startedMonths(ledger.profitMAD, now),
-                    before: toBefore(ledger.beforeMAD),
-                },
-            ]}
-            year={year}
-            isCurrent
-            currency={incomeCurrency}
-        />
-    );
-});
 
 export const IncomeCard = memo(function IncomeCard({ income }: { income?: Income }) {
     const { now, year } = thisYear();
