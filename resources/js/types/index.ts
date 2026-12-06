@@ -26,6 +26,7 @@ export interface Organization {
     email: string | null;
     ein: string | null;
     formed_on: string | null;
+    wyoming_filing_id: string | null;
     state: string | null;
     fiscal_year_end: string | null;
     agent_name: string | null;

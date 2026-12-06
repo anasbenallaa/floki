@@ -14,4 +14,11 @@ var Ticks = []laravel.Tick{
 		When:        func(host laravel.Host) bool { return host.IsServer() },
 		Run:         actions.RecordMonitorChecks,
 	},
+	{
+		Name:        "send-filing-reminders",
+		Every:       actions.FilingReminderInterval,
+		Immediately: true,
+		When:        func(host laravel.Host) bool { return host.IsServer() },
+		Run:         actions.SendFilingReminders,
+	},
 }
