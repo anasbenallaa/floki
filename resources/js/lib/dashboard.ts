@@ -5,16 +5,7 @@ import { type Line, totals } from '@/lib/expenses';
 import { sum } from '@/lib/money';
 import type { Uptime } from '@/lib/uptime';
 
-export type CardID =
-    | 'overview'
-    | 'income'
-    | 'uptime'
-    | 'cashflow'
-    | 'expenses'
-    | 'clients'
-    | 'llc'
-    | 'spending'
-    | 'vault';
+export type CardID = 'income' | 'uptime' | 'cashflow' | 'expenses' | 'clients' | 'llc' | 'spending' | 'vault';
 
 /** The share of a wide dashboard's row that a card takes. Narrower screens give cards more of it. */
 export type CardSize = 'small' | 'medium' | 'large' | 'full';
@@ -27,7 +18,6 @@ export interface DashboardCard {
 }
 
 export const cardNames: Record<CardID, { label: string; icon: IconType }> = {
-    overview: { label: 'This year', icon: 'chart-vertical' },
     income: { label: 'Revenue', icon: 'incoming' },
     uptime: { label: 'Uptime', icon: 'status-active' },
     cashflow: { label: 'Revenue and expenses', icon: 'chart-histogram-growth' },

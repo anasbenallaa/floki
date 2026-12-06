@@ -42,7 +42,6 @@ func card(id, size string, hidden bool) map[string]any {
 }
 
 var defaultCards = []any{
-	card("overview", "full", false),
 	card("income", "large", false),
 	card("uptime", "small", false),
 	card("cashflow", "medium", false),
@@ -211,17 +210,15 @@ func TestUsersCanArrangeTheirDashboard(t *testing.T) {
 	user := client.Create(factories.User)
 
 	saveCards(t, client, &user,
-		card("vault", "small", false),
-		card("llc", "full", true),
-		card("overview", "medium", true),
 		card("llc", "small", false),
+		card("vault", "full", true),
+		card("llc", "full", false),
 	)
 
 	page := client.ActingAs(&user).Get("/dashboard").
 		AssertProp("cards", []any{
-			card("vault", "small", false),
-			card("llc", "full", true),
-			card("overview", "medium", true),
+			card("llc", "small", false),
+			card("vault", "full", true),
 			card("income", "large", false),
 			card("uptime", "small", false),
 			card("cashflow", "medium", false),
@@ -229,18 +226,32 @@ func TestUsersCanArrangeTheirDashboard(t *testing.T) {
 			card("clients", "small", false),
 			card("spending", "small", false),
 		}).
-		AssertDeferred("income", "expenses", "logins").
+		AssertDeferred("income", "expenses", "ledger").
 		LoadDeferredProps().
-		AssertProp("logins", []any{}).
-		AssertPropMissing("ledger")
+		AssertProp("ledger.revenue", make([]int64, 12)).
+		AssertPropMissing("logins")
 
-	saveCards(t, client, &user, card("llc", "full", false))
-	page.ReloadOnly("cards", "ledger").
-		AssertProp("cards.0", card("llc", "full", false)).
-		AssertProp("ledger.revenue", make([]int64, 12))
+	saveCards(t, client, &user, card("vault", "full", false))
+	page.ReloadOnly("cards", "logins").
+		AssertProp("cards.0", card("vault", "full", false)).
+		AssertProp("logins", []any{})
 
 	other := client.Create(factories.User)
 	client.ActingAs(&other).Get("/dashboard").AssertProp("cards", defaultCards)
+}
+
+func TestTheDashboardLeavesOutCardsThatAreGone(t *testing.T) {
+	client := tests.New(t, withoutUptimeKuma())
+	user := client.Create(factories.User, func(u *models.User) {
+		u.DashboardCards = new(db.NewJSON([]models.DashboardCard{
+			{ID: "overview", Size: models.FullCard},
+			{ID: models.VaultCard, Size: models.SmallCard},
+		}))
+	})
+
+	client.ActingAs(&user).Get("/dashboard").
+		AssertProp("cards.0", card("vault", "small", false)).
+		AssertProp("cards.1", card("income", "large", false))
 }
 
 func TestTheDashboardOnlyTakesCardsThatExist(t *testing.T) {

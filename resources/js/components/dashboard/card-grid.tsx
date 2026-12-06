@@ -141,23 +141,13 @@ interface FrameProps {
     description?: string;
     /** The page with all of it. */
     href?: string;
-    /** Shows only what's in it, like the numbers at the top of the income page, until the cards are arranged. */
-    plain?: boolean;
     children: ReactNode;
 }
 
 /** A card of the dashboard, with the buttons to arrange it while it's being arranged. */
-export function CardFrame({ id, description, href, plain, children }: FrameProps) {
+export function CardFrame({ id, description, href, children }: FrameProps) {
     const arranging = use(ArrangingContext);
     const { label } = cardNames[id];
-
-    if (plain && !arranging) {
-        return (
-            <section aria-label={label} className="@container">
-                {children}
-            </section>
-        );
-    }
 
     return (
         <section

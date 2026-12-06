@@ -11,7 +11,6 @@ import (
 type DashboardCardID string
 
 const (
-	OverviewCard DashboardCardID = "overview"
 	IncomeCard   DashboardCardID = "income"
 	UptimeCard   DashboardCardID = "uptime"
 	CashFlowCard DashboardCardID = "cashflow"
@@ -50,7 +49,6 @@ func (c *DashboardCard) Rules() validation.Rules {
 
 // DefaultDashboard fills the rows of a wide screen.
 var DefaultDashboard = []DashboardCard{
-	{ID: OverviewCard, Size: FullCard},
 	{ID: IncomeCard, Size: LargeCard},
 	{ID: UptimeCard, Size: SmallCard},
 	{ID: CashFlowCard, Size: MediumCard},

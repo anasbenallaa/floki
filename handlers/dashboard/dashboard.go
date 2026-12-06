@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/head"
@@ -14,46 +15,36 @@ import (
 	"app/services"
 )
 
-// shows has the props that each card shows, which hidden cards don't load.
-var shows = map[models.DashboardCardID][]string{
-	models.OverviewCard: {"income", "expenses", "ledger"},
-	models.IncomeCard:   {"income"},
-	models.ClientsCard:  {"income"},
-	models.CashFlowCard: {"income", "expenses"},
-	models.ExpensesCard: {"expenses"},
-	models.SpendingCard: {"expenses"},
-	models.LLCCard:      {"ledger"},
-	models.UptimeCard:   {"uptime"},
-	models.VaultCard:    {"logins"},
-}
-
 func Show(r *web.Request) *web.Response {
 	head.Merge(r, head.Head{Title: "Home"})
 
 	cards := models.DashboardLayout(models.CurrentUser(r).DashboardCards)
 	isConnected := services.From(r).UptimeKuma.IsConnected()
 
-	// Uptime Kuma may be slow to answer, so the other cards don't wait for it...
-	loaders := map[string]*inertia.Prop{
-		"income":   inertia.Defer(findIncome, "money"),
-		"expenses": inertia.Defer(findExpenses, "money"),
-		"ledger":   inertia.Defer(findLedger, "money"),
-		"logins":   inertia.Defer(findShortcuts, "vault"),
+	// The numbers of the year are in the header, so the money always loads. Uptime Kuma may be slow to answer, so
+	// the other cards don't wait for it...
+	props := inertia.Props{
+		"cards":           cards,
+		"uptimeConnected": isConnected,
+		"income":          inertia.Defer(findIncome, "money"),
+		"expenses":        inertia.Defer(findExpenses, "money"),
+		"ledger":          inertia.Defer(findLedger, "money"),
 	}
-	if isConnected {
-		loaders["uptime"] = inertia.Defer(monitors.FindUptime, "uptime")
+	if isConnected && isShown(cards, models.UptimeCard) {
+		props["uptime"] = inertia.Defer(monitors.FindUptime, "uptime")
 	}
-
-	props := inertia.Props{"cards": cards, "uptimeConnected": isConnected}
-	for _, card := range cards {
-		for _, name := range shows[card.ID] {
-			if loader, ok := loaders[name]; ok && !card.Hidden {
-				props[name] = loader
-			}
-		}
+	if isShown(cards, models.VaultCard) {
+		props["logins"] = inertia.Defer(findShortcuts, "vault")
 	}
 
 	return inertia.Render("Dashboard", props)
+}
+
+// isShown tells whether the card is on the dashboard, as hidden cards don't load what they show.
+func isShown(cards []models.DashboardCard, id models.DashboardCardID) bool {
+	return slices.ContainsFunc(cards, func(card models.DashboardCard) bool {
+		return card.ID == id && !card.Hidden
+	})
 }
 
 // shortcut is a login without its secrets, which the vault lists even while it's locked.

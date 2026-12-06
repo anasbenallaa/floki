@@ -8,8 +8,8 @@ import {
     ExpensesCard,
     IncomeCard,
     LLCCard,
-    OverviewCard,
     SpendingCard,
+    ThisYearStats,
 } from '@/components/dashboard/money-cards';
 import { UptimeCard } from '@/components/dashboard/uptime-card';
 import { VaultCard } from '@/components/dashboard/vault-card';
@@ -36,9 +36,12 @@ export default function Dashboard({ cards: savedCards, uptimeConnected, ...data 
         change(cards.map((card) => (card.id === id ? { ...card, hidden: false } : card)));
     }
 
+    const stats = <ThisYearStats income={data.income} expenses={data.expenses} ledger={data.ledger} />;
+
     return (
         <Page
             heading="Home"
+            center={<div className="max-xl:hidden">{stats}</div>}
             inlineSize="large"
             primaryAction={isArranging ? { label: 'Done', onClick: () => setArranging(false) } : undefined}
             secondaryActions={
@@ -49,6 +52,12 @@ export default function Dashboard({ cards: savedCards, uptimeConnected, ...data 
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
+                {/* The header has room for the numbers on wide screens only... */}
+                <div className="@container xl:hidden">
+                    <div className="flex justify-center">
+                        <div className="@max-4xl:w-full">{stats}</div>
+                    </div>
+                </div>
                 {isArranging && <HiddenCards cards={hidden} onShow={show} />}
                 {hidden.length === cards.length && !isArranging ? (
                     <Card>
@@ -63,14 +72,6 @@ export default function Dashboard({ cards: savedCards, uptimeConnected, ...data 
                     <CardGrid cards={cards} isArranging={isArranging} onChange={change}>
                         {({ id, size }) => {
                             switch (id) {
-                                case 'overview':
-                                    return (
-                                        <OverviewCard
-                                            income={data.income}
-                                            expenses={data.expenses}
-                                            ledger={data.ledger}
-                                        />
-                                    );
                                 case 'income':
                                     return <IncomeCard income={data.income} />;
                                 case 'clients':
