@@ -349,6 +349,7 @@ export const blocks = {
             caption: '',
             captionAbove: false,
             height: 64,
+            ink: 'blue',
             showLine: true,
             size: 12,
             weight: '400',
@@ -363,6 +364,17 @@ export const blocks = {
                 heading: 'Signature',
                 fields: [
                     { key: 'height', label: 'Height', type: 'range', min: 24, max: 160, unit: 'px' },
+                    {
+                        key: 'ink',
+                        label: 'Ink',
+                        type: 'select',
+                        options: [
+                            { label: 'Blue pen', value: 'blue' },
+                            { label: 'Black pen', value: 'black' },
+                            { label: 'Accent color', value: 'accent' },
+                            { label: 'As drawn', value: '' },
+                        ],
+                    },
                     { key: 'showLine', label: 'Line', type: 'toggle' },
                     { key: 'caption', label: 'Text', type: 'text', variables: true },
                     { key: 'captionAbove', label: 'Text at the top', type: 'toggle' },

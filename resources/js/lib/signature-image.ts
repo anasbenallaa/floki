@@ -1,5 +1,8 @@
 import SignaturePad, { type PointGroup } from 'signature_pad';
 
+/** The blue of a ballpoint pen, which signatures are in unless a design says otherwise. */
+export const penBlue = '#1f3b9b';
+
 const scale = 4;
 const margin = 4;
 

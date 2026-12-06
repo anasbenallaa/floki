@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import SignaturePad from 'signature_pad';
 
 import type { ImageValue } from '@/lib/organization-form';
-import { signatureImage } from '@/lib/signature-image';
+import { penBlue, signatureImage } from '@/lib/signature-image';
 import { useImageURL } from '@/lib/use-image-url';
 
 interface Props {
@@ -47,7 +47,7 @@ function Pad({ empty, onDraw }: { empty: boolean; onDraw: (signature: File) => v
 
     useEffect(() => {
         const canvas = canvasRef.current!;
-        const pad = new SignaturePad(canvas, { penColor: '#111827', minWidth: 0.8, maxWidth: 2.6 });
+        const pad = new SignaturePad(canvas, { penColor: penBlue, minWidth: 0.8, maxWidth: 2.6 });
         padRef.current = pad;
 
         pad.addEventListener('endStroke', async () => onDrawRef.current(await signatureImage(pad.toData())));

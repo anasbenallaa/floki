@@ -13,6 +13,7 @@ import {
 import { amountOf, type Format, formatMoney, type Invoice, subtotalOf, taxOf } from '@/lib/invoices/invoice';
 import { type Block, type Layout, type Part, parts } from '@/lib/invoices/layout';
 import { fillSample, type InvoiceOrganization, variable, type VariableGroup } from '@/lib/invoices/variables';
+import { penBlue } from '@/lib/signature-image';
 
 import autoEntrepreneur from '../../../images/invoices/auto-entrepreneur.webp';
 import shapes from '../../../images/invoices/paper-shapes.webp';
@@ -422,12 +423,10 @@ const renderers: Renderers = {
         const signature = (
             <div style={{ justifyContent: justify[settings.align], height: settings.height }} className="flex">
                 {organization.signature_path && (
-                    <img
-                        data-turns
-                        src={`/${organization.signature_path}`}
-                        alt="Signature"
+                    <Signature
+                        image={`/${organization.signature_path}`}
+                        ink={inks[settings.ink]}
                         style={{ transform: turn(settings) }}
-                        className="h-full max-w-full object-contain"
                     />
                 )}
             </div>
@@ -458,6 +457,32 @@ const renderers: Renderers = {
 
     spacer: ({ height }) => <div style={{ height }} />,
 };
+
+const inks: Record<string, string> = { blue: penBlue, black: '#1a1a1a', accent: 'var(--accent)' };
+
+/**
+ * A signature in the ink of a pen, which soaks into the paper like real ink. The image is only a mask for the ink,
+ * and its hidden copy gives the signature its size.
+ */
+function Signature({ image, ink, style }: { image: string; ink?: string; style: CSSProperties }) {
+    if (!ink) {
+        return (
+            <img data-turns src={image} alt="Signature" style={style} className="h-full max-w-full object-contain" />
+        );
+    }
+
+    const mask = `url("${image}") center / contain no-repeat`;
+
+    return (
+        <div data-turns role="img" aria-label="Signature" style={style} className="relative h-full max-w-full">
+            <img src={image} alt="" className="invisible h-full max-w-full object-contain" />
+            <div
+                style={{ background: ink, mask, WebkitMask: mask, mixBlendMode: 'multiply' }}
+                className="absolute inset-0"
+            />
+        </div>
+    );
+}
 
 interface Column {
     heading: string;
