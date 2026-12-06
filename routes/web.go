@@ -13,6 +13,9 @@ import (
 	"app/handlers/accounts"
 	"app/handlers/alerts"
 	"app/handlers/avatars"
+	"app/handlers/bucketfiles"
+	"app/handlers/bucketfolders"
+	"app/handlers/buckets"
 	"app/handlers/clients"
 	"app/handlers/clientstatuses"
 	"app/handlers/dashboard"
@@ -172,6 +175,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/uptime/{type?}", monitors.Index).Name("monitors.index")
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
+
+		route.Get("/buckets", buckets.Index).Name("buckets.index")
+		route.Get("/buckets/{key}/{bucket}", buckets.Show).Name("buckets.show")
+		// Opens a file with a link that has to stay out of the browser's cache...
+		route.Get("/buckets/{key}/{bucket}/files", bucketfiles.Show).
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Post("/buckets/{key}/{bucket}/files", bucketfiles.Store).
+			Limits(web.Limits{Uploads: 512 << 20}).
+			Middleware(middleware.ThrottlePerMinute(30).WithBucket("bucket-upload"))
+		route.Delete("/buckets/{key}/{bucket}/files", bucketfiles.Destroy)
+		route.Post("/buckets/{key}/{bucket}/folders", bucketfolders.Store)
+		route.Delete("/buckets/{key}/{bucket}/folders", bucketfolders.Destroy)
 
 		route.Get("/vault", logins.Index).Name("vault.index")
 		route.Post("/vault/unlock", vaultunlocks.Store).

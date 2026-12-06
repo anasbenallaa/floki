@@ -16,7 +16,9 @@ interface Props {
 export default function Locked({ heading, hasPasskey }: Props) {
     const form = useForm({ password: '' });
     const [passkeyError, setPasskeyError] = useState<string>();
-    const isStorageKey = usePage().url.startsWith(`${storageKeysView.href}/`);
+    const { url } = usePage();
+    const isStorageKey = url.startsWith(`${storageKeysView.href}/`);
+    const opens = url.startsWith('/buckets/') ? 'bucket' : isStorageKey ? 'storage key' : 'login';
 
     function unlock() {
         setPasskeyError(undefined);
@@ -32,7 +34,7 @@ export default function Locked({ heading, hasPasskey }: Props) {
         <Page heading={heading} inlineSize="small" backTo={isStorageKey ? storageKeysView : undefined}>
             <Card
                 heading="Unlock the vault"
-                description={`${hasPasskey ? 'Use a passkey or your account password' : 'Enter your account password'} to open this ${isStorageKey ? 'storage key' : 'login'}. The vault locks again after 15 minutes.`}
+                description={`${hasPasskey ? 'Use a passkey or your account password' : 'Enter your account password'} to open this ${opens}. The vault locks again after 15 minutes.`}
             >
                 <Form processing={form.processing} onSubmit={unlock}>
                     {passkeyError && <Banner tone="critical">{passkeyError}</Banner>}

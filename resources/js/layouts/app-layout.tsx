@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { AlertsPanel } from '@/components/alerts-panel';
 import { AppSearch } from '@/components/app-search';
 import { AppSidebar } from '@/components/app-sidebar';
+import { BucketsSidebar } from '@/components/buckets-sidebar';
 import { MobileHeader } from '@/components/mobile-header';
 import { MobileSectionBar } from '@/components/mobile-section-bar';
 import { SaveBar } from '@/components/save-bar';
@@ -20,10 +21,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const section = sectionFor(path);
     const inSettings = path.startsWith('/settings/');
     const inUptime = component === 'uptime/Index';
+    const inBuckets = path === '/buckets' || path.startsWith('/buckets/');
     const inSection = section !== undefined;
-    const makesRoom = inSettings || inUptime || inSection;
+    const makesRoom = inSettings || inUptime || inBuckets || inSection;
 
-    if (!inSettings && !inUptime && !inSection && url !== lastPage) setLastPage(url);
+    if (!inSettings && !inUptime && !inBuckets && !inSection && url !== lastPage) setLastPage(url);
 
     return (
         <div className="flex h-svh flex-col bg-neutral-950 md:flex-row">
@@ -35,6 +37,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <AppSidebar inSettings={inSettings} makesRoom={makesRoom} onSearch={() => setSearching(true)} />
                 <SettingsSidebar open={inSettings} backTo={lastPage} />
                 <UptimeSidebar open={inUptime} />
+                <BucketsSidebar open={inBuckets} />
                 <SectionSidebar page={section} open={inSection} backTo={lastPage} />
             </div>
             <div

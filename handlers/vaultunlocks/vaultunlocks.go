@@ -1,6 +1,7 @@
 package vaultunlocks
 
 import (
+	"maps"
 	"time"
 
 	"go.laravel.com/auth"
@@ -48,12 +49,17 @@ func IsUnlocked(r *web.Request) bool {
 	return ok && date.Now(r).Sub(unlockedAt) < duration
 }
 
-// Locked asks to unlock the vault before it shows what's in it.
-func Locked(r *web.Request, heading string) *web.Response {
+// Locked asks to unlock the vault before it shows what's in it, with the props that the page's sidebar needs.
+func Locked(r *web.Request, heading string, sidebar ...inertia.Props) *web.Response {
 	hasPasskey, err := model.Related[models.Passkey](models.CurrentUser(r), "passkeys").Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("vault/Locked", inertia.Props{"heading": heading, "hasPasskey": hasPasskey})
+	props := inertia.Props{"heading": heading, "hasPasskey": hasPasskey}
+	for _, more := range sidebar {
+		maps.Copy(props, more)
+	}
+
+	return inertia.Render("vault/Locked", props)
 }

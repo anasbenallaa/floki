@@ -1,0 +1,383 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+const (
+	bucketList = `<?xml version="1.0" encoding="UTF-8"?>
+<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+	<Buckets>
+		<Bucket><Name>photos</Name><CreationDate>2026-01-01T00:00:00.000Z</CreationDate></Bucket>
+		<Bucket><Name>Archive</Name><CreationDate>2026-01-01T00:00:00.000Z</CreationDate></Bucket>
+	</Buckets>
+</ListAllMyBucketsResult>`
+
+	photosFolder = `<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+	<Name>backups</Name>
+	<Prefix>photos/</Prefix>
+	<Contents><Key>photos/</Key><Size>0</Size><LastModified>2026-12-01T10:00:00.000Z</LastModified></Contents>
+	<Contents><Key>photos/cat.jpg</Key><Size>2048</Size><LastModified>2026-12-02T08:30:00.000Z</LastModified></Contents>
+	<CommonPrefixes><Prefix>photos/2026/</Prefix></CommonPrefixes>
+	<IsTruncated>true</IsTruncated>
+	<NextContinuationToken>page-2</NextContinuationToken>
+</ListBucketResult>`
+
+	emptyFolder = `<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>`
+
+	accessDenied = `<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`
+)
+
+// bucketKey is a storage key for the backups bucket on Cloudflare R2.
+func bucketKey(client *laraveltest.Client, user *models.User) models.StorageKey {
+	return client.Create(factories.StorageKey.For("user", user), func(k *models.StorageKey) {
+		k.Name = "Backups"
+		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
+		k.Bucket = new("backups")
+		k.AccessKeyID = crypt.NewEncrypted("key-id")
+		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
+	})
+}
+
+func unlockedBrowser(client *laraveltest.Client, user *models.User, page string) *laraveltest.Client {
+	browser := client.ActingAs(user).From(page)
+	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
+
+	return browser
+}
+
+func isSigned(req *httpclienttest.Request) bool {
+	return strings.HasPrefix(req.Header.Get("Authorization"), "AWS4-HMAC-SHA256 Credential=key-id/") &&
+		req.Header.Get("X-Amz-Date") != ""
+}
+
+func TestBucketsListTheBucketsOfEveryStorageKey(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("https://account.r2.cloudflarestorage.com/", httpclienttest.Text(bucketList)).
+		Respond("https://refused.example.com/", httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		PreventStrayRequests()
+	user, stranger := client.Create(factories.User), client.Create(factories.User)
+	backups := bucketKey(client, &user)
+	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+		k.Name = "Account"
+		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
+		k.Bucket = nil
+		k.AccessKeyID = crypt.NewEncrypted("key-id")
+	})
+	refused := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+		k.Name = "Old"
+		k.Endpoint = new("https://refused.example.com")
+		k.Bucket = nil
+	})
+	client.Create(factories.StorageKey.For("user", &stranger))
+
+	page := client.ActingAs(&user).Get("/buckets").
+		AssertInertia("buckets/Index").
+		AssertDeferred("buckets")
+	storage.AssertNothingSent()
+
+	page.LoadDeferredProps().AssertProp("buckets", []any{
+		map[string]any{"key": account.ID, "name": "Account", "buckets": []any{"Archive", "photos"}, "problem": ""},
+		map[string]any{"key": backups.ID, "name": "Backups", "buckets": []any{"backups"}, "problem": ""},
+		map[string]any{"key": refused.ID, "name": "Old", "buckets": []any{}, "problem": "Access Denied"},
+	})
+	storage.AssertSentCount(2)
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.URL == "https://account.r2.cloudflarestorage.com/" && isSigned(req)
+	})
+}
+
+func TestBrowsingABucketNeedsTheVaultUnlocked(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(photosFolder)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	path := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := client.ActingAs(&user).From(path)
+
+	browser.Get(path).
+		AssertInertia("vault/Locked").
+		AssertProp("heading", "backups").
+		AssertDeferred("buckets")
+	storage.AssertNothingSent()
+
+	unlockedBrowser(client, &user, path).Get(path+"?folder=photos/").
+		AssertInertia("buckets/Show").
+		AssertProp("storageKey", map[string]any{"id": key.ID, "name": "Backups"}).
+		AssertProp("bucket", "backups").
+		AssertProp("folder", "photos").
+		AssertProp("problem", "").
+		AssertProp("listing", map[string]any{
+			"folders": []any{map[string]any{"name": "2026", "path": "photos/2026"}},
+			"files": []any{map[string]any{
+				"name": "cat.jpg", "path": "photos/cat.jpg", "size": 2048, "last_modified": "2026-12-02T08:30:00Z",
+			}},
+			"next": "page-2",
+		}).
+		AssertDontSee("top-secret")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		query := parseQuery(t, req.URL)
+
+		return req.Method == http.MethodGet && isSigned(req) &&
+			query.Get("list-type") == "2" && query.Get("delimiter") == "/" && query.Get("prefix") == "photos/"
+	})
+
+	client.Travel(15 * time.Minute)
+	browser.Get(path).AssertInertia("vault/Locked")
+}
+
+func TestLongFoldersContinueWhereTheirLastPageEnded(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(photosFolder)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	path := fmt.Sprintf("/buckets/%d/backups", key.ID)
+
+	unlockedBrowser(client, &user, path).Get(path + "?folder=photos&after=page-2").AssertInertia("buckets/Show")
+
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return parseQuery(t, req.URL).Get("continuation-token") == "page-2"
+	})
+}
+
+func TestABucketThatRefusesTheKeySaysWhy(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*",
+			httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	path := fmt.Sprintf("/buckets/%d/backups", key.ID)
+
+	unlockedBrowser(client, &user, path).Get(path).
+		AssertInertia("buckets/Show").
+		AssertProp("problem", "Access Denied")
+}
+
+func TestUsersCanUploadFilesToAFolder(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
+		Respond("account.r2.cloudflarestorage.com/backups/*", httpclienttest.Status(http.StatusOK)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	page := fmt.Sprintf("/buckets/%d/backups?folder=photos", key.ID)
+
+	unlockedBrowser(client, &user, page).
+		Upload(fmt.Sprintf("/buckets/%d/backups/files", key.ID), url.Values{"folder": {"photos"}},
+			webtest.File{Field: "files[0]", Name: "cat.jpg", Content: []byte("a cat")},
+			webtest.File{Field: "files[1]", Name: "dog notes.txt", Content: []byte("a dog")},
+		).
+		AssertRedirect(page).
+		AssertFlash("toast", "2 files uploaded")
+
+	uploads := 0
+	for _, req := range storage.Sent() {
+		if req.Method == http.MethodPut {
+			uploads++
+		}
+	}
+	if uploads != 2 {
+		t.Errorf("%d files were sent to the bucket, not 2", uploads)
+	}
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodPut && isSigned(req) &&
+			req.URL == "https://account.r2.cloudflarestorage.com/backups/photos/cat.jpg" &&
+			string(req.Body) == "a cat"
+	})
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodPut &&
+			req.URL == "https://account.r2.cloudflarestorage.com/backups/photos/dog%20notes.txt" &&
+			string(req.Body) == "a dog"
+	})
+}
+
+func TestFilesNeedANameThatStaysInTheFolder(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	page := fmt.Sprintf("/buckets/%d/backups", key.ID)
+
+	unlockedBrowser(client, &user, page).
+		Upload(page+"/files", nil, webtest.File{Field: "files[0]", Name: "..", Content: []byte("a cat")}).
+		AssertInvalid("files.0")
+	storage.AssertNothingSent()
+}
+
+func TestUploadsThatTheStorageRefusesSayWhy(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
+		Respond("account.r2.cloudflarestorage.com/backups/*",
+			httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	page := fmt.Sprintf("/buckets/%d/backups", key.ID)
+
+	unlockedBrowser(client, &user, page).
+		Upload(page+"/files", nil, webtest.File{Field: "files[0]", Name: "cat.jpg", Content: []byte("a cat")}).
+		AssertRedirect(page).
+		AssertFlash("toast", "cat.jpg wasn't uploaded: Access Denied")
+}
+
+func TestUsersCanMakeAndDeleteFolders(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*list-type*", httpclienttest.Text(`<ListBucketResult>
+			<Contents><Key>photos/2026/</Key></Contents>
+			<Contents><Key>photos/2026/beach &amp; sea.jpg</Key></Contents>
+			<IsTruncated>false</IsTruncated>
+		</ListBucketResult>`)).
+		Respond("account.r2.cloudflarestorage.com/backups?delete*", httpclienttest.Text(`<DeleteResult/>`)).
+		Respond("account.r2.cloudflarestorage.com/backups/*", httpclienttest.Status(http.StatusOK)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := unlockedBrowser(client, &user, bucket+"?folder=photos")
+
+	browser.Post(bucket+"/folders", url.Values{"folder": {"photos"}, "name": {"2026"}}).
+		AssertRedirect(bucket+"?folder=photos%2F2026").
+		AssertFlash("toast", "Folder made")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodPut && isSigned(req) &&
+			req.URL == "https://account.r2.cloudflarestorage.com/backups/photos/2026/" && len(req.Body) == 0
+	})
+
+	browser.Delete(bucket+"/folders?path=photos/2026").
+		AssertRedirect(bucket+"?folder=photos").
+		AssertFlash("toast", "Folder deleted")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return parseQuery(t, req.URL).Get("prefix") == "photos/2026/" && !parseQuery(t, req.URL).Has("delimiter")
+	})
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodPost && isSigned(req) && req.Header.Get("Content-MD5") != "" &&
+			strings.Contains(string(req.Body), "<Key>photos/2026/</Key>") &&
+			strings.Contains(string(req.Body), "<Key>photos/2026/beach &amp; sea.jpg</Key>")
+	})
+}
+
+func TestFolderNamesAreChecked(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := unlockedBrowser(client, &user, bucket)
+
+	browser.Post(bucket+"/folders", url.Values{"name": {""}}).AssertInvalid("name")
+	browser.Post(bucket+"/folders", url.Values{"name": {"a/b"}}).AssertInvalid("name")
+	browser.Post(bucket+"/folders", url.Values{"name": {".."}}).AssertInvalid("name")
+	storage.AssertNothingSent()
+}
+
+func TestUsersCanOpenAndDeleteFiles(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
+		Respond("account.r2.cloudflarestorage.com/backups/*", httpclienttest.Status(http.StatusNoContent)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := unlockedBrowser(client, &user, bucket+"?folder=photos")
+
+	opened := browser.Get(bucket + "/files?path=photos/cat.jpg").AssertStatus(http.StatusFound)
+	link, err := url.Parse(opened.Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link.Host != "account.r2.cloudflarestorage.com" || link.Path != "/backups/photos/cat.jpg" ||
+		!strings.HasPrefix(link.Query().Get("X-Amz-Credential"), "key-id/") ||
+		link.Query().Get("X-Amz-Expires") != "300" || link.Query().Get("X-Amz-Signature") == "" {
+		t.Errorf("the file opens with %s", link)
+	}
+	if strings.Contains(link.String(), "top-secret") {
+		t.Error("the link to the file holds the secret of the key")
+	}
+
+	browser.Delete(bucket+"/files?path=photos/cat.jpg").
+		AssertRedirect(bucket+"?folder=photos").
+		AssertFlash("toast", "File deleted")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodDelete && isSigned(req) &&
+			req.URL == "https://account.r2.cloudflarestorage.com/backups/photos/cat.jpg"
+	})
+}
+
+func TestALockedVaultKeepsBucketsAsTheyAre(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).PreventStrayRequests()
+	user := client.Create(factories.User)
+	key := bucketKey(client, &user)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := client.ActingAs(&user).From(bucket)
+
+	browser.Upload(bucket+"/files", nil, webtest.File{Field: "files[0]", Name: "cat.jpg", Content: []byte("a cat")}).
+		AssertRedirect(bucket).
+		AssertFlash("toast", "Unlock the vault to change this bucket.")
+	browser.Post(bucket+"/folders", url.Values{"name": {"2026"}}).
+		AssertFlash("toast", "Unlock the vault to change this bucket.")
+	browser.Delete(bucket+"/folders?path=photos").
+		AssertFlash("toast", "Unlock the vault to change this bucket.")
+	browser.Delete(bucket+"/files?path=photos/cat.jpg").
+		AssertFlash("toast", "Unlock the vault to change this bucket.")
+	browser.Get(bucket + "/files?path=photos/cat.jpg").AssertRedirect(bucket + "?folder=photos")
+
+	storage.AssertNothingSent()
+}
+
+func TestAKeyOpensOnlyItsOwnBucket(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).PreventStrayRequests()
+	owner, stranger := client.Create(factories.User), client.Create(factories.User)
+	key := bucketKey(client, &owner)
+	other := fmt.Sprintf("/buckets/%d/other", key.ID)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+
+	unlockedBrowser(client, &owner, bucket).Get(other).AssertNotFound()
+
+	browser := unlockedBrowser(client, &stranger, bucket)
+	browser.Get(bucket).AssertNotFound()
+	browser.Get(bucket + "/files?path=cat.jpg").AssertNotFound()
+	browser.Upload(bucket+"/files", nil, webtest.File{Field: "files[0]", Name: "cat.jpg", Content: []byte("a cat")}).
+		AssertNotFound()
+	browser.Delete(bucket + "/folders?path=photos").AssertNotFound()
+	storage.AssertNothingSent()
+}
+
+func parseQuery(t *testing.T, link string) url.Values {
+	t.Helper()
+
+	u, err := url.Parse(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return u.Query()
+}

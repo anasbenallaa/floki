@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/crypt"
 
+	"app/s3"
 	"app/search"
 )
 
@@ -41,4 +42,22 @@ func (k StorageKey) SearchEntries() []search.Entry {
 	}
 
 	return []search.Entry{entry}
+}
+
+// Opens reports whether the key is for a bucket: its own, or any bucket for a key without one, which opens a whole account.
+func (k StorageKey) Opens(bucket string) bool {
+	if k.Bucket != nil {
+		return *k.Bucket == bucket
+	}
+
+	return s3.IsBucketName(bucket)
+}
+
+func (k StorageKey) Client() (*s3.Client, error) {
+	endpoint := ""
+	if k.Endpoint != nil {
+		endpoint = *k.Endpoint
+	}
+
+	return s3.New(endpoint, k.AccessKeyID.Value, k.SecretAccessKey.Value)
 }

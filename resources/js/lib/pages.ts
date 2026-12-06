@@ -147,6 +147,13 @@ export const mainSections: MainSection[] = [
                 isTopLevel: true,
             },
             {
+                label: 'Buckets',
+                href: '/buckets',
+                icon: 'database',
+                keywords: ['storage', 'files', 'folders', 'upload', 'r2', 's3', 'cloudflare', 'objects'],
+                isTopLevel: true,
+            },
+            {
                 label: 'Vault',
                 href: '/vault',
                 icon: 'key',
