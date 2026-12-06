@@ -14,14 +14,14 @@ export function PaymentCard({ quarter, year }: { quarter: Quarter; year: number 
 
     return (
         <Card heading={`To pay for Q${number}`}>
-            <dl className="flex flex-col gap-2 text-[13px] leading-5 text-neutral-600">
+            <dl className="flex flex-col gap-1.5 text-xs leading-4 text-neutral-600">
                 <Amount label="Tax (1%)" amount={tax} />
                 <Amount label="CNSS" amount={cnss} />
                 <Amount label="Declaration fee" amount={fee} />
-                <div className="flex flex-col gap-2 border-t border-neutral-200 pt-2 font-semibold text-neutral-950">
+                <div className="flex flex-col gap-1.5 border-t border-neutral-200 pt-1.5 font-semibold text-neutral-950">
                     <Amount label="Total to pay" amount={due} />
                 </div>
-                <div className="flex flex-col gap-2 border-t border-neutral-200 pt-2">
+                <div className="flex flex-col gap-1.5 border-t border-neutral-200 pt-1.5">
                     <Amount label="Revenue" amount={revenue} />
                     <Amount label="Profit" amount={profit} />
                 </div>
@@ -31,7 +31,7 @@ export function PaymentCard({ quarter, year }: { quarter: Quarter; year: number 
                     You declared {formatMoney(declaration.revenue, incomeCurrency)}, but the revenue has changed since.
                 </Banner>
             )}
-            <p className="text-[13px] leading-5 text-neutral-500">
+            <p className="text-xs leading-4 text-neutral-500">
                 {declaration
                     ? `Declared on ${formatDate(declaration.declared_on)}.`
                     : revenue > 0
@@ -39,7 +39,7 @@ export function PaymentCard({ quarter, year }: { quarter: Quarter; year: number 
                       : `Declare by ${formatDate(due_on)}, even without revenue.`}
             </p>
             {declaration && (
-                <ul className="flex flex-col gap-1.5 text-[13px] leading-5">
+                <ul className="flex flex-col gap-1 text-xs leading-4">
                     {papers.map((paper) => (
                         <li key={paper.field} className="flex items-center gap-2">
                             <Icon type="file" tone={declaration[paper.column] ? 'auto' : 'neutral'} />

@@ -72,7 +72,8 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
                             </Card>
                         )}
                     </div>
-                    <div className="flex flex-col gap-4">
+                    {/* Stays in view below the header while the months scroll, when the two sit side by side... */}
+                    <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-17">
                         <PaymentCard key={quarter.number} quarter={quarter} year={year} />
                         <RevenueLimit books={books} />
                     </div>
@@ -89,7 +90,7 @@ function RevenueLimit({ books: { quarters, revenueLimit } }: { books: Books }) {
 
     return (
         <Card heading="Yearly limit">
-            <div className="flex flex-col gap-2 text-[13px] leading-5 text-neutral-500">
+            <div className="flex flex-col gap-1.5 text-xs leading-4 text-neutral-500">
                 <p className="text-neutral-950 tabular-nums">{of}</p>
                 <ProgressBar
                     value={Math.min(revenue, revenueLimit)}
