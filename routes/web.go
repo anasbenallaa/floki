@@ -16,6 +16,7 @@ import (
 	"app/handlers/clients"
 	"app/handlers/clientstatuses"
 	"app/handlers/dashboard"
+	"app/handlers/dashboardcards"
 	"app/handlers/declarationpapers"
 	"app/handlers/declarations"
 	"app/handlers/defaultinvoicedesigns"
@@ -56,7 +57,7 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Inertia("/", "Welcome").Name("home")
+	route.Redirect("/", "/login")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
@@ -104,6 +105,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+		route.Put("/dashboard/cards", dashboardcards.Update)
+		route.Delete("/dashboard/cards", dashboardcards.Destroy)
 		route.Get("/search", searchresults.Index)
 
 		route.Get("/clients", clients.Index).Name("clients.index")

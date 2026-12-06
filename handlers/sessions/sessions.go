@@ -72,5 +72,5 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.ClearHistory(r)
 
-	return web.RedirectRoute("home")
+	return web.RedirectRoute("login")
 }

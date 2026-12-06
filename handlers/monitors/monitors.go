@@ -15,7 +15,7 @@ import (
 	"app/uptimekuma"
 )
 
-type uptime struct {
+type Uptime struct {
 	Monitors []listedMonitor `json:"monitors"`
 	// Problem says why the monitors are unknown.
 	Problem   string    `json:"problem"`
@@ -65,17 +65,18 @@ func render(r *web.Request, props inertia.Props) *web.Response {
 		return inertia.Render("uptime/Connect")
 	}
 
-	props["uptime"] = inertia.Defer(findUptime)
+	props["uptime"] = inertia.Defer(FindUptime)
 
 	return inertia.Render("uptime/Index", props)
 }
 
-func findUptime(ctx context.Context) (uptime, error) {
+// FindUptime returns the monitors of Uptime Kuma with their last hour, or the problem that kept them from being read.
+func FindUptime(ctx context.Context) (Uptime, error) {
 	monitors, err := services.From(ctx).UptimeKuma.Monitors(ctx)
 	if err != nil {
 		slog.WarnContext(ctx, "The monitors couldn't be read from Uptime Kuma.", "error", err)
 
-		return uptime{Problem: problem(err), CheckedAt: date.Now(ctx)}, nil
+		return Uptime{Problem: problem(err), CheckedAt: date.Now(ctx)}, nil
 	}
 
 	ids := make([]string, len(monitors))
@@ -85,7 +86,7 @@ func findUptime(ctx context.Context) (uptime, error) {
 
 	parts, err := findParts(ctx, recent, ids...)
 	if err != nil {
-		return uptime{}, err
+		return Uptime{}, err
 	}
 
 	listed := make([]listedMonitor, len(monitors))
@@ -96,7 +97,7 @@ func findUptime(ctx context.Context) (uptime, error) {
 		}
 	}
 
-	return uptime{Monitors: listed, CheckedAt: date.Now(ctx)}, nil
+	return Uptime{Monitors: listed, CheckedAt: date.Now(ctx)}, nil
 }
 
 func problem(err error) string {

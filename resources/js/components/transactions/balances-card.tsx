@@ -8,7 +8,7 @@ export function BalancesCard({ accounts, rates }: { accounts: Account[]; rates?:
     return (
         <Card heading="Balances">
             {accounts.length > 0 ? (
-                <AccountList accounts={accounts} rates={rates} />
+                <AccountList accounts={accounts} rates={rates} compact />
             ) : (
                 <p className="text-[13px] leading-5 text-neutral-500">
                     The banks and payment processors of the company show up here once they're in LLC settings.

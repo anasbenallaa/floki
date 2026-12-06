@@ -10,7 +10,7 @@ import { fadeBetweenPages } from '@/lib/page-transitions';
 void createInertiaApp({
     serverHead: true,
     layout: (name) => {
-        if (name === 'Welcome' || name === 'Error') return null;
+        if (name === 'Error') return null;
         if (name.startsWith('auth/')) return AuthLayout;
         if (name === 'invoices/Editor') return EditorLayout;
 

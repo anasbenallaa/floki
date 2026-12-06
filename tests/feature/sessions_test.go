@@ -66,5 +66,5 @@ func TestUsersCanLogOut(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	client.ActingAs(&user).Post("/logout", nil).AssertRedirect("/").AssertGuest()
+	client.ActingAs(&user).Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 }

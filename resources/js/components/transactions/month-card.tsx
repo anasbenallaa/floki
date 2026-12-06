@@ -2,10 +2,12 @@ import { router } from '@inertiajs/react';
 import { Badge, Button, Card, Table, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { CollapsibleMonthTable, MonthCollapseToggle } from '@/components/month-collapse';
 import { formatDate, today } from '@/lib/dates';
 import { months } from '@/lib/expenses';
 import { newDayIn } from '@/lib/income';
 import { formatMoney } from '@/lib/money';
+import { useMonthCollapsed } from '@/lib/month-collapse';
 import { firstDayOf, isLocked, lastDayOf, type Ledger, ledgerCurrency, type Transaction } from '@/lib/transactions';
 
 interface Props {
@@ -26,6 +28,10 @@ export function MonthCard({ month, year, ledger, onAdd, onEdit }: Props) {
     const entries = ledger.entries.filter(({ date }) => date.startsWith(firstDay.slice(0, 7)));
     const { profit } = ledger.months[month];
     const accountName = (id: number | null) => ledger.accounts.find((account) => account.id === id)?.name ?? '';
+    const canCollapse = entries.length > 2;
+    const [collapsed, setCollapsed] = useMonthCollapsed('llc', year, month);
+    const folded = canCollapse && collapsed;
+    const entryKey = entries.map(({ id }) => id).join(',');
 
     function toggleLock() {
         const url = `/income/llc/locked-months/${year}/${month + 1}`;
@@ -62,6 +68,9 @@ export function MonthCard({ month, year, ledger, onAdd, onEdit }: Props) {
                             {locked ? 'Unlock' : 'Lock'}
                         </Button>
                     )}
+                    {canCollapse && (
+                        <MonthCollapseToggle name={name} folded={folded} onToggle={() => setCollapsed(!collapsed)} />
+                    )}
                     {hasStarted && !locked && (
                         <Button
                             variant="tertiary"
@@ -72,65 +81,74 @@ export function MonthCard({ month, year, ledger, onAdd, onEdit }: Props) {
                     )}
                 </div>
                 {entries.length > 0 && (
-                    <Table>
-                        <Table.HeaderRow>
-                            <Table.HeaderCell listSlot="primary">Transaction</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="inline">Date</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Account</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled" format="currency">
-                                Amount
-                            </Table.HeaderCell>
-                            <Table.HeaderCell listSlot="secondary">
-                                <Text accessibilityVisibility="exclusive">Actions</Text>
-                            </Table.HeaderCell>
-                        </Table.HeaderRow>
-                        <Table.Body>
-                            {entries.map((entry) => {
-                                const { title, details } = describe(entry, ledger);
+                    <CollapsibleMonthTable
+                        name={name}
+                        itemLabel="transactions"
+                        folded={folded}
+                        canCollapse={canCollapse}
+                        entryKey={entryKey}
+                        onExpand={() => setCollapsed(false)}
+                    >
+                        <Table>
+                            <Table.HeaderRow>
+                                <Table.HeaderCell listSlot="primary">Transaction</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="inline">Date</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled">Account</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled" format="currency">
+                                    Amount
+                                </Table.HeaderCell>
+                                <Table.HeaderCell listSlot="secondary">
+                                    <Text accessibilityVisibility="exclusive">Actions</Text>
+                                </Table.HeaderCell>
+                            </Table.HeaderRow>
+                            <Table.Body>
+                                {entries.map((entry) => {
+                                    const { title, details } = describe(entry, ledger);
 
-                                return (
-                                    <Table.Row key={entry.id} onClick={locked ? undefined : () => onEdit(entry)}>
-                                        <Table.Cell>
-                                            <span className="flex items-center gap-2">
-                                                <span className="font-medium text-neutral-950">{title}</span>
-                                                {entry.is_draft && <Badge tone="attention">Draft</Badge>}
-                                            </span>
-                                            {/* Without a width of its own, it doesn't make the table wider than the card... */}
-                                            {details && (
-                                                <span
-                                                    title={details}
-                                                    className="block w-0 min-w-full truncate font-normal text-neutral-500"
-                                                >
-                                                    {details}
+                                    return (
+                                        <Table.Row key={entry.id} onClick={locked ? undefined : () => onEdit(entry)}>
+                                            <Table.Cell>
+                                                <span className="flex items-center gap-2">
+                                                    <span className="font-medium text-neutral-950">{title}</span>
+                                                    {entry.is_draft && <Badge tone="attention">Draft</Badge>}
                                                 </span>
-                                            )}
-                                        </Table.Cell>
-                                        <Table.Cell>{formatDate(entry.date)}</Table.Cell>
-                                        <Table.Cell>
-                                            {entry.type === 'transfer'
-                                                ? `${accountName(entry.account_id)} → ${accountName(entry.to_account_id)}`
-                                                : accountName(entry.account_id) || 'Paid by you'}
-                                        </Table.Cell>
-                                        <Table.Cell>
-                                            <Amount entry={entry} ledger={ledger} />
-                                        </Table.Cell>
-                                        <Table.Cell>
-                                            {/* A click on it reaches the row... */}
-                                            {!locked && (
-                                                <div className="flex justify-end">
-                                                    <Button
-                                                        variant="tertiary"
-                                                        icon="edit"
-                                                        accessibilityLabel={`Edit ${title} of ${formatDate(entry.date)}`}
-                                                    />
-                                                </div>
-                                            )}
-                                        </Table.Cell>
-                                    </Table.Row>
-                                );
-                            })}
-                        </Table.Body>
-                    </Table>
+                                                {/* Without a width of its own, it doesn't make the table wider than the card... */}
+                                                {details && (
+                                                    <span
+                                                        title={details}
+                                                        className="block w-0 min-w-full truncate font-normal text-neutral-500"
+                                                    >
+                                                        {details}
+                                                    </span>
+                                                )}
+                                            </Table.Cell>
+                                            <Table.Cell>{formatDate(entry.date)}</Table.Cell>
+                                            <Table.Cell>
+                                                {entry.type === 'transfer'
+                                                    ? `${accountName(entry.account_id)} → ${accountName(entry.to_account_id)}`
+                                                    : accountName(entry.account_id) || 'Paid by you'}
+                                            </Table.Cell>
+                                            <Table.Cell>
+                                                <Amount entry={entry} ledger={ledger} />
+                                            </Table.Cell>
+                                            <Table.Cell>
+                                                {/* A click on it reaches the row... */}
+                                                {!locked && (
+                                                    <div className="flex justify-end">
+                                                        <Button
+                                                            variant="tertiary"
+                                                            icon="edit"
+                                                            accessibilityLabel={`Edit ${title} of ${formatDate(entry.date)}`}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </Table.Cell>
+                                        </Table.Row>
+                                    );
+                                })}
+                            </Table.Body>
+                        </Table>
+                    </CollapsibleMonthTable>
                 )}
             </div>
         </Card>
