@@ -27,7 +27,6 @@ export interface Loan {
 export const loanLabels = {
     lent: {
         list: 'Credits (lent)',
-        shortList: 'Credits',
         item: 'credit',
         name: 'Lent to',
         date: 'Lent on',
@@ -37,7 +36,6 @@ export const loanLabels = {
     },
     borrowed: {
         list: 'My debts (borrowed)',
-        shortList: 'My debts',
         item: 'debt',
         name: 'Borrowed from',
         date: 'Borrowed on',

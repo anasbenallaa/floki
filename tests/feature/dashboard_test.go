@@ -142,7 +142,6 @@ func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
 		}).
 		AssertProp("expenses.lines.0.name", "Rent").
 		AssertProp("expenses.lines.1.amounts.0", 50000).
-		AssertProp("expenses.loans", make([]int64, 12)).
 		AssertProp("expenses.before", map[string]any{"months": monthly(100000), "soFar": 500000}).
 		AssertProp("ledger.revenue", []int64{0, 100000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}).
 		AssertProp("ledger.expenses", []int64{0, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}).

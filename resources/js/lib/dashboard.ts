@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import type { IconType } from '@xco-agency/corex-ui';
 
-import { type Line, totals } from '@/lib/expenses';
+import type { Line } from '@/lib/expenses';
 import { sum } from '@/lib/money';
 import type { Uptime } from '@/lib/uptime';
 
@@ -64,8 +64,6 @@ export interface Income {
 /** The self-employed expenses of this year, in cents of a dirham. */
 export interface Expenses {
     lines: Line[];
-    /** What lending and borrowing add to every month. */
-    loans: Months;
     before: YearBefore | null;
 }
 
@@ -95,11 +93,6 @@ export interface DashboardData {
 }
 
 const dataProps: (keyof DashboardData)[] = ['income', 'expenses', 'ledger', 'uptime', 'logins'];
-
-/** What the expenses come to in every month, with the loans. */
-export function expenseTotals({ lines, loans }: Expenses) {
-    return totals([...lines, { amounts: loans }]);
-}
 
 /** The months that have started, which are all of them in the past. */
 export function startedMonths(amounts: Months, today: Date) {

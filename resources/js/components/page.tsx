@@ -29,10 +29,6 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
     heading: string;
     /** Beside the heading, like a badge with the status. */
     accessory?: ReactNode;
-    /** In the middle of the header, between the heading and the actions, like the numbers of the page. The header grows with it. */
-    center?: ReactNode;
-    /** Before the actions, like the year that the page shows. */
-    controls?: ReactNode;
     /** What the page can show, to choose from beside the heading. */
     views?: PageView[];
     primaryAction?: PageAction;
@@ -42,26 +38,14 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
 }
 
 /** A page with a header that stays at the top, unlike the one of Corex, which only shows the heading after scrolling. */
-export function Page({
-    heading,
-    accessory,
-    center,
-    controls,
-    views = [],
-    primaryAction,
-    secondaryActions = [],
-    backTo,
-    ...page
-}: Props) {
+export function Page({ heading, accessory, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
     const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed);
 
     return (
         <>
-            <header
-                className={`sticky top-0 z-400 flex items-center gap-4 border-b border-transparent scrolled-border bg-white px-4 text-[13px] tracking-[-0.01em] text-neutral-950 ${center ? '@container min-h-13' : 'h-13'}`}
-            >
+            <header className="sticky top-0 z-400 flex h-13 items-center gap-4 border-b border-transparent scrolled-border bg-white px-4 text-[13px] tracking-[-0.01em] text-neutral-950">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                     {parent && <BackButton {...parent} />}
                     <div className="flex min-w-0 items-center gap-2">
@@ -71,10 +55,7 @@ export function Page({
                     </div>
                     <Views views={views} path={path} />
                 </div>
-                {center}
-                {/* As wide as the heading's side, so the middle is in the middle... */}
-                <div className={`flex shrink-0 items-center gap-1.5 ${center ? 'flex-1 justify-end' : ''}`}>
-                    {controls}
+                <div className="flex shrink-0 items-center gap-1.5">
                     {secondaryActions.length > 0 && (
                         <>
                             <div className="flex gap-1.5 max-md:hidden">

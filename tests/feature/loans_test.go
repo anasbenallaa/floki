@@ -152,7 +152,7 @@ func TestLoansOfOthersCantBeOpened(t *testing.T) {
 }
 
 func TestExpensesDontCountLoans(t *testing.T) {
-	client := tests.New(t)
+	client := tests.New(t, withoutUptimeKuma())
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
@@ -171,6 +171,11 @@ func TestExpensesDontCountLoans(t *testing.T) {
 	browser.Get("/expenses/self-employed/2026").AssertPropMissing("loans")
 	browser.Get("/expenses/self-employed/2027").AssertPropMissing("loans")
 	browser.Get("/expenses/llc/2026").AssertPropMissing("loans")
+	browser.Get("/dashboard").
+		LoadDeferredProps().
+		AssertProp("expenses.lines", []any{}).
+		AssertProp("expenses.before", nil).
+		AssertPropMissing("expenses.loans")
 }
 
 func TestSearchFindsLoans(t *testing.T) {

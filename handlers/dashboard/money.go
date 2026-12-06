@@ -46,10 +46,8 @@ type clientRevenue struct {
 
 // expenses are the self-employed ones of this year, in cents of a dirham.
 type expenses struct {
-	Lines []models.ExpenseLine `json:"lines"`
-	// Loans is what lending and borrowing add to every month.
-	Loans  months      `json:"loans"`
-	Before *yearBefore `json:"before"`
+	Lines  []models.ExpenseLine `json:"lines"`
+	Before *yearBefore          `json:"before"`
 }
 
 // ledger is the LLC's year, in cents of a dollar.
@@ -147,19 +145,7 @@ func findExpenses(ctx context.Context) (expenses, error) {
 		}
 	}
 
-	if summary.Loans, err = loansIn(ctx, today.Year); err != nil {
-		return expenses{}, err
-	}
-
-	loansBefore, err := loansIn(ctx, today.Year-1)
-	if err != nil {
-		return expenses{}, err
-	}
-
-	if hadSheet || loansBefore != (months{}) {
-		for i, amount := range loansBefore {
-			before[i] += amount
-		}
+	if hadSheet {
 		summary.Before = &yearBefore{Months: before, SoFar: before.until(month)}
 	}
 
@@ -206,22 +192,4 @@ func findLedger(ctx context.Context) (ledger, error) {
 	}
 
 	return summary, nil
-}
-
-// loansIn adds up what lending and borrowing cost in every month.
-func loansIn(ctx context.Context, year int) (months, error) {
-	var total months
-
-	byType, err := actions.LoanExpenses(ctx, year)
-	if err != nil {
-		return total, err
-	}
-
-	for _, amounts := range byType {
-		for i, amount := range amounts {
-			total[i] += amount
-		}
-	}
-
-	return total, nil
 }

@@ -56,27 +56,6 @@ func (l Loan) Paid() int64 {
 	return paid
 }
 
-// ExpensesIn has what the loan adds to the expenses of every month in a year, and needs the payments to be loaded.
-// Lending costs money until it's paid back, while borrowing brings in money that paying back costs.
-func (l Loan) ExpensesIn(year int) []int64 {
-	months := make([]int64, 12)
-	add := func(day date.Date, amount int64) {
-		if l.Type == Borrowed {
-			amount = -amount
-		}
-		if day.Year == year {
-			months[day.Month-1] += amount
-		}
-	}
-
-	add(l.Date, l.Amount)
-	for _, payment := range l.Payments {
-		add(payment.Date, -payment.Amount)
-	}
-
-	return months
-}
-
 func (l Loan) SearchEntries() []search.Entry {
 	return []search.Entry{{
 		Label:    l.Name,

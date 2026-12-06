@@ -6,7 +6,6 @@ import { RankedBars } from '@/components/dashboard/ranked-bars';
 import { StatChart } from '@/components/stats/stat-chart';
 import {
     type Expenses,
-    expenseTotals,
     type Income,
     largestFirst,
     type Ledger,
@@ -150,7 +149,7 @@ export const CashFlowCard = memo(function CashFlowCard(props: { income?: Income;
     }
 
     const revenue = startedMonths(income.months, now);
-    const spent = startedMonths(expenseTotals(expenses), now);
+    const spent = startedMonths(totals(expenses.lines), now);
 
     return (
         <CardFrame id="cashflow" description={description}>
@@ -185,9 +184,8 @@ export const ExpensesCard = memo(function ExpensesCard({ expenses }: { expenses?
     const series = [
         { name: 'Fixed', color: 'bg-[#6a4ce2]', amounts: ofType('fixed') },
         { name: 'Variable', color: expenseColor, amounts: ofType('variable') },
-        { name: 'Loans', color: 'bg-[#00b894]', amounts: expenses.loans },
-    ].filter(({ name, amounts }) => name !== 'Loans' || hasAmounts(amounts));
-    const total = expenseTotals(expenses);
+    ];
+    const total = totals(expenses.lines);
 
     if (!hasAmounts(total)) {
         return (
@@ -229,7 +227,7 @@ export const SpendingCard = memo(function SpendingCard({ expenses }: { expenses?
     }
 
     const parts = largestFirst(
-        [...expenses.lines, { name: 'Loans', amounts: expenses.loans }].map(({ name, amounts }) => ({
+        expenses.lines.map(({ name, amounts }) => ({
             name,
             amount: sum(startedMonths(amounts, now)),
         })),
