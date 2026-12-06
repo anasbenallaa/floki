@@ -76,11 +76,12 @@ export const OverviewCard = memo(function OverviewCard(props: {
 }) {
     const { now, year } = thisYear();
     const { income, expenses, ledger } = props;
+    const description = `Self-employed and LLC, ${year} so far`;
 
     if (!income || !expenses || !ledger) {
         return (
-            <CardFrame id="overview" description={`Self-employed and LLC, ${year} so far`}>
-                <div aria-hidden className="h-12 animate-pulse rounded-lg bg-neutral-100" />
+            <CardFrame id="overview" description={description} plain>
+                <div aria-hidden className="mx-auto h-12 max-w-xl animate-pulse rounded-lg bg-neutral-100" />
             </CardFrame>
         );
     }
@@ -96,47 +97,52 @@ export const OverviewCard = memo(function OverviewCard(props: {
             : null;
 
     return (
-        <CardFrame id="overview" description={`Self-employed and LLC, ${year} so far`}>
-            <YearStats
-                stats={[
-                    {
-                        label: 'Revenue',
-                        heading: 'Revenue by month',
-                        description: 'All that clients paid you as self-employed',
-                        times,
-                        amounts: startedMonths(income.months, now),
-                        before: toBefore(income.before),
-                    },
-                    {
-                        label: 'Expenses',
-                        heading: 'Expenses by month',
-                        description: 'The lines of your expenses, with what loans add',
-                        isNeutral: true,
-                        times,
-                        amounts: startedMonths(spent, now),
-                        before: toBefore(expenses.before),
-                    },
-                    {
-                        label: 'Left over',
-                        heading: 'Left over by month',
-                        description: 'What the expenses leave of the revenue',
-                        times,
-                        amounts: startedMonths(leftOver, now),
-                        before: leftOverBefore,
-                    },
-                    {
-                        label: 'LLC profit',
-                        heading: 'LLC profit by month',
-                        description: "In dirhams, at the rate of each transaction's day",
-                        times,
-                        amounts: startedMonths(ledger.profitMAD, now),
-                        before: toBefore(ledger.beforeMAD),
-                    },
-                ]}
-                year={year}
-                isCurrent
-                currency={incomeCurrency}
-            />
+        <CardFrame id="overview" description={description} plain>
+            {/* As wide as the numbers, in the center... */}
+            <div className="flex justify-center">
+                <div className="@max-4xl:w-full">
+                    <YearStats
+                        stats={[
+                            {
+                                label: 'Revenue',
+                                heading: 'Revenue by month',
+                                description: 'All that clients paid you as self-employed',
+                                times,
+                                amounts: startedMonths(income.months, now),
+                                before: toBefore(income.before),
+                            },
+                            {
+                                label: 'Expenses',
+                                heading: 'Expenses by month',
+                                description: 'The lines of your expenses, with what loans add',
+                                isNeutral: true,
+                                times,
+                                amounts: startedMonths(spent, now),
+                                before: toBefore(expenses.before),
+                            },
+                            {
+                                label: 'Left over',
+                                heading: 'Left over by month',
+                                description: 'What the expenses leave of the revenue',
+                                times,
+                                amounts: startedMonths(leftOver, now),
+                                before: leftOverBefore,
+                            },
+                            {
+                                label: 'LLC profit',
+                                heading: 'LLC profit by month',
+                                description: "In dirhams, at the rate of each transaction's day",
+                                times,
+                                amounts: startedMonths(ledger.profitMAD, now),
+                                before: toBefore(ledger.beforeMAD),
+                            },
+                        ]}
+                        year={year}
+                        isCurrent
+                        currency={incomeCurrency}
+                    />
+                </div>
+            </div>
         </CardFrame>
     );
 });
