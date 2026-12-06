@@ -41,7 +41,10 @@ func organizations(kind models.OrganizationType) func(context.Context) ([]models
 }
 
 func documents(ctx context.Context) ([]models.Document, error) {
-	return model.Related[models.Document](models.CurrentUser(ctx), "documents").Latest("id").Get(ctx)
+	return model.Related[models.Document](models.CurrentUser(ctx), "documents").
+		With("organization").
+		Latest("id").
+		Get(ctx)
 }
 
 func accounts(ctx context.Context) ([]models.Account, error) {

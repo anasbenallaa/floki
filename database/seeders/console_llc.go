@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -97,6 +98,10 @@ func consoleLLCSeeder(ctx context.Context) error {
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := fillInConsoleCompany(ctx, &organization); err != nil {
+			return err
+		}
+
 		clients, err := saveConsoleClients(ctx, income)
 		if err != nil {
 			return err
@@ -390,4 +395,22 @@ func deref[T any](value *T) (zero T) {
 	}
 
 	return *value
+}
+
+// fillInConsoleCompany sets when the company was formed and its ID in Wyoming, when the settings don't have them yet,
+// so the filings have their deadlines.
+func fillInConsoleCompany(ctx context.Context, organization *models.Organization) error {
+	values := db.Values{}
+	if organization.FormedOn == nil {
+		values["formed_on"] = date.Date{Year: 2026, Month: time.September, Day: 16}
+	}
+	if organization.WyomingFilingID == nil {
+		values["wyoming_filing_id"] = "2026-002082558"
+	}
+
+	if len(values) == 0 {
+		return nil
+	}
+
+	return model.Update(ctx, organization, values)
 }

@@ -206,10 +206,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/llc", llc.Edit).Name("llc.edit")
 		route.Patch("/settings/llc", llc.Update).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("organization-update"))
-		route.Post("/settings/llc/documents", documents.Store).
+		route.Post("/settings/{organization}/documents", documents.Store).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("document-upload"))
-		route.Get("/settings/llc/documents/{document}", documents.Show).Name("documents.show")
-		route.Delete("/settings/llc/documents/{document}", documents.Destroy)
+		route.Get("/settings/{organization}/documents/{document}", documents.Show).Name("documents.show")
+		route.Delete("/settings/{organization}/documents/{document}", documents.Destroy)
 		route.Post("/settings/llc/accounts", accounts.Store)
 		route.Patch("/settings/llc/accounts/{account}", accounts.Update)
 		route.Delete("/settings/llc/accounts/{account}", accounts.Destroy)

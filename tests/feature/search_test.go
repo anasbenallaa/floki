@@ -102,6 +102,14 @@ func TestSearchFindsDocuments(t *testing.T) {
 	browser.GetJSON("/search?q=tax").
 		AssertJSONPath("2.entries.0.url", fmt.Sprintf("/settings/llc/documents/%d", document.ID)).
 		AssertJSONPath("2.entries.0.isFile", true)
+
+	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	attestation := client.Create(factories.Document.For("organization", &selfEmployed), func(d *models.Document) {
+		d.Type, d.Title = models.AEAttestation, "AE 2026"
+	})
+	browser.GetJSON("/search?q=AE+2026").
+		AssertJSONPath("2.entries.0.url", fmt.Sprintf("/settings/self-employed/documents/%d", attestation.ID)).
+		AssertJSONPath("2.entries.0.detail", "Attestation auto-entrepreneur (AE)")
 }
 
 func TestSearchFindsLoginsWithoutTheirSecrets(t *testing.T) {

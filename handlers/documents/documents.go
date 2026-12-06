@@ -3,7 +3,9 @@ package documents
 import (
 	"cmp"
 	"mime"
+	"net/http"
 	"path"
+	"slices"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -23,13 +25,15 @@ type NewDocument struct {
 	File  *web.Upload         `json:"file"`
 }
 
-func (f *NewDocument) Rules() validation.Rules {
+func (f *NewDocument) Rules(r *web.Request) (validation.Rules, error) {
+	kind := models.OrganizationType(r.PathValue("organization"))
+
 	return validation.For(f,
-		rule.Field(&f.Type, rule.Required, rule.In(models.DocumentTypes...)),
+		rule.Field(&f.Type, rule.Required, rule.In(models.DocumentTypesOf(kind)...)),
 		rule.Field(&f.Year, rule.Between(1900, 2100)),
 		rule.Field(&f.Title, rule.Max(255)),
 		rule.Field(&f.File, rule.Required, rule.Mimes("pdf", "jpg", "png", "webp"), rule.Max(10240)),
-	)
+	), nil
 }
 
 func Show(r *web.Request) *web.Response {
@@ -47,12 +51,17 @@ func Show(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
+	kind, err := kindOf(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	form, err := r.Validate[NewDocument]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	organization, err := actions.FindOrganization(r, models.LLC)
+	organization, err := actions.FindOrganization(r, kind)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -74,7 +83,7 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Document added")
 
-	return web.RedirectRoute("llc.edit")
+	return web.Redirect("/settings/" + string(kind))
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -93,14 +102,35 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Document deleted")
 
-	return web.RedirectRoute("llc.edit")
+	return web.Redirect("/settings/" + string(document.Organization.Type))
 }
 
 func find(r *web.Request) (models.Document, error) {
-	organization, err := actions.FindOrganization(r, models.LLC)
+	kind, err := kindOf(r)
 	if err != nil {
 		return models.Document{}, err
 	}
 
-	return model.Related[models.Document](&organization, "documents").FromRoute(r, "document")
+	organization, err := actions.FindOrganization(r, kind)
+	if err != nil {
+		return models.Document{}, err
+	}
+
+	document, err := model.Related[models.Document](&organization, "documents").FromRoute(r, "document")
+	if err != nil {
+		return document, err
+	}
+
+	document.Organization = &organization
+
+	return document, nil
+}
+
+func kindOf(r *web.Request) (models.OrganizationType, error) {
+	kind := models.OrganizationType(r.PathValue("organization"))
+	if !slices.Contains(models.OrganizationTypes, kind) {
+		return kind, web.Errorf(http.StatusNotFound, "There's no such organization.")
+	}
+
+	return kind, nil
 }

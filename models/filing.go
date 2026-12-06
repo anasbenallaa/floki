@@ -28,6 +28,14 @@ func (d Deadline) Label() string {
 	}
 }
 
+// ReminderDays is how many days before a deadline the reminders start. They come every day until it's filed.
+const ReminderDays = 7
+
+// Reminds is true for the deadlines of the government, as the user is reminded until they are filed.
+func (d Deadline) Reminds() bool {
+	return d == Form5472Deadline || d == AnnualReportDeadline
+}
+
 // FirstYear returns the first year of the deadline, or false while the settings don't say when it starts.
 func (d Deadline) FirstYear(organization Organization) (int, bool) {
 	switch {
@@ -140,4 +148,25 @@ func NextFilings(organization Organization, filings []Filing) []NextFiling {
 	}
 
 	return next
+}
+
+// FindNextFiling is the next filing of a deadline, if the settings say when it starts.
+func FindNextFiling(next []NextFiling, deadline Deadline) (NextFiling, bool) {
+	for _, filing := range next {
+		if filing.Deadline == deadline {
+			return filing, true
+		}
+	}
+
+	return NextFiling{}, false
+}
+
+// DaysLeft is the number of days from today to the due day, which is below zero when it's late.
+func (n NextFiling) DaysLeft(today date.Date) int {
+	return today.DaysUntil(n.DueOn)
+}
+
+// RemindsOn is true on every day from a week before the due day, and after it, until the filing is marked as filed.
+func (n NextFiling) RemindsOn(today date.Date) bool {
+	return n.Deadline.Reminds() && n.DaysLeft(today) <= ReminderDays
 }

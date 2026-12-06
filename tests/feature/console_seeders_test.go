@@ -371,3 +371,21 @@ func TestSeedingAddsALoanAndAPaymentThatWereDeleted(t *testing.T) {
 	client.AssertDatabaseHas("loans", db.Values{"name": "Sara", "amount": 20000})
 	client.AssertDatabaseHas("loan_payments", db.Values{"note": "Transfer", "amount": 50000})
 }
+
+func TestSeedingTheLLCFillsInWhenTheCompanyWasFormedAndItsIDInWyomingWithoutChangingTheOnesThatThereAre(t *testing.T) {
+	client := tests.New(t, seedUser, consoleData)
+	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
+
+	client.Seed("console-llc")
+	client.Seed("console-llc")
+	client.AssertDatabaseHas("organizations", db.Values{
+		"user_id": user.ID, "type": "llc", "formed_on": "2026-09-16", "wyoming_filing_id": "2026-002082558",
+	})
+
+	if _, err := db.Table("organizations").Update(client.Context(), db.Values{"formed_on": "2026-10-01", "wyoming_filing_id": "mine"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Seed("console-llc")
+	client.AssertDatabaseHas("organizations", db.Values{"user_id": user.ID, "formed_on": "2026-10-01", "wyoming_filing_id": "mine"})
+}
