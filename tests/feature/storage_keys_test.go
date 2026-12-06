@@ -34,10 +34,11 @@ func TestUsersCanSaveAStorageKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if key.UserID != user.ID || key.AccessKeyID != "key-id" || key.SecretAccessKey.Value != "top-secret" ||
+	if key.UserID != user.ID || key.AccessKeyID.Value != "key-id" || key.SecretAccessKey.Value != "top-secret" ||
 		key.Notes.Value != "Read and write" {
 		t.Errorf("the storage key wasn't saved as it was entered: %+v", key)
 	}
+	client.AssertDatabaseMissing("storage_keys", db.Values{"access_key_id": "key-id"})
 	client.AssertDatabaseMissing("storage_keys", db.Values{"secret_access_key": "top-secret"})
 	client.AssertDatabaseMissing("storage_keys", db.Values{"notes": "Read and write"})
 
@@ -76,7 +77,7 @@ func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 	user := client.Create(factories.User)
 	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
 		k.Name = "Backups"
-		k.AccessKeyID = "key-id"
+		k.AccessKeyID = crypt.NewEncrypted("key-id")
 		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
 		k.Notes = new(crypt.NewEncrypted("Read and write"))
 	})
@@ -127,7 +128,7 @@ func TestUsersCanChangeAndDeleteAStorageKey(t *testing.T) {
 	if err := model.Refresh(client.Context(), &key); err != nil {
 		t.Fatal(err)
 	}
-	if key.Name != "Media" || key.Endpoint != nil || key.Bucket != nil || key.AccessKeyID != "new-id" ||
+	if key.Name != "Media" || key.Endpoint != nil || key.Bucket != nil || key.AccessKeyID.Value != "new-id" ||
 		key.SecretAccessKey.Value != "new-secret" || key.Notes != nil {
 		t.Errorf("the storage key wasn't changed: %+v", key)
 	}

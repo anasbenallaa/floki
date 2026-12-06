@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { AlertsButton } from '@/components/alerts-button';
 import { AppLogo } from '@/components/app-logo';
+import { SidebarGroup } from '@/components/sidebar-group';
 import { SidebarLink } from '@/components/sidebar-link';
 import { SidebarTooltip } from '@/components/sidebar-tooltip';
 import { UserAvatar } from '@/components/user-avatar';
@@ -108,16 +109,31 @@ export function AppSidebar({ inSettings, makesRoom, onSearch }: Props) {
                             </>
                         )}
                         <div className="flex flex-col gap-px">
-                            {pages.map(({ label, href, icon }) => (
-                                <SidebarTooltip key={href} label={label} disabled={!collapsed}>
-                                    <SidebarLink
-                                        label={label}
-                                        href={href}
-                                        icon={icon}
-                                        active={path === href || path.startsWith(`${href}/`)}
-                                    />
-                                </SidebarTooltip>
-                            ))}
+                            {pages.map((page) => {
+                                const { label, href, icon, children } = page;
+
+                                if (children?.length) {
+                                    return (
+                                        <SidebarGroup
+                                            key={href}
+                                            page={{ ...page, children }}
+                                            path={path}
+                                            collapsed={collapsed}
+                                        />
+                                    );
+                                }
+
+                                return (
+                                    <SidebarTooltip key={href} label={label} disabled={!collapsed}>
+                                        <SidebarLink
+                                            label={label}
+                                            href={href}
+                                            icon={icon}
+                                            active={path === href || path.startsWith(`${href}/`)}
+                                        />
+                                    </SidebarTooltip>
+                                );
+                            })}
                         </div>
                     </section>
                 ))}

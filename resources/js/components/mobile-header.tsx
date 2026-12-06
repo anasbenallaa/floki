@@ -4,7 +4,7 @@ import { Button, InlineStack, Menu } from '@xco-agency/corex-ui';
 import { AlertsButton } from '@/components/alerts-button';
 import { AppLogo } from '@/components/app-logo';
 import { logOut } from '@/lib/log-out';
-import { mainPages, settingsPages } from '@/lib/pages';
+import { navLinks, settingsPages } from '@/lib/pages';
 
 export function MobileHeader({ onSearch }: { onSearch: () => void }) {
     const { name } = usePage().props;
@@ -20,7 +20,7 @@ export function MobileHeader({ onSearch }: { onSearch: () => void }) {
                 <Button variant="tertiary" icon="menu" accessibilityLabel="Open menu" commandFor="mobile-menu" />
             </InlineStack>
             <Menu id="mobile-menu" accessibilityLabel="Menu">
-                {[...mainPages, ...settingsPages].map(({ label, href, icon }) => (
+                {[...navLinks, ...settingsPages].map(({ label, href, icon }) => (
                     <Button key={href} href={href} icon={icon}>
                         {label}
                     </Button>

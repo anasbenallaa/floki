@@ -5,7 +5,6 @@ import { AddLogin } from '@/components/add-login';
 import { Page } from '@/components/page';
 import { WebsiteIcon } from '@/components/website-icon';
 import { hasWords } from '@/lib/search';
-import { vaultViews } from '@/lib/vault';
 
 interface Login {
     id: number;
@@ -20,8 +19,7 @@ export default function Vault({ logins }: { logins: Login[] }) {
 
     return (
         <Page
-            heading="Vault"
-            views={vaultViews}
+            heading="Logins"
             inlineSize="small"
             primaryAction={{ label: 'New login', phoneIcon: 'plus', onClick: () => setAdding(true) }}
         >

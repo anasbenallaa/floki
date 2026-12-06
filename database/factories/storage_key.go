@@ -12,7 +12,7 @@ var StorageKey = factory.New(func(fake *factory.Faker) models.StorageKey {
 		Name:            fake.Company(),
 		Endpoint:        new("https://" + fake.Slug() + ".r2.cloudflarestorage.com"),
 		Bucket:          new(fake.Slug()),
-		AccessKeyID:     fake.UUID(),
+		AccessKeyID:     crypt.NewEncrypted(fake.UUID()),
 		SecretAccessKey: crypt.NewEncrypted(fake.UUID()),
 	}
 })
