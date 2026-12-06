@@ -28,7 +28,7 @@ var sources = []search.Source{
 	search.In("Expenses", expenseSheets),
 	search.In("Loans", loans),
 	search.In("Electricity", electricityStatements),
-	search.In("Vault", logins),
+	search.In("Vault", vault),
 	search.In("Uptime", monitors),
 }
 
@@ -105,12 +105,33 @@ func electricityStatements(ctx context.Context) ([]models.ElectricityStatement, 
 		Get[models.ElectricityStatement](ctx)
 }
 
-// logins leaves out the passwords and notes, which only the unlocked vault may read.
-func logins(ctx context.Context) ([]models.Login, error) {
-	return model.Related[models.Login](models.CurrentUser(ctx), "logins").
+// vault leaves out the passwords, secrets and notes, which only the unlocked vault may read.
+func vault(ctx context.Context) ([]search.Searchable, error) {
+	logins, err := model.Related[models.Login](models.CurrentUser(ctx), "logins").
 		OrderByRaw("websites->>0").OrderBy("id").
 		Select("id", "websites", "username").
 		Get[models.Login](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	keys, err := model.Related[models.StorageKey](models.CurrentUser(ctx), "storage_keys").
+		OrderByRaw("lower(name)").OrderBy("id").
+		Select("id", "name", "endpoint", "bucket").
+		Get[models.StorageKey](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	records := make([]search.Searchable, 0, len(logins)+len(keys))
+	for _, login := range logins {
+		records = append(records, login)
+	}
+	for _, key := range keys {
+		records = append(records, key)
+	}
+
+	return records, nil
 }
 
 // monitors remembers them for a while, as the search asks again with almost every letter.

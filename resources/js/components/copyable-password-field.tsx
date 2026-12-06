@@ -3,7 +3,11 @@ import { type ComponentProps, useLayoutEffect, useRef, useState } from 'react';
 
 import { CopyButton } from '@/components/copy-button';
 
-type Props = ComponentProps<typeof PasswordField> & { value: string };
+type Props = ComponentProps<typeof PasswordField> & {
+    value: string;
+    /** What the copy button says it copies. */
+    copyName?: string;
+};
 
 interface Spot {
     top: number;
@@ -15,7 +19,7 @@ interface Spot {
  * A password field with a button inside, beside the one that shows the password. Corex doesn't make room for
  * one, so it lies over the field, where the field says that its input and its own button are...
  */
-export function CopyablePasswordField(props: Props) {
+export function CopyablePasswordField({ copyName = 'password', ...props }: Props) {
     const wrapper = useRef<HTMLDivElement>(null);
     const field = useRef<HTMLElement>(null);
     const [spot, setSpot] = useState<Spot>();
@@ -53,7 +57,7 @@ export function CopyablePasswordField(props: Props) {
                     style={{ top: spot.top, height: spot.height, right: spot.right }}
                     className="absolute flex items-center"
                 >
-                    <CopyButton name="password" value={props.value} />
+                    <CopyButton name={copyName} value={props.value} />
                 </div>
             )}
         </div>

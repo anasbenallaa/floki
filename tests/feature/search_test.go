@@ -129,6 +129,35 @@ func TestSearchFindsLoginsWithoutTheirSecrets(t *testing.T) {
 		AssertDontSee("staple")
 }
 
+func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+		k.Name = "Backups"
+		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
+		k.Bucket = new("floki-backups")
+		k.AccessKeyID = "key-id"
+		k.SecretAccessKey = crypt.NewEncrypted("correct-horse")
+		k.Notes = new(crypt.NewEncrypted("battery-staple"))
+	})
+	client.Create(factories.StorageKey.For("user", factories.User), func(k *models.StorageKey) {
+		k.Name = "Backups"
+	})
+	browser := client.ActingAs(&user)
+
+	assertFinds(t, browser, "backups", "Vault: Backups, floki-backups")
+	assertFinds(t, browser, "r2 access key", "Vault: Backups, floki-backups")
+	assertFinds(t, browser, "key-id")
+	assertFinds(t, browser, "horse")
+	assertFinds(t, browser, "staple")
+
+	browser.GetJSON("/search?q=backups").
+		AssertJSONPath("12.entries.0.url", fmt.Sprintf("/vault/storage-keys/%d", key.ID)).
+		AssertDontSee("key-id").
+		AssertDontSee("horse").
+		AssertDontSee("staple")
+}
+
 func TestSearchFindsMonitors(t *testing.T) {
 	client := tests.New(t, withUptimeKuma())
 	kuma := httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge

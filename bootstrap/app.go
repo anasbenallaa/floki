@@ -48,8 +48,8 @@ func Options() laravel.Options {
 			})
 		},
 		Errors: web.Errors{
-			// Notes in the vault are encrypted, so the session shouldn't keep a readable copy...
-			DontFlash: []string{"notes"},
+			// Notes and secrets in the vault are encrypted, so the session shouldn't keep a readable copy...
+			DontFlash: []string{"notes", "secret_access_key"},
 		},
 		Views: resources.Views,
 		Head: head.Config{

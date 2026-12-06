@@ -131,7 +131,12 @@ export const mainSections: MainSection[] = [
                 keywords: ['server', 'status', 'monitors', 'websites', 'up', 'down', 'kuma'],
                 isTopLevel: true,
             },
-            { label: 'Vault', href: '/vault', icon: 'key', keywords: ['logins', 'passwords', 'websites'] },
+            {
+                label: 'Vault',
+                href: '/vault',
+                icon: 'key',
+                keywords: ['logins', 'passwords', 'websites', 'storage', 'keys', 'secrets', 'r2', 's3'],
+            },
         ],
     },
 ];

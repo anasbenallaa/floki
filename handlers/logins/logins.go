@@ -86,15 +86,7 @@ func Show(r *web.Request) *web.Response {
 	head.Merge(r, head.Head{Title: login.Websites.V[0]})
 
 	if !vaultunlocks.IsUnlocked(r) {
-		hasPasskey, err := model.Related[models.Passkey](models.CurrentUser(r), "passkeys").Exists(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-
-		return inertia.Render("vault/Locked", inertia.Props{
-			"website":    login.Websites.V[0],
-			"hasPasskey": hasPasskey,
-		})
+		return vaultunlocks.Locked(r, login.Websites.V[0])
 	}
 
 	opened := openedLogin{Login: login, Password: login.Password.Value}

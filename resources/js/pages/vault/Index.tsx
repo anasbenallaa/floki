@@ -5,6 +5,7 @@ import { AddLogin } from '@/components/add-login';
 import { Page } from '@/components/page';
 import { WebsiteIcon } from '@/components/website-icon';
 import { hasWords } from '@/lib/search';
+import { vaultViews } from '@/lib/vault';
 
 interface Login {
     id: number;
@@ -18,7 +19,12 @@ export default function Vault({ logins }: { logins: Login[] }) {
     const found = logins.filter(({ websites, username }) => hasWords(search, [...websites, username]));
 
     return (
-        <Page heading="Vault" inlineSize="small" primaryAction={{ label: 'New login', onClick: () => setAdding(true) }}>
+        <Page
+            heading="Vault"
+            views={vaultViews}
+            inlineSize="small"
+            primaryAction={{ label: 'New login', phoneIcon: 'plus', onClick: () => setAdding(true) }}
+        >
             {logins.length === 0 ? (
                 <Card>
                     <EmptyState heading="No logins yet">

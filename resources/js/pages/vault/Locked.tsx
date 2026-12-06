@@ -1,19 +1,22 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Banner, Button, Card, InlineStack, PasswordField } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { Form } from '@/components/form';
 import { Page } from '@/components/page';
 import { PasskeyUnlock } from '@/components/passkey-unlock';
+import { storageKeysView } from '@/lib/vault';
 
 interface Props {
-    website: string;
+    /** What the page opens once the vault is unlocked, like the website of a login. */
+    heading: string;
     hasPasskey: boolean;
 }
 
-export default function Locked({ website, hasPasskey }: Props) {
+export default function Locked({ heading, hasPasskey }: Props) {
     const form = useForm({ password: '' });
     const [passkeyError, setPasskeyError] = useState<string>();
+    const isStorageKey = usePage().url.startsWith(`${storageKeysView.href}/`);
 
     function unlock() {
         setPasskeyError(undefined);
@@ -26,10 +29,10 @@ export default function Locked({ website, hasPasskey }: Props) {
     }
 
     return (
-        <Page heading={website} inlineSize="small">
+        <Page heading={heading} inlineSize="small" backTo={isStorageKey ? storageKeysView : undefined}>
             <Card
                 heading="Unlock the vault"
-                description={`${hasPasskey ? 'Use a passkey or your account password' : 'Enter your account password'} to open this login. The vault locks again after 15 minutes.`}
+                description={`${hasPasskey ? 'Use a passkey or your account password' : 'Enter your account password'} to open this ${isStorageKey ? 'storage key' : 'login'}. The vault locks again after 15 minutes.`}
             >
                 <Form processing={form.processing} onSubmit={unlock}>
                     {passkeyError && <Banner tone="critical">{passkeyError}</Banner>}

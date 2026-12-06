@@ -33,15 +33,16 @@ interface Props extends Pick<PagePropsType, 'inlineSize' | 'aside' | 'children'>
     views?: PageView[];
     primaryAction?: PageAction;
     secondaryActions?: PageAction[];
-    /** The page of a sidebar that this one belongs to, unless it's another. */
-    backTo?: PageLink;
+    /** The page of a sidebar that this one belongs to, unless it's another, or null when it's one of its views. */
+    backTo?: PageLink | null;
 }
 
 /** A page with a header that stays at the top, unlike the one of Corex, which only shows the heading after scrolling. */
 export function Page({ heading, accessory, views = [], primaryAction, secondaryActions = [], backTo, ...page }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
-    const parent: PageLink | undefined = backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed);
+    const parent: PageLink | undefined =
+        backTo === null ? undefined : (backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed));
 
     return (
         <>

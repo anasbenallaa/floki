@@ -5,9 +5,13 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/models"
 )
 
 const (
@@ -42,4 +46,14 @@ func IsUnlocked(r *web.Request) bool {
 	unlockedAt, ok := r.Session().Value[time.Time](sessionKey)
 
 	return ok && date.Now(r).Sub(unlockedAt) < duration
+}
+
+// Locked asks to unlock the vault before it shows what's in it.
+func Locked(r *web.Request, heading string) *web.Response {
+	hasPasskey, err := model.Related[models.Passkey](models.CurrentUser(r), "passkeys").Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("vault/Locked", inertia.Props{"heading": heading, "hasPasskey": hasPasskey})
 }
