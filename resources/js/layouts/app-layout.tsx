@@ -5,32 +5,37 @@ import { AlertsPanel } from '@/components/alerts-panel';
 import { AppSearch } from '@/components/app-search';
 import { AppSidebar } from '@/components/app-sidebar';
 import { MobileHeader } from '@/components/mobile-header';
+import { MobileSectionBar } from '@/components/mobile-section-bar';
 import { SaveBar } from '@/components/save-bar';
+import { SectionSidebar } from '@/components/section-sidebar';
 import { SettingsSidebar } from '@/components/settings-sidebar';
 import { UptimeSidebar } from '@/components/uptime-sidebar';
+import { sectionFor } from '@/lib/pages';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { url, component } = usePage();
     const [searching, setSearching] = useState(false);
     const [lastPage, setLastPage] = useState('/dashboard');
-    const inSettings = url.startsWith('/settings/');
+    const path = url.split('?')[0];
+    const section = sectionFor(path);
+    const inSettings = path.startsWith('/settings/');
     const inUptime = component === 'uptime/Index';
+    const inSection = section !== undefined;
+    const makesRoom = inSettings || inUptime || inSection;
 
-    if (!inSettings && url !== lastPage) setLastPage(url);
+    if (!inSettings && !inUptime && !inSection && url !== lastPage) setLastPage(url);
 
     return (
         <div className="flex h-svh flex-col bg-neutral-950 md:flex-row">
             <div className="p-partial-theme-admin-next-dark md:hidden">
                 <MobileHeader onSearch={() => setSearching(true)} />
+                {section && <MobileSectionBar page={section} backTo={lastPage} />}
             </div>
             <div className="p-partial-theme-admin-next-dark group/sidebars hidden md:flex">
-                <AppSidebar
-                    inSettings={inSettings}
-                    makesRoom={inSettings || inUptime}
-                    onSearch={() => setSearching(true)}
-                />
+                <AppSidebar inSettings={inSettings} makesRoom={makesRoom} onSearch={() => setSearching(true)} />
                 <SettingsSidebar open={inSettings} backTo={lastPage} />
                 <UptimeSidebar open={inUptime} />
+                <SectionSidebar page={section} open={inSection} backTo={lastPage} />
             </div>
             <div
                 scroll-region=""

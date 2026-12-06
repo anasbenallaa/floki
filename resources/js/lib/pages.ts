@@ -10,6 +10,7 @@ type PageIcon = NonNullable<IconType & ComponentProps<typeof Button>['icon']>;
 export interface AppSubpage {
     label: string;
     href: string;
+    icon?: PageIcon;
     /** Other paths that belong to it, when its own isn't their start. */
     also?: string[];
     /** Other words that find the page in a search. */
@@ -24,7 +25,7 @@ export interface AppPage {
     keywords?: string[];
     /** The pages under it link to each other, so they don't need a way back. */
     isTopLevel?: boolean;
-    /** Pages to list under it in the sidebar. Its own link then opens or closes them, and goes to the first one. */
+    /** Pages listed in a second sidebar when this one is open. */
     children?: AppSubpage[];
 }
 
@@ -282,4 +283,9 @@ export const settings: AppPage = { label: 'Settings', href: settingsPages[0].hre
 /** The page of a sidebar that a path belongs to. */
 export function sidebarPage(path: string) {
     return [...mainPages, ...settingsPages].find(({ href }) => isUnder(path, href));
+}
+
+/** The main page whose second sidebar a path belongs to, when it has pages under it. */
+export function sectionFor(path: string) {
+    return mainPages.find((page) => page.children?.length && isUnder(path, page.href));
 }
