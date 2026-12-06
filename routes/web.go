@@ -57,7 +57,7 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Inertia("/", "Welcome").Name("home")
+	route.Redirect("/", "/login")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
