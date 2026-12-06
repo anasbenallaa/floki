@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { BlockStack, Card, FormLayout, TextField } from '@xco-agency/corex-ui';
+import { Badge, BlockStack, Card, FormLayout, Link, TextField } from '@xco-agency/corex-ui';
 
 import { AccountsCard } from '@/components/accounts/accounts-card';
 import { CountryField } from '@/components/country-field';
@@ -10,24 +10,29 @@ import { ImageCard } from '@/components/image-card';
 import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
 import type { Account, Rates } from '@/lib/accounts';
+import { formatDate } from '@/lib/dates';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
+import { type Filing, filingStatus } from '@/lib/transactions';
 import type { Organization } from '@/types';
 
 interface Props {
     organization: Organization;
+    /** The next Wyoming Annual Report, when the settings say when the company was formed. */
+    annualReport?: Filing;
     accounts: Account[];
     rates?: Rates;
     documents: Document[];
     documentTypes: DocumentType[];
 }
 
-export default function LLC({ organization, accounts, rates, documents, documentTypes }: Props) {
+export default function LLC({ organization, annualReport, accounts, rates, documents, documentTypes }: Props) {
     const form = useForm({
         logo: organization.logo_path as ImageValue,
         signature: organization.signature_path as ImageValue,
         name: organization.name ?? '',
         ein: organization.ein ?? '',
         formed_on: organization.formed_on ?? '',
+        wyoming_filing_id: organization.wyoming_filing_id ?? '',
         state: organization.state ?? 'WY',
         fiscal_year_end: organization.fiscal_year_end ?? '12-31',
         address: organization.address ?? '',
@@ -68,6 +73,14 @@ export default function LLC({ organization, accounts, rates, documents, document
                                             error={form.errors.ein}
                                             autoComplete="off"
                                         />
+                                        <TextField
+                                            label="Wyoming filing ID"
+                                            placeholder="2026-002082558"
+                                            value={form.data.wyoming_filing_id}
+                                            onChange={(id) => form.setData('wyoming_filing_id', id)}
+                                            error={form.errors.wyoming_filing_id}
+                                            autoComplete="off"
+                                        />
                                     </FormLayout.Group>
                                     <FormLayout.Group>
                                         <DateField
@@ -84,6 +97,7 @@ export default function LLC({ organization, accounts, rates, documents, document
                                             autoComplete="off"
                                         />
                                     </FormLayout.Group>
+                                    {annualReport && <AnnualReportDue report={annualReport} />}
                                     <TextField
                                         label="Mailing address"
                                         value={form.data.address}
@@ -210,5 +224,23 @@ export default function LLC({ organization, accounts, rates, documents, document
                 </div>
             </div>
         </Page>
+    );
+}
+
+/** When the next report is due, which comes from the day that the company was formed. */
+function AnnualReportDue({ report }: { report: Filing }) {
+    const { label, tone } = filingStatus(report);
+
+    return (
+        <div className="flex flex-col gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-[13px] leading-5">
+            <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-neutral-950">Next Annual Report due {formatDate(report.due_on)}</span>
+                <Badge tone={tone}>{label}</Badge>
+            </div>
+            <p className="text-neutral-500">
+                Due the 1st of the formation month each year. You get a reminder every day from a week before, until you
+                mark it as filed in <Link href="/income/llc">Filings</Link>.
+            </p>
+        </div>
     );
 }

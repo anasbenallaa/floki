@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/url"
 	"path"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -48,28 +49,32 @@ func TestUsersCanUpdateTheirLLC(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	details := db.Values{
-		"name":            "Example LLC",
-		"ein":             "12-3456789",
-		"formed_on":       "2026-09-16",
-		"state":           "WY",
-		"fiscal_year_end": "12-31",
-		"address":         "1 Main St, Ste R",
-		"city":            "Sheridan",
-		"zip_code":        "82801",
-		"agent_name":      "Example Agents Inc",
-		"agent_renews_on": "2027-09-16",
-		"agent_address":   "2 Main St\nSheridan",
-		"owner_name":      "Sam Doe",
-		"owner_country":   "MA",
-		"owner_tax_id":    "12345678",
-		"owner_tin":       "",
-		"owner_address":   "12 Rue des Orangers",
+		"name":              "Example LLC",
+		"ein":               "12-3456789",
+		"formed_on":         "2026-09-16",
+		"wyoming_filing_id": "2026-002082558",
+		"state":             "WY",
+		"fiscal_year_end":   "12-31",
+		"address":           "1 Main St, Ste R",
+		"city":              "Sheridan",
+		"zip_code":          "82801",
+		"agent_name":        "Example Agents Inc",
+		"agent_renews_on":   "2027-09-16",
+		"agent_address":     "2 Main St\nSheridan",
+		"owner_name":        "Sam Doe",
+		"owner_country":     "MA",
+		"owner_tax_id":      "12345678",
+		"owner_tin":         "",
+		"owner_address":     "12 Rue des Orangers",
 	}
 
 	client.ActingAs(&user).PatchJSON("/settings/llc", details).AssertRedirect("/settings/llc")
 	client.ActingAs(&user).Get("/settings/llc").AssertOK().
 		AssertInertia("settings/LLC").
 		AssertProp("organization.formed_on", "2026-09-16").
+		AssertProp("organization.wyoming_filing_id", "2026-002082558").
+		AssertProp("annualReport.year", 2027).
+		AssertProp("annualReport.due_on", "2027-09-01").
 		AssertProp("organization.state", "WY").
 		AssertProp("organization.agent_renews_on", "2027-09-16").
 		AssertProp("organization.owner_tin", nil)
@@ -91,8 +96,9 @@ func TestOrganizationDetailsAreChecked(t *testing.T) {
 		PatchJSON("/settings/llc", db.Values{
 			"name": "", "ein": "123456789", "formed_on": "soon", "state": "Wyoming",
 			"fiscal_year_end": "02-31", "zip_code": "828", "owner_country": "Morocco",
+			"wyoming_filing_id": strings.Repeat("1", 51),
 		}).
-		AssertInvalid("name", "ein", "formed_on", "state", "fiscal_year_end", "zip_code", "owner_country")
+		AssertInvalid("name", "ein", "formed_on", "state", "fiscal_year_end", "zip_code", "owner_country", "wyoming_filing_id")
 	client.AssertDatabaseCount("organizations", 0)
 }
 

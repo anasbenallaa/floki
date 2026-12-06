@@ -14,7 +14,11 @@ interface Props {
 
 /** What the company has to file next, which comes back every year once it's filed. */
 export function FilingsCard({ filings, formedOn }: Props) {
-    const [dialog, setDialog] = useState<{ filing?: Filing; open: boolean; key: number }>({ open: false, key: 0 });
+    const [dialog, setDialog] = useState<{
+        filing?: Filing;
+        open: boolean;
+        key: number;
+    }>({ open: false, key: 0 });
 
     return (
         <Card heading="Filings">
@@ -61,6 +65,9 @@ function FilingItem({ filing, onFile }: { filing: Filing; onFile: () => void }) 
                 {deadline === 'form_5472' ? `For ${year}, due` : 'Due'} {formatDate(due_on)}
                 {extended_to && `, or ${formatDate(extended_to)} with Form 7004`}
             </p>
+            {deadline !== 'agent_renewal' && (
+                <p className="text-neutral-400">Reminded every day from a week before, until it's filed.</p>
+            )}
             {last && (
                 <p className="flex flex-wrap items-center gap-x-1">
                     {deadline === 'agent_renewal' ? 'Renewed' : `${last.year} filed`} on {formatDate(last.filed_on)}
@@ -69,7 +76,9 @@ function FilingItem({ filing, onFile }: { filing: Filing; onFile: () => void }) 
                         tone="critical"
                         size="slim"
                         onClick={() =>
-                            router.delete(`/income/llc/filings/${deadline}/${last.year}`, { preserveScroll: true })
+                            router.delete(`/income/llc/filings/${deadline}/${last.year}`, {
+                                preserveScroll: true,
+                            })
                         }
                     >
                         Undo
@@ -94,7 +103,10 @@ function FilingDialog({ filing: { deadline, label, year }, open, onClose }: Dial
     const isRenewal = deadline === 'agent_renewal';
 
     function submit() {
-        form.put(`/income/llc/filings/${deadline}/${year}`, { preserveScroll: true, onSuccess: onClose });
+        form.put(`/income/llc/filings/${deadline}/${year}`, {
+            preserveScroll: true,
+            onSuccess: onClose,
+        });
     }
 
     return (

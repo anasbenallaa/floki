@@ -50,18 +50,20 @@ type Organization struct {
 	Email      *string `json:"email"`
 
 	// LLC in the United States.
-	EIN           *string    `json:"ein"`
-	FormedOn      *date.Date `json:"formed_on"`
-	State         *string    `json:"state"`
-	FiscalYearEnd *string    `json:"fiscal_year_end"`
-	AgentName     *string    `json:"agent_name"`
-	AgentRenewsOn *date.Date `json:"agent_renews_on"`
-	AgentAddress  *string    `json:"agent_address"`
-	OwnerName     *string    `json:"owner_name"`
-	OwnerCountry  *string    `json:"owner_country"`
-	OwnerTaxID    *string    `json:"owner_tax_id"`
-	OwnerTIN      *string    `json:"owner_tin"`
-	OwnerAddress  *string    `json:"owner_address"`
+	EIN      *string    `json:"ein"`
+	FormedOn *date.Date `json:"formed_on"`
+	// WyomingFilingID is the ID of the company at the Secretary of State of Wyoming, like 2026-002082558.
+	WyomingFilingID *string    `json:"wyoming_filing_id"`
+	State           *string    `json:"state"`
+	FiscalYearEnd   *string    `json:"fiscal_year_end"`
+	AgentName       *string    `json:"agent_name"`
+	AgentRenewsOn   *date.Date `json:"agent_renews_on"`
+	AgentAddress    *string    `json:"agent_address"`
+	OwnerName       *string    `json:"owner_name"`
+	OwnerCountry    *string    `json:"owner_country"`
+	OwnerTaxID      *string    `json:"owner_tax_id"`
+	OwnerTIN        *string    `json:"owner_tin"`
+	OwnerAddress    *string    `json:"owner_address"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

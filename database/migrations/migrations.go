@@ -38,4 +38,6 @@ var All = []db.Migration{
 	{Name: "2026_12_05_250000_create_seed_records_table", Run: createSeedRecordsTable},
 	{Name: "2026_12_06_120000_add_dashboard_cards_to_users_table", Run: addDashboardCardsToUsersTable},
 	{Name: "2026_12_06_191744_create_storage_keys_table", Run: createStorageKeysTable},
+	{Name: "2026_12_06_210000_add_wyoming_filing_id_to_organizations_table", Run: addWyomingFilingIDToOrganizationsTable},
+	{Name: "2026_12_06_210001_create_filing_reminders_table", Run: createFilingRemindersTable},
 }
