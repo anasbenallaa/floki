@@ -80,6 +80,10 @@ func AddProforma(ctx context.Context, organization *models.Organization, details
 // AddIncome saves an invoice that was paid already, with its income. It gets the next number of its year unless it has
 // one.
 func AddIncome(ctx context.Context, organization *models.Organization, details InvoiceDetails, invoice *models.Invoice) error {
+	if err := RejectDeclaredQuarter(ctx, organization.ID, "issued_on", details.IssuedOn); err != nil {
+		return err
+	}
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		details.fill(invoice)
 		invoice.OrganizationID = organization.ID
@@ -104,6 +108,10 @@ func AddIncome(ctx context.Context, organization *models.Organization, details I
 // ConfirmInvoice makes a proforma into an invoice, as the client paid it. It gets the next number of the year it was
 // paid in, and its total is income of that day.
 func ConfirmInvoice(ctx context.Context, invoice *models.Invoice, paidOn date.Date) error {
+	if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "paid_on", paidOn); err != nil {
+		return err
+	}
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		number, err := nextInvoiceNumber(ctx, invoice.OrganizationID, paidOn.Year)
 		if err != nil {
@@ -137,6 +145,12 @@ func addIncomeOf(ctx context.Context, invoice *models.Invoice) error {
 
 // UpdateInvoice changes its income along with it, which needs to be loaded.
 func UpdateInvoice(ctx context.Context, invoice *models.Invoice, details InvoiceDetails) error {
+	if invoice.Income != nil {
+		if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "issued_on", invoice.Income.ReceivedOn, details.IssuedOn); err != nil {
+			return err
+		}
+	}
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		details.fill(invoice)
 

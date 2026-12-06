@@ -463,3 +463,50 @@ func TestNextInvoiceNumberStartsEveryYearWithOne(t *testing.T) {
 		}
 	}
 }
+
+func TestDeclaredQuartersLockTheirInvoices(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	invoice := createInvoice(client, &organization, "2026001")
+	proforma := createProforma(client, &organization, "PF2026001")
+	path := client.Route("invoices.edit", "invoice", invoice.ID)
+	incomePath := fmt.Sprintf("/income/%d", *invoice.IncomeID)
+	confirmPath := client.Route("invoices.edit", "invoice", proforma.ID) + "/confirmation"
+	const message = "This quarter is declared. Remove the declaration to add or change income."
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	browser.PutJSON("/income/declarations/2026/1", map[string]any{"declared_on": "2026-04-02"}).AssertValid()
+	browser.Get(path).AssertProp("invoice.locked", true)
+
+	browser.PatchJSON(path, invoiceInput(map[string]any{
+		"number": "2026001", "issued_on": "2026-03-12", "lines": []any{line("Logo", 1, 200)},
+	})).AssertInvalidMessage("issued_on", message)
+	browser.PatchJSON(path, invoiceInput(map[string]any{"number": "2026001", "issued_on": "2026-11-12"})).
+		AssertInvalidMessage("issued_on", message)
+	browser.PatchJSON(incomePath, incomeInput(map[string]any{"issued_on": "2026-11-12"})).
+		AssertInvalidMessage("issued_on", message)
+	browser.Delete(path).AssertInvalidMessage("issued_on", message)
+	browser.PostJSON(confirmPath, map[string]any{"paid_on": "2026-03-20"}).
+		AssertInvalidMessage("paid_on", message)
+
+	client.AssertDatabaseHas("invoices", db.Values{"id": invoice.ID, "issued_on": "2026-03-10", "number": "2026001"})
+	client.AssertDatabaseHas("incomes", db.Values{"id": *invoice.IncomeID, "amount": 100000, "received_on": "2026-03-10"})
+	client.AssertModelExists(&proforma)
+
+	// A proforma has no income yet, so it can still change; confirming in an open quarter still works...
+	browser.PatchJSON(client.Route("invoices.edit", "invoice", proforma.ID),
+		invoiceInput(map[string]any{"number": "PF2026002", "lines": []any{line("Logo", 1, 200)}})).
+		AssertFlash("toast", "Proforma saved")
+	browser.PostJSON(confirmPath, map[string]any{"paid_on": "2026-11-20"}).
+		AssertFlash("toast", "Confirmed as invoice 2026002")
+
+	browser.Delete("/income/declarations/2026/1").AssertRedirect("/income/self-employed/2026?quarter=1")
+	browser.Get(path).AssertProp("invoice.locked", false)
+	browser.PatchJSON(path, invoiceInput(map[string]any{
+		"number": "2026001", "issued_on": "2026-03-12", "lines": []any{line("Logo", 1, 200)},
+	})).AssertFlash("toast", "Invoice saved")
+	browser.Delete(path).AssertFlash("toast", "Invoice deleted")
+	client.AssertDatabaseMissing("invoices", db.Values{"id": invoice.ID})
+}

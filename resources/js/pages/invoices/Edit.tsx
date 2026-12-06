@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Badge } from '@xco-agency/corex-ui';
+import { Badge, Banner } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { EditForm } from '@/components/edit-form';
@@ -28,7 +28,7 @@ function InvoiceEditor({ invoice, ...choices }: Props) {
     const [deleting, setDeleting] = useState(false);
     const [confirming, setConfirming] = useState(false);
     const form = useForm<InvoiceData>(invoiceData(invoice));
-    const { proforma } = invoice;
+    const { proforma, locked } = invoice;
 
     function save() {
         form.transform(invoiceInput);
@@ -54,15 +54,24 @@ function InvoiceEditor({ invoice, ...choices }: Props) {
                     : print
             }
             secondaryActions={
-                proforma ? [print, remove] : [{ label: 'Show in income', href: incomeUrl(invoice.issued_on) }, remove]
+                proforma
+                    ? [print, ...(locked ? [] : [remove])]
+                    : [{ label: 'Show in income', href: incomeUrl(invoice.issued_on) }, ...(locked ? [] : [remove])]
             }
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="grid items-start gap-4 max-md:pt-2 md:pr-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <InvoiceSheet data={form.data} choices={choices} invoice={invoice} />
-                <EditForm form={form} onSave={save}>
-                    <InvoiceFields form={form} choices={choices} invoice={invoice} />
-                </EditForm>
+                {locked ? (
+                    <Banner tone="warning">
+                        This quarter is declared. Remove the declaration on the income page to change or delete this
+                        invoice.
+                    </Banner>
+                ) : (
+                    <EditForm form={form} onSave={save}>
+                        <InvoiceFields form={form} choices={choices} invoice={invoice} />
+                    </EditForm>
+                )}
             </div>
             <DeleteInvoice invoice={invoice} open={deleting} onClose={() => setDeleting(false)} />
             {proforma && (

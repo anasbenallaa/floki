@@ -443,3 +443,62 @@ func TestSearchFindsIncome(t *testing.T) {
 	browser.GetJSON("/search?q=website").
 		AssertJSONPath("6.entries.0.url", "/income/self-employed/2026?quarter=1")
 }
+
+const declaredQuarterError = "This quarter is declared. Remove the declaration to add or change income."
+
+func TestDeclaredQuartersLockTheirIncome(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	q1 := createIncome(client, &organization, "2026-03-10", 120000)
+	q4 := createIncome(client, &organization, "2026-11-02", 50000)
+	path := fmt.Sprintf("/income/%d", q1.ID)
+	openPath := fmt.Sprintf("/income/%d", q4.ID)
+	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
+	browser := client.ActingAs(&user)
+
+	browser.PutJSON("/income/declarations/2026/1", map[string]any{"declared_on": "2026-04-02"}).
+		AssertRedirect("/income/self-employed/2026?quarter=1")
+	browser.Get("/income/self-employed/2026?quarter=1").
+		AssertOK().
+		AssertProp("books.quarters.0.declaration.declared_on", "2026-04-02").
+		AssertProp("books.quarters.0.declaration.revenue", 120000)
+	browser.Get("/income/self-employed/2026?quarter=4").
+		AssertProp("books.quarters.3.declaration", nil)
+
+	browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": "2026-03-15"})).
+		AssertInvalidMessage("issued_on", declaredQuarterError)
+	browser.PatchJSON(path, map[string]any{
+		"client_name": "Sara", "received_on": "2026-03-10", "amount": 150000, "note": "Changed",
+	}).AssertInvalidMessage("received_on", declaredQuarterError)
+	browser.PatchJSON(path, map[string]any{
+		"client_name": "Sara", "received_on": "2026-11-10", "amount": 120000, "note": "",
+	}).AssertInvalidMessage("received_on", declaredQuarterError)
+	browser.PatchJSON(openPath, map[string]any{
+		"client_name": "Sara", "received_on": "2026-03-20", "amount": 50000, "note": "",
+	}).AssertInvalidMessage("received_on", declaredQuarterError)
+	browser.Delete(path).AssertInvalidMessage("received_on", declaredQuarterError)
+
+	client.AssertDatabaseHas("incomes", db.Values{"id": q1.ID, "amount": 120000, "received_on": "2026-03-10"})
+	client.AssertDatabaseHas("incomes", db.Values{"id": q4.ID, "amount": 50000, "received_on": "2026-11-02"})
+	client.AssertDatabaseCount("incomes", 2)
+
+	// Income of an open quarter can still change...
+	browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": "2026-11-15"})).AssertValid()
+	browser.PatchJSON(openPath, map[string]any{
+		"client_name": "Sara", "received_on": "2026-11-12", "amount": 55000, "note": "Open",
+	}).AssertRedirect("/income/self-employed/2026?quarter=4")
+
+	browser.Delete("/income/declarations/2026/1").AssertRedirect("/income/self-employed/2026?quarter=1")
+	browser.Get("/income/self-employed/2026?quarter=1").AssertProp("books.quarters.0.declaration", nil)
+
+	browser.PostJSON("/income", incomeInput(map[string]any{"issued_on": "2026-03-15"})).AssertValid()
+	browser.PatchJSON(path, map[string]any{
+		"client_name": "Sara", "received_on": "2026-03-20", "amount": 130000, "note": "Unlocked",
+	}).AssertRedirect("/income/self-employed/2026?quarter=1")
+	browser.PatchJSON(openPath, map[string]any{
+		"client_name": "Sara", "received_on": "2026-03-18", "amount": 55000, "note": "Moved in",
+	}).AssertRedirect("/income/self-employed/2026?quarter=1")
+	browser.Delete(path).AssertRedirect("/income/self-employed/2026?quarter=1")
+	client.AssertDatabaseMissing("incomes", db.Values{"id": q1.ID})
+}

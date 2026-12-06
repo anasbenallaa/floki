@@ -45,6 +45,8 @@ type invoice struct {
 	Customer models.Customer `json:"customer"`
 	Proforma bool            `json:"proforma"`
 	Total    int64           `json:"total"`
+	// Locked is set on the edit page when its income is in a declared quarter.
+	Locked bool `json:"locked"`
 }
 
 // described needs the client to be loaded.
@@ -135,7 +137,15 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	props["invoice"] = described(invoice)
+	page := described(invoice)
+	if invoice.Income != nil {
+		locked, err := actions.IsDeclaredQuarter(r, invoice.OrganizationID, invoice.Income.ReceivedOn)
+		if err != nil {
+			return web.Fail(err)
+		}
+		page.Locked = locked
+	}
+	props["invoice"] = page
 
 	head.Merge(r, head.Head{Title: kindOf(invoice) + " " + invoice.Number})
 
@@ -182,6 +192,10 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if invoice.Income != nil {
+		if err := actions.RejectDeclaredQuarter(r, invoice.OrganizationID, "issued_on", invoice.Income.ReceivedOn); err != nil {
+			return web.Fail(err)
+		}
+
 		err = model.Delete(r, invoice.Income)
 	} else {
 		err = model.Delete(r, &invoice)

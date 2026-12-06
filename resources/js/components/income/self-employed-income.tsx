@@ -62,6 +62,7 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
                                     month={month}
                                     year={year}
                                     incomes={entries.filter((income) => monthOf(income) === month)}
+                                    locked={quarter.declaration != null}
                                     onAdd={onAdd}
                                     onEdit={onEdit}
                                 />
