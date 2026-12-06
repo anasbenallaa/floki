@@ -8,6 +8,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/database/factories"
 	"app/models"
@@ -103,6 +104,36 @@ func TestAPasskeyMustComeFromThisSiteAndVerifyTheUser(t *testing.T) {
 	browser.Post("/settings/passkeys", url.Values{"passkey": {"not a passkey"}}).AssertInvalid("passkey")
 
 	client.AssertDatabaseEmpty("passkeys")
+}
+
+func TestUsersCanAddAPasskeyAfterRemovingOne(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+	authenticator := tests.NewAuthenticator(t, client)
+
+	browser.Post("/settings/passkeys", url.Values{"passkey": {authenticator.Register(startPasskey(browser))}}).
+		AssertValid()
+
+	passkey, err := model.Query[models.Passkey]().Sole(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	browser.DeleteJSON(client.Route("passkeys.destroy", "passkey", &passkey), map[string]string{"password": "password"}).
+		AssertRedirect("/settings/passkeys")
+	client.AssertModelMissing(&passkey)
+
+	options := startPasskey(browser)
+	if len(options.CredentialExcludeList) != 0 {
+		t.Errorf("the options exclude %d passkeys after removal, want 0", len(options.CredentialExcludeList))
+	}
+
+	browser.Post("/settings/passkeys", url.Values{"passkey": {authenticator.Register(options)}}).
+		AssertRedirect("/settings/passkeys").
+		AssertFlash("toast", "Passkey added")
+
+	client.AssertDatabaseCount("passkeys", 1)
 }
 
 func TestUsersCanRemoveOnlyTheirOwnPasskeys(t *testing.T) {
