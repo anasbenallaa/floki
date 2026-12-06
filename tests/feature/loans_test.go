@@ -151,37 +151,25 @@ func TestLoansOfOthersCantBeOpened(t *testing.T) {
 	client.AssertDatabaseCount("loan_payments", 1)
 }
 
-func TestSelfEmployedExpensesCountLoans(t *testing.T) {
+func TestExpensesDontCountLoans(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 
-	on := func(year int, month time.Month) date.Date { return date.Date{Year: year, Month: month, Day: 31} }
-	create := func(kind models.LoanType, amount int64, day date.Date, payments ...models.LoanPayment) {
-		loan := client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
-			l.Type, l.Amount, l.Date = kind, amount, day
-		})
-		for _, payment := range payments {
-			client.Create(factories.LoanPayment.For("loan", &loan), func(p *models.LoanPayment) {
-				p.Amount, p.Date = payment.Amount, payment.Date
-			})
-		}
-	}
-
-	create(models.Lent, 100000, on(2026, time.January),
-		models.LoanPayment{Amount: 30000, Date: on(2026, time.March)},
-		models.LoanPayment{Amount: 70000, Date: on(2027, time.January)})
-	create(models.Lent, 5000, on(2025, time.December), models.LoanPayment{Amount: 5000, Date: on(2026, time.March)})
-	create(models.Borrowed, 80000, on(2026, time.March), models.LoanPayment{Amount: 20000, Date: on(2026, time.December)})
+	loan := client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+		l.Type, l.Amount, l.Date = models.Lent, 100000, date.Date{Year: 2026, Month: time.January, Day: 15}
+	})
+	client.Create(factories.LoanPayment.For("loan", &loan), func(p *models.LoanPayment) {
+		p.Amount, p.Date = 30000, date.Date{Year: 2026, Month: time.March, Day: 10}
+	})
+	client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+		l.Type, l.Amount, l.Date = models.Borrowed, 80000, date.Date{Year: 2026, Month: time.March, Day: 20}
+	})
 
 	browser := client.ActingAs(&user)
-	browser.Get("/expenses/self-employed/2026").
-		AssertProp("loans.lent", []int{100000, 0, -35000, 0, 0, 0, 0, 0, 0, 0, 0, 0}).
-		AssertProp("loans.borrowed", []int{0, 0, -80000, 0, 0, 0, 0, 0, 0, 0, 0, 20000})
-	browser.Get("/expenses/self-employed/2027").
-		AssertProp("loans.lent", []int{-70000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}).
-		AssertProp("loans.borrowed", make([]int, 12))
+	browser.Get("/expenses/self-employed/2026").AssertPropMissing("loans")
+	browser.Get("/expenses/self-employed/2027").AssertPropMissing("loans")
 	browser.Get("/expenses/llc/2026").AssertPropMissing("loans")
 }
 

@@ -56,22 +56,13 @@ func Edit(r *web.Request) *web.Response {
 
 	head.Merge(r, head.Head{Title: "Expenses"})
 
-	props := inertia.Props{
+	return inertia.Render("expenses/Edit", inertia.Props{
 		"organization": organization.Type,
 		"year":         year,
 		"firstYear":    models.FirstYear,
 		"lastYear":     lastYear(r),
 		"latest":       latest,
-	}
-
-	if organization.Type == models.SelfEmployed {
-		props["loans"], err = actions.LoanExpenses(r, int(year))
-		if err != nil {
-			return web.Fail(err)
-		}
-	}
-
-	return inertia.Render("expenses/Edit", props)
+	})
 }
 
 func Update(r *web.Request) *web.Response {

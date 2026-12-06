@@ -34,7 +34,6 @@ export const loanLabels = {
         amount: 'Lent',
         paid: 'Got back',
         left: 'Left to get back',
-        expenses: 'What you lend, minus what you get back',
     },
     borrowed: {
         list: 'My debts (borrowed)',
@@ -45,13 +44,12 @@ export const loanLabels = {
         amount: 'Borrowed',
         paid: 'Paid back',
         left: 'Left to pay back',
-        expenses: 'What you pay back, minus what you borrow',
     },
 } satisfies Record<LoanType, Record<string, string>>;
 
 export const loanTypes = ['lent', 'borrowed'] as const;
 
-/** Loans are personal, so only the self-employed expenses count them. */
+/** Loans are personal and use the self-employed currency. */
 export const loanCurrency = currencies['self-employed'];
 
 export function loansUrl(type: LoanType) {
