@@ -122,6 +122,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/income", incomes.Store)
 		route.Patch("/income/{income}", incomes.Update)
 		route.Delete("/income/{income}", incomes.Destroy)
+		route.Get("/income/{organization}", incomes.Redirect)
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
 		route.Put("/income/declarations/{year}/{quarter}", declarations.Update).
 			Limits(web.Limits{Uploads: 25 << 20}).

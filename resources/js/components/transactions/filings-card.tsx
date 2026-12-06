@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { Badge, Button, Card, Link, Modal, Text } from '@xco-agency/corex-ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { DateField } from '@/components/date-field';
 import { Form } from '@/components/form';
@@ -20,34 +20,42 @@ export function FilingsCard({ filings, formedOn }: Props) {
         key: number;
     }>({ open: false, key: 0 });
 
+    useEffect(() => {
+        if (window.location.hash === '#filings') {
+            document.getElementById('filings')?.scrollIntoView();
+        }
+    }, []);
+
     return (
-        <Card heading="Filings">
-            {!formedOn && (
-                <p className="text-[13px] leading-5 text-neutral-500">
-                    Add the day that the company was formed in <Link href="/settings/llc">LLC settings</Link>, to see
-                    when Form 5472 and the Wyoming Annual Report are due.
-                </p>
-            )}
-            {filings.length > 0 && (
-                <ul className="flex flex-col divide-y divide-neutral-200 text-[13px] leading-5 text-neutral-500">
-                    {filings.map((filing) => (
-                        <FilingItem
-                            key={filing.deadline}
-                            filing={filing}
-                            onFile={() => setDialog({ filing, open: true, key: dialog.key + 1 })}
-                        />
-                    ))}
-                </ul>
-            )}
-            {dialog.filing && (
-                <FilingDialog
-                    key={dialog.key}
-                    filing={dialog.filing}
-                    open={dialog.open}
-                    onClose={() => setDialog({ ...dialog, open: false })}
-                />
-            )}
-        </Card>
+        <div id="filings">
+            <Card heading="Filings">
+                {!formedOn && (
+                    <p className="text-[13px] leading-5 text-neutral-500">
+                        Add the day that the company was formed in <Link href="/settings/llc">LLC settings</Link>, to
+                        see when Form 5472 and the Wyoming Annual Report are due.
+                    </p>
+                )}
+                {filings.length > 0 && (
+                    <ul className="flex flex-col divide-y divide-neutral-200 text-[13px] leading-5 text-neutral-500">
+                        {filings.map((filing) => (
+                            <FilingItem
+                                key={filing.deadline}
+                                filing={filing}
+                                onFile={() => setDialog({ filing, open: true, key: dialog.key + 1 })}
+                            />
+                        ))}
+                    </ul>
+                )}
+                {dialog.filing && (
+                    <FilingDialog
+                        key={dialog.key}
+                        filing={dialog.filing}
+                        open={dialog.open}
+                        onClose={() => setDialog({ ...dialog, open: false })}
+                    />
+                )}
+            </Card>
+        </div>
     );
 }
 

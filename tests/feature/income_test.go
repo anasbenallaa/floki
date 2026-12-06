@@ -58,6 +58,9 @@ func TestIncomeHasTheYearsFrom2026ToTheCurrentOne(t *testing.T) {
 	browser := client.ActingAs(&user)
 
 	browser.Get("/income").AssertRedirect("/income/self-employed/2027")
+	browser.Get("/income/llc").AssertRedirect("/income/llc/2027")
+	browser.Get("/income/self-employed").AssertRedirect("/income/self-employed/2027")
+	browser.Get("/income/bank").AssertNotFound()
 	browser.Get("/income/self-employed/2027").
 		AssertInertia("income/Show").
 		AssertProp("firstYear", 2026).

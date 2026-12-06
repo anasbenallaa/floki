@@ -30,6 +30,16 @@ func Index(r *web.Request) *web.Response {
 	return web.RedirectRoute("income.show", "organization", models.SelfEmployed, "year", date.Now(r).Year())
 }
 
+// Redirect shows the current year of an organization, so a path without a year isn't taken as an income to change.
+func Redirect(r *web.Request) *web.Response {
+	kind := models.OrganizationType(r.PathValue("organization"))
+	if !slices.Contains(models.OrganizationTypes, kind) {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.RedirectRoute("income.show", "organization", kind, "year", date.Now(r).Year())
+}
+
 func Show(r *web.Request) *web.Response {
 	kind := models.OrganizationType(r.PathValue("organization"))
 	lastYear := actions.LatestDay(r).Year
