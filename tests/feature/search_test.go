@@ -144,7 +144,7 @@ func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
 		k.Name = "Backups"
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = new("floki-backups")
-		k.AccessKeyID = "key-id"
+		k.AccessKeyID = crypt.NewEncrypted("key-id")
 		k.SecretAccessKey = crypt.NewEncrypted("correct-horse")
 		k.Notes = new(crypt.NewEncrypted("battery-staple"))
 	})

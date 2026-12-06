@@ -37,7 +37,7 @@ func (f *SaveStorageKey) fill(key *models.StorageKey) {
 	key.Name = f.Name
 	key.Endpoint = f.Endpoint
 	key.Bucket = f.Bucket
-	key.AccessKeyID = f.AccessKeyID
+	key.AccessKeyID = crypt.NewEncrypted(f.AccessKeyID)
 	key.SecretAccessKey = crypt.NewEncrypted(f.SecretAccessKey)
 	key.Notes = nil
 
@@ -56,6 +56,7 @@ type listedStorageKey struct {
 type openedStorageKey struct {
 	models.StorageKey
 
+	AccessKeyID     string  `json:"access_key_id"`
 	SecretAccessKey string  `json:"secret_access_key"`
 	Notes           *string `json:"notes"`
 }
@@ -86,7 +87,11 @@ func Show(r *web.Request) *web.Response {
 		return vaultunlocks.Locked(r, key.Name)
 	}
 
-	opened := openedStorageKey{StorageKey: key, SecretAccessKey: key.SecretAccessKey.Value}
+	opened := openedStorageKey{
+		StorageKey:      key,
+		AccessKeyID:     key.AccessKeyID.Value,
+		SecretAccessKey: key.SecretAccessKey.Value,
+	}
 	if key.Notes != nil {
 		opened.Notes = &key.Notes.Value
 	}

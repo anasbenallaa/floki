@@ -1,8 +1,20 @@
 import type { Button, IconType } from '@xco-agency/corex-ui';
 import type { ComponentProps } from 'react';
 
+import { loginsView, storageKeysView } from '@/lib/vault';
+
 // Icon and Button each know icons that the other doesn't, and pages are shown with both...
 type PageIcon = NonNullable<IconType & ComponentProps<typeof Button>['icon']>;
+
+/** A page that the sidebar lists under another, which opens to show them. */
+export interface AppSubpage {
+    label: string;
+    href: string;
+    /** Other paths that belong to it, when its own isn't their start. */
+    also?: string[];
+    /** Other words that find the page in a search. */
+    keywords?: string[];
+}
 
 export interface AppPage {
     label: string;
@@ -12,6 +24,8 @@ export interface AppPage {
     keywords?: string[];
     /** The pages under it link to each other, so they don't need a way back. */
     isTopLevel?: boolean;
+    /** Pages to list under it in the sidebar. Its own link then opens or closes them, and goes to the first one. */
+    children?: AppSubpage[];
 }
 
 interface SettingsSection {
@@ -136,12 +150,43 @@ export const mainSections: MainSection[] = [
                 href: '/vault',
                 icon: 'key',
                 keywords: ['logins', 'passwords', 'websites', 'storage', 'keys', 'secrets', 'r2', 's3'],
+                children: [
+                    { ...loginsView, also: ['/vault/logins'], keywords: ['passwords', 'websites', 'usernames'] },
+                    { ...storageKeysView, keywords: ['access keys', 'secrets', 'bucket', 'r2', 's3'] },
+                ],
             },
         ],
     },
 ];
 
 export const mainPages = mainSections.flatMap((section) => section.pages);
+
+const isUnder = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+
+/** The page under another that a path belongs to, the one that fits it closest when their paths overlap. */
+export function activeSubpage({ children = [] }: AppPage, path: string) {
+    let best: { page: AppSubpage; length: number } | undefined;
+
+    for (const page of children) {
+        for (const href of [page.href, ...(page.also ?? [])]) {
+            if (isUnder(path, href) && href.length > (best?.length ?? -1)) best = { page, length: href.length };
+        }
+    }
+
+    return best?.page;
+}
+
+/** Where a page can be opened from a menu or a search, which has no room to open one page to show the ones in it. */
+export const navLinks: AppPage[] = mainPages.flatMap((page) =>
+    page.children
+        ? page.children.map(({ label, href, keywords = [] }) => ({
+              label: `${page.label}: ${label}`,
+              href,
+              icon: page.icon,
+              keywords: [page.label, ...(page.keywords ?? []), ...keywords],
+          }))
+        : [page],
+);
 
 export const settingsSections: SettingsSection[] = [
     {
@@ -236,5 +281,5 @@ export const settings: AppPage = { label: 'Settings', href: settingsPages[0].hre
 
 /** The page of a sidebar that a path belongs to. */
 export function sidebarPage(path: string) {
-    return [...mainPages, ...settingsPages].find(({ href }) => path === href || path.startsWith(`${href}/`));
+    return [...mainPages, ...settingsPages].find(({ href }) => isUnder(path, href));
 }

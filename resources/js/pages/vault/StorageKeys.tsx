@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { AddStorageKey } from '@/components/add-storage-key';
 import { Page } from '@/components/page';
 import { hasWords } from '@/lib/search';
-import { vaultViews } from '@/lib/vault';
 
 interface StorageKey {
     id: number;
@@ -20,8 +19,7 @@ export default function StorageKeys({ storageKeys }: { storageKeys: StorageKey[]
 
     return (
         <Page
-            heading="Vault"
-            views={vaultViews}
+            heading="Storage keys"
             backTo={null}
             inlineSize="small"
             primaryAction={{ label: 'New storage key', phoneIcon: 'plus', onClick: () => setAdding(true) }}

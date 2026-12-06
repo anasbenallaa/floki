@@ -16,7 +16,7 @@ type StorageKey struct {
 	Name            string                   `json:"name"`
 	Endpoint        *string                  `json:"endpoint"`
 	Bucket          *string                  `json:"bucket"`
-	AccessKeyID     string                   `json:"access_key_id"`
+	AccessKeyID     crypt.Encrypted[string]  `json:"-"`
 	SecretAccessKey crypt.Encrypted[string]  `json:"-"`
 	Notes           *crypt.Encrypted[string] `json:"-"`
 	CreatedAt       time.Time                `json:"created_at"`

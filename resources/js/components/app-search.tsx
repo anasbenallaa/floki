@@ -3,7 +3,7 @@ import { Command, Icon, type IconType } from '@xco-agency/corex-ui';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
 import { logOut } from '@/lib/log-out';
-import { type AppPage, mainPages, settingsPages, sidebarPage } from '@/lib/pages';
+import { type AppPage, navLinks, settingsPages, sidebarPage } from '@/lib/pages';
 import { type Entry, hasWords, useEntries } from '@/lib/search';
 import { useShortcut } from '@/lib/shortcuts';
 
@@ -40,7 +40,7 @@ const fromEntry = ({ label, detail, keywords, url, isFile }: Entry): Result => (
 });
 
 const appGroups: Group[] = [
-    { heading: 'Pages', results: mainPages.map(fromPage) },
+    { heading: 'Pages', results: navLinks.map(fromPage) },
     { heading: 'Settings', results: settingsPages.map(fromPage) },
     { heading: 'Account', results: [{ id: 'log-out', label: 'Log out', icon: 'exit', open: logOut }] },
 ];
