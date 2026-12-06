@@ -10,7 +10,7 @@ import { ImageCard } from '@/components/image-card';
 import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
 import type { Account, Rates } from '@/lib/accounts';
-import { formatDate } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import { type Filing, filingStatus } from '@/lib/transactions';
 import type { Organization } from '@/types';
@@ -239,8 +239,13 @@ function AnnualReportDue({ report }: { report: Filing }) {
             </div>
             <p className="text-neutral-500">
                 Due the 1st of the formation month each year. You get a reminder every day from a week before, until you
-                mark it as filed in <Link href="/income/llc">Filings</Link>.
+                mark it as filed in <Link href={filingsHref(report)}>Filings</Link>.
             </p>
         </div>
     );
+}
+
+/** The income page of a year that exists, as the next report can be of a year that's still to come. */
+function filingsHref({ year }: Filing) {
+    return `/income/llc/${Math.min(year, Number(today().slice(0, 4)))}#filings`;
 }
