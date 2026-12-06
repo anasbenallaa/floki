@@ -1,9 +1,11 @@
 import { Button, Card, Link, Table, Text } from '@xco-agency/corex-ui';
 
+import { CollapsibleMonthTable, MonthCollapseToggle } from '@/components/month-collapse';
 import { formatDate, today } from '@/lib/dates';
 import { months } from '@/lib/expenses';
 import { type Income, newDayIn } from '@/lib/income';
 import { formatAmount, sum } from '@/lib/money';
+import { useMonthCollapsed } from '@/lib/month-collapse';
 
 interface Props {
     /** January is 0. */
@@ -18,6 +20,10 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
     const name = months[month];
     const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
     const firstDay = `${prefix}-01`;
+    const canCollapse = incomes.length > 2;
+    const [collapsed, setCollapsed] = useMonthCollapsed('self-employed', year, month);
+    const folded = canCollapse && collapsed;
+    const entryKey = incomes.map(({ id }) => id).join(',');
 
     return (
         <Card padding="none">
@@ -32,6 +38,9 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                     ) : (
                         <span className="text-neutral-500">No income</span>
                     )}
+                    {canCollapse && (
+                        <MonthCollapseToggle name={name} folded={folded} onToggle={() => setCollapsed(!collapsed)} />
+                    )}
                     {firstDay <= today() && (
                         <Button
                             variant="tertiary"
@@ -42,69 +51,78 @@ export function MonthCard({ month, year, incomes, onAdd, onEdit }: Props) {
                     )}
                 </div>
                 {incomes.length > 0 && (
-                    <Table>
-                        <Table.HeaderRow>
-                            <Table.HeaderCell listSlot="primary">Client</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="inline">Received on</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Invoice</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled" format="currency">
-                                Amount
-                            </Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled" format="currency">
-                                Tax
-                            </Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled" format="currency">
-                                After tax
-                            </Table.HeaderCell>
-                            <Table.HeaderCell listSlot="secondary">
-                                <Text accessibilityVisibility="exclusive">Actions</Text>
-                            </Table.HeaderCell>
-                        </Table.HeaderRow>
-                        <Table.Body>
-                            {incomes.map((income) => (
-                                <Table.Row key={income.id} onClick={() => onEdit(income)}>
-                                    <Table.Cell>
-                                        <span className="font-medium text-neutral-950">{income.name}</span>
-                                        {/* Without a width of its own, it doesn't make the table wider than the card... */}
-                                        {income.note && (
-                                            <span
-                                                title={income.note}
-                                                className="block w-0 min-w-full truncate font-normal text-neutral-500"
-                                            >
-                                                {income.note}
-                                            </span>
-                                        )}
-                                    </Table.Cell>
-                                    <Table.Cell>{formatDate(income.received_on)}</Table.Cell>
-                                    <Table.Cell>
-                                        {/* The row opens the income instead... */}
-                                        {income.invoice ? (
-                                            <span onClick={(event) => event.stopPropagation()}>
-                                                <Link href={`/invoices/${income.invoice.id}`}>
-                                                    {income.invoice.number}
-                                                </Link>
-                                            </span>
-                                        ) : (
-                                            <span className="text-neutral-500">—</span>
-                                        )}
-                                    </Table.Cell>
-                                    <Table.Cell>{formatAmount(income.amount)}</Table.Cell>
-                                    <Table.Cell>{formatAmount(income.tax)}</Table.Cell>
-                                    <Table.Cell>{formatAmount(income.amount - income.tax)}</Table.Cell>
-                                    <Table.Cell>
-                                        {/* A click on it reaches the row... */}
-                                        <div className="flex justify-end">
-                                            <Button
-                                                variant="tertiary"
-                                                icon="edit"
-                                                accessibilityLabel={`Edit the income from ${income.name} on ${formatDate(income.received_on)}`}
-                                            />
-                                        </div>
-                                    </Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
+                    <CollapsibleMonthTable
+                        name={name}
+                        itemLabel="income"
+                        folded={folded}
+                        canCollapse={canCollapse}
+                        entryKey={entryKey}
+                        onExpand={() => setCollapsed(false)}
+                    >
+                        <Table>
+                            <Table.HeaderRow>
+                                <Table.HeaderCell listSlot="primary">Client</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="inline">Received on</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled">Invoice</Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled" format="currency">
+                                    Amount
+                                </Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled" format="currency">
+                                    Tax
+                                </Table.HeaderCell>
+                                <Table.HeaderCell listSlot="labeled" format="currency">
+                                    After tax
+                                </Table.HeaderCell>
+                                <Table.HeaderCell listSlot="secondary">
+                                    <Text accessibilityVisibility="exclusive">Actions</Text>
+                                </Table.HeaderCell>
+                            </Table.HeaderRow>
+                            <Table.Body>
+                                {incomes.map((income) => (
+                                    <Table.Row key={income.id} onClick={() => onEdit(income)}>
+                                        <Table.Cell>
+                                            <span className="font-medium text-neutral-950">{income.name}</span>
+                                            {/* Without a width of its own, it doesn't make the table wider than the card... */}
+                                            {income.note && (
+                                                <span
+                                                    title={income.note}
+                                                    className="block w-0 min-w-full truncate font-normal text-neutral-500"
+                                                >
+                                                    {income.note}
+                                                </span>
+                                            )}
+                                        </Table.Cell>
+                                        <Table.Cell>{formatDate(income.received_on)}</Table.Cell>
+                                        <Table.Cell>
+                                            {/* The row opens the income instead... */}
+                                            {income.invoice ? (
+                                                <span onClick={(event) => event.stopPropagation()}>
+                                                    <Link href={`/invoices/${income.invoice.id}`}>
+                                                        {income.invoice.number}
+                                                    </Link>
+                                                </span>
+                                            ) : (
+                                                <span className="text-neutral-500">—</span>
+                                            )}
+                                        </Table.Cell>
+                                        <Table.Cell>{formatAmount(income.amount)}</Table.Cell>
+                                        <Table.Cell>{formatAmount(income.tax)}</Table.Cell>
+                                        <Table.Cell>{formatAmount(income.amount - income.tax)}</Table.Cell>
+                                        <Table.Cell>
+                                            {/* A click on it reaches the row... */}
+                                            <div className="flex justify-end">
+                                                <Button
+                                                    variant="tertiary"
+                                                    icon="edit"
+                                                    accessibilityLabel={`Edit the income from ${income.name} on ${formatDate(income.received_on)}`}
+                                                />
+                                            </div>
+                                        </Table.Cell>
+                                    </Table.Row>
+                                ))}
+                            </Table.Body>
+                        </Table>
+                    </CollapsibleMonthTable>
                 )}
             </div>
         </Card>
