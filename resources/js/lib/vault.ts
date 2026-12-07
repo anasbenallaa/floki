@@ -2,3 +2,4 @@
 export const loginsView = { label: 'Logins', href: '/vault', icon: 'lock' as const };
 export const storageKeysView = { label: 'Storage keys', href: '/vault/storage-keys', icon: 'database' as const };
 export const emailAccountsView = { label: 'Email', href: '/vault/email-accounts', icon: 'email' as const };
+export const cloudflareTokensView = { label: 'Cloudflare', href: '/vault/cloudflare-tokens', icon: 'globe' as const };

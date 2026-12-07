@@ -13,7 +13,6 @@ import (
 
 	"app/handlers/buckets"
 	"app/handlers/vaultunlocks"
-	"app/models"
 )
 
 type UploadFiles struct {
@@ -35,25 +34,22 @@ type FindFile struct {
 
 // Show opens a file straight from the storage, with a link that only works for a while.
 func Show(r *web.Request) *web.Response {
-	key, bucket, query, err := Find(r)
+	storage, bucket, query, err := Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	if !vaultunlocks.IsUnlocked(r) {
-		return web.Redirect(buckets.URL(key.ID, bucket, buckets.Parent(query.Path)))
+		return web.Redirect(buckets.URL(storage.Ref, bucket, buckets.Parent(query.Path)))
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	return web.Redirect(client.FileURL(r, bucket, query.Path, time.Hour, query.Download))
 }
 
 func Store(r *web.Request) *web.Response {
-	key, bucket, err := buckets.Find(r)
+	storage, bucket, err := buckets.Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -65,7 +61,7 @@ func Store(r *web.Request) *web.Response {
 
 	folder := buckets.Clean(form.Folder)
 	if !vaultunlocks.IsUnlocked(r) {
-		return buckets.StayLocked(r, key, bucket, folder)
+		return buckets.StayLocked(r, storage, bucket, folder)
 	}
 
 	// A name like .. would leave the folder, or even name the bucket itself...
@@ -79,10 +75,7 @@ func Store(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	for _, file := range form.Files {
 		err := client.Upload(r, bucket, path.Join(folder, file.Name), file.Path(), file.ContentType())
@@ -106,7 +99,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	key, bucket, query, err := Find(r)
+	storage, bucket, query, err := Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -114,13 +107,10 @@ func Destroy(r *web.Request) *web.Response {
 	file := query.Path
 	folder := buckets.Parent(file)
 	if !vaultunlocks.IsUnlocked(r) {
-		return buckets.StayLocked(r, key, bucket, folder)
+		return buckets.StayLocked(r, storage, bucket, folder)
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	err = client.Delete(r, bucket, file)
 	if problem, isProblem := buckets.Problem(err); isProblem {
@@ -131,23 +121,23 @@ func Destroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "File deleted")
 	}
 
-	return web.Redirect(buckets.URL(key.ID, bucket, folder))
+	return web.Redirect(buckets.URL(storage.Ref, bucket, folder))
 }
 
-// Find returns the storage key and the bucket in the route, and the file that the query asks for in the bucket.
-func Find(r *web.Request) (models.StorageKey, string, FindFile, error) {
-	key, bucket, err := buckets.Find(r)
+// Find returns the storage and the bucket in the route, and the file that the query asks for in the bucket.
+func Find(r *web.Request) (buckets.Storage, string, FindFile, error) {
+	storage, bucket, err := buckets.Find(r)
 	if err != nil {
-		return key, "", FindFile{}, err
+		return storage, "", FindFile{}, err
 	}
 
 	query, err := r.Query[FindFile]()
 	if err != nil {
-		return key, "", query, err
+		return storage, "", query, err
 	}
 	if query.Path == "" {
-		return key, "", query, web.Errorf(http.StatusNotFound, "no file was asked for in the bucket %q", bucket)
+		return storage, "", query, web.Errorf(http.StatusNotFound, "no file was asked for in the bucket %q", bucket)
 	}
 
-	return key, bucket, query, nil
+	return storage, bucket, query, nil
 }

@@ -191,6 +191,32 @@ func TestSearchFindsEmailAccountsWithoutTheirSecrets(t *testing.T) {
 		AssertDontSee("horse")
 }
 
+func TestSearchFindsCloudflareTokensWithoutTheirSecrets(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	token := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+		c.Name = "Nexudev"
+		c.Tag = new("Clients")
+		c.Token = crypt.NewEncrypted("correct-horse")
+		c.Notes = new(crypt.NewEncrypted("battery-staple"))
+	})
+	client.Create(factories.CloudflareToken.For("user", factories.User), func(c *models.CloudflareToken) {
+		c.Name = "Nexudev"
+	})
+	browser := client.ActingAs(&user)
+
+	assertFinds(t, browser, "nexudev", "Vault: Nexudev, Cloudflare token")
+	assertFinds(t, browser, "cloudflare r2", "Vault: Nexudev, Cloudflare token")
+	assertFinds(t, browser, "clients", "Vault: Nexudev, Cloudflare token")
+	assertFinds(t, browser, "horse")
+	assertFinds(t, browser, "staple")
+
+	browser.GetJSON("/search?q=nexudev").
+		AssertJSONPath("12.entries.0.url", fmt.Sprintf("/vault/cloudflare-tokens/%d", token.ID)).
+		AssertDontSee("horse").
+		AssertDontSee("staple")
+}
+
 func TestSearchFindsMonitors(t *testing.T) {
 	client := tests.New(t, withUptimeKuma())
 	kuma := httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge

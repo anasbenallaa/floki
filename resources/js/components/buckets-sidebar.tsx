@@ -3,16 +3,16 @@ import { Fragment, useState } from 'react';
 
 import { SecondSidebar, SidebarHeading } from '@/components/second-sidebar';
 import { SidebarLink } from '@/components/sidebar-link';
-import { bucketURL, type KeyBuckets } from '@/lib/buckets';
+import { bucketURL, type StorageBuckets } from '@/lib/buckets';
 
 interface Section {
-    /** The tag of the keys in the section, or nothing for the keys without one. */
+    /** The tag of the storage in the section, or nothing for the storage without one. */
     tag: string | null;
-    keys: KeyBuckets[];
+    keys: StorageBuckets[];
 }
 
 /** Puts the keys without a tag first, then the keys of each tag, by name. */
-function byTag(keys: KeyBuckets[]) {
+function byTag(keys: StorageBuckets[]) {
     const sections = new Map<string | null, Section>([[null, { tag: null, keys: [] }]]);
     for (const key of keys) {
         const section = sections.get(key.tag) ?? { tag: key.tag, keys: [] };
@@ -25,10 +25,10 @@ function byTag(keys: KeyBuckets[]) {
         .sort((a, b) => (a.tag === null ? -1 : b.tag === null ? 1 : a.tag.localeCompare(b.tag)));
 }
 
-/** The buckets of every storage key, grouped by the keys' tags. */
+/** The buckets of every storage key and Cloudflare token, grouped by their tags. */
 export function BucketsSidebar({ open }: { open: boolean }) {
-    const { url, props } = usePage<{ buckets?: KeyBuckets[] }>();
-    const [keys, setKeys] = useState<KeyBuckets[]>([]);
+    const { url, props } = usePage<{ buckets?: StorageBuckets[] }>();
+    const [keys, setKeys] = useState<StorageBuckets[]>([]);
     const path = url.split('?')[0];
 
     // The links stay while the buckets load again, and while the sidebar closes...
@@ -45,14 +45,14 @@ export function BucketsSidebar({ open }: { open: boolean }) {
                     >
                         {section.tag !== null && <SidebarHeading>{section.tag}</SidebarHeading>}
                         {section.keys.map((key) => (
-                            <Fragment key={key.key}>
+                            <Fragment key={key.ref || key.name}>
                                 {key.problem && (
                                     <p className="px-1.5 pb-1 text-[12px] leading-4 text-[#8a8a8a]">
                                         {key.name}: {key.problem}
                                     </p>
                                 )}
                                 {key.buckets.map((bucket) => {
-                                    const href = bucketURL(key.key, bucket);
+                                    const href = bucketURL(key.ref, bucket);
 
                                     return (
                                         <div key={bucket} className="pb-px">
@@ -60,7 +60,7 @@ export function BucketsSidebar({ open }: { open: boolean }) {
                                                 label={bucket}
                                                 href={href}
                                                 icon="database"
-                                                active={path === href}
+                                                active={path === href || path === `${href}/metrics`}
                                             />
                                         </div>
                                     );

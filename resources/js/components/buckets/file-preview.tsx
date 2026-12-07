@@ -18,7 +18,8 @@ const ModelViewer = lazy(() => import('@/components/buckets/model-viewer'));
 const textLimit = 1_000_000;
 
 interface Props {
-    storageKey: number;
+    /** The storage's ref. */
+    storage: string;
     bucket: string;
     /** The file to show, or nothing while the drawer is closed. */
     file?: BucketFile;
@@ -27,13 +28,13 @@ interface Props {
 }
 
 /** Shows a file in a drawer, in the way that suits it: a picture, a PDF, a 3D model to turn, text, or a player. */
-export function FilePreview({ storageKey, bucket, file, onClose, onDelete }: Props) {
+export function FilePreview({ storage, bucket, file, onClose, onDelete }: Props) {
     const [shown, setShown] = useState(file);
 
     // The file stays while the drawer closes...
     if (file && file !== shown) setShown(file);
 
-    const urls = shown && fileURLs(storageKey, bucket, shown.path);
+    const urls = shown && fileURLs(storage, bucket, shown.path);
 
     return (
         <Drawer open={file !== undefined} onOpenChange={(open) => !open && onClose()} swipeable={false}>

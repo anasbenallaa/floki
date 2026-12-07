@@ -35,7 +35,7 @@ type FindFolder struct {
 }
 
 func Store(r *web.Request) *web.Response {
-	key, bucket, err := buckets.Find(r)
+	storage, bucket, err := buckets.Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -47,20 +47,17 @@ func Store(r *web.Request) *web.Response {
 
 	parent := buckets.Clean(form.Folder)
 	if !vaultunlocks.IsUnlocked(r) {
-		return buckets.StayLocked(r, key, bucket, parent)
+		return buckets.StayLocked(r, storage, bucket, parent)
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	folder := path.Join(parent, form.Name)
 	err = client.MakeFolder(r, bucket, folder)
 	if problem, isProblem := buckets.Problem(err); isProblem {
 		inertia.Flash(r, "toast", "The folder wasn't made: "+problem)
 
-		return web.Redirect(buckets.URL(key.ID, bucket, parent))
+		return web.Redirect(buckets.URL(storage.Ref, bucket, parent))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -68,11 +65,11 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Folder made")
 
-	return web.Redirect(buckets.URL(key.ID, bucket, folder))
+	return web.Redirect(buckets.URL(storage.Ref, bucket, folder))
 }
 
 func Destroy(r *web.Request) *web.Response {
-	key, bucket, err := buckets.Find(r)
+	storage, bucket, err := buckets.Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -88,19 +85,16 @@ func Destroy(r *web.Request) *web.Response {
 
 	parent := buckets.Parent(folder)
 	if !vaultunlocks.IsUnlocked(r) {
-		return buckets.StayLocked(r, key, bucket, folder)
+		return buckets.StayLocked(r, storage, bucket, folder)
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	err = client.DeleteFolder(r, bucket, folder)
 	if problem, isProblem := buckets.Problem(err); isProblem {
 		inertia.Flash(r, "toast", "The folder wasn't deleted: "+problem)
 
-		return web.Redirect(buckets.URL(key.ID, bucket, folder))
+		return web.Redirect(buckets.URL(storage.Ref, bucket, folder))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -108,5 +102,5 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Folder deleted")
 
-	return web.Redirect(buckets.URL(key.ID, bucket, parent))
+	return web.Redirect(buckets.URL(storage.Ref, bucket, parent))
 }

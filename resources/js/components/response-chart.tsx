@@ -1,11 +1,7 @@
 import { PartTooltip } from '@/components/part-tooltip';
 import { type CurvePoint, curvePath, ticksBetween, toCurve } from '@/lib/curves';
-import { partTime, usePickedPart } from '@/lib/parts';
+import { partTime, timeLabels, usePickedPart } from '@/lib/parts';
 import { formatResponseTime, type History, type Part, statusLabels } from '@/lib/uptime';
-
-const minute = 60;
-const hour = 60 * minute;
-const day = 24 * hour;
 
 /** At least one of the parts needs a response time. */
 export function ResponseChart({ parts, partLength }: Pick<History, 'parts' | 'partLength'>) {
@@ -150,23 +146,4 @@ function noResponse({ status }: Part) {
     if (!status) return 'Nothing recorded';
 
     return status === 'up' || status === 'partial' ? 'No response time' : statusLabels[status];
-}
-
-/** Labels the parts in which a round time starts, except at the sides, where there's no room. */
-function timeLabels(parts: Part[], partLength: number) {
-    const total = parts.length * partLength;
-    const step = total <= hour ? 15 * minute : total <= day ? 6 * hour : day;
-    const format: Intl.DateTimeFormatOptions =
-        step === day ? { month: 'short', day: 'numeric' } : { hour: 'numeric', minute: '2-digit' };
-
-    const steps = parts.map(({ startsAt }) => {
-        const start = new Date(startsAt);
-
-        return Math.floor((start.getTime() / 1000 - start.getTimezoneOffset() * minute) / step);
-    });
-
-    return parts
-        .map(({ startsAt }, index) => ({ index, label: new Date(startsAt).toLocaleString(undefined, format) }))
-        .filter(({ index }) => index > 0 && steps[index] !== steps[index - 1])
-        .filter(({ index }) => index > parts.length * 0.04 && index < parts.length * 0.96);
 }

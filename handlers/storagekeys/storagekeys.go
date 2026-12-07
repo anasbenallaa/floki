@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/buckets"
 	"app/handlers/vaultunlocks"
 	"app/models"
 )
@@ -91,9 +92,7 @@ func Show(r *web.Request) *web.Response {
 		return vaultunlocks.Locked(r, key.Name)
 	}
 
-	tags, err := model.Related[models.StorageKey](models.CurrentUser(r), "storage_keys").
-		WhereNotNull("tag").Distinct().OrderBy("tag").
-		Pluck[string](r, "tag")
+	tags, err := buckets.Tags(r, models.CurrentUser(r))
 	if err != nil {
 		return web.Fail(err)
 	}

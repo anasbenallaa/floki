@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -106,7 +107,7 @@ func TestBucketsSayWhyNoBucketOpens(t *testing.T) {
 	client.ActingAs(&user).Get("/buckets").
 		AssertInertia("buckets/Index").
 		AssertProp("buckets", []any{
-			map[string]any{"key": refused.ID, "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
+			map[string]any{"ref": strconv.FormatInt(refused.ID, 10), "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
 		})
 	client.ActingAs(&newcomer).Get("/buckets").
 		AssertInertia("buckets/Index").
@@ -142,10 +143,10 @@ func TestTheSidebarListsTheBucketsOfEveryStorageKey(t *testing.T) {
 
 	page.LoadDeferredProps().AssertProp("buckets", []any{
 		map[string]any{
-			"key": account.ID, "name": "Account", "tag": "Nexudev Staging", "buckets": []any{"Archive", "photos"}, "problem": "",
+			"ref": strconv.FormatInt(account.ID, 10), "name": "Account", "tag": "Nexudev Staging", "buckets": []any{"Archive", "photos"}, "problem": "",
 		},
-		map[string]any{"key": backups.ID, "name": "Backups", "tag": nil, "buckets": []any{"backups"}, "problem": ""},
-		map[string]any{"key": refused.ID, "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
+		map[string]any{"ref": strconv.FormatInt(backups.ID, 10), "name": "Backups", "tag": nil, "buckets": []any{"backups"}, "problem": ""},
+		map[string]any{"ref": strconv.FormatInt(refused.ID, 10), "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
 	})
 	storage.AssertSentCount(2)
 	storage.AssertSent(func(req *httpclienttest.Request) bool {
@@ -171,7 +172,7 @@ func TestBrowsingABucketNeedsTheVaultUnlocked(t *testing.T) {
 
 	unlockedBrowser(client, &user, path).Get(path+"?folder=photos/").
 		AssertInertia("buckets/Show").
-		AssertProp("storageKey", map[string]any{"id": key.ID, "name": "Backups"}).
+		AssertProp("storage", map[string]any{"ref": strconv.FormatInt(key.ID, 10), "name": "Backups", "hasMetrics": false}).
 		AssertProp("bucket", "backups").
 		AssertProp("folder", "photos").
 		AssertProp("problem", "").

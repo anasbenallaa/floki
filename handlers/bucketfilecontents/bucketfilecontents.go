@@ -16,7 +16,7 @@ import (
 // Show sends what a file holds through the app, for previews that read it in the page, as the storage's own links
 // can't be read from another site.
 func Show(r *web.Request) *web.Response {
-	key, bucket, query, err := bucketfiles.Find(r)
+	storage, bucket, query, err := bucketfiles.Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -25,10 +25,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Abortf(http.StatusLocked, "Unlock the vault to preview this file.")
 	}
 
-	client, err := key.Client()
-	if err != nil {
-		return web.Fail(err)
-	}
+	client := storage.Client
 
 	res, err := client.Open(r, bucket, query.Path)
 	if refused := (*s3.Error)(nil); errors.As(err, &refused) && refused.Status == http.StatusNotFound {

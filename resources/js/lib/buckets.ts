@@ -1,8 +1,12 @@
-/** The buckets that a storage key opens: its own, or every bucket of an account for a key without one. */
-export interface KeyBuckets {
-    key: number;
+/**
+ * The buckets that a storage key opens, its own or every bucket of an account for a key without one, or the buckets of
+ * an account of a Cloudflare token.
+ */
+export interface StorageBuckets {
+    /** Names the storage in links. */
+    ref: string;
     name: string;
-    /** Groups the buckets of keys that share it in the sidebar. */
+    /** Groups the buckets that share it in the sidebar. */
     tag: string | null;
     buckets: string[];
     /** Why the buckets of an account couldn't be listed. */
@@ -32,26 +36,68 @@ export interface Listing {
 const query = (name: string, path: string) => `${name}=${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** The page of a folder in a bucket, or of the bucket itself. */
-export function bucketURL(key: number, bucket: string, folder = '') {
-    const page = `/buckets/${key}/${encodeURIComponent(bucket)}`;
+export function bucketURL(storage: string, bucket: string, folder = '') {
+    const page = `/buckets/${storage}/${encodeURIComponent(bucket)}`;
 
     return folder ? `${page}?${query('folder', folder)}` : page;
 }
 
 /** Where a file opens, or where a file or folder is deleted. */
-export function itemURL(key: number, bucket: string, kind: 'files' | 'folders', path: string) {
-    return `/buckets/${key}/${encodeURIComponent(bucket)}/${kind}?${query('path', path)}`;
+export function itemURL(storage: string, bucket: string, kind: 'files' | 'folders', path: string) {
+    return `/buckets/${storage}/${encodeURIComponent(bucket)}/${kind}?${query('path', path)}`;
+}
+
+/** What Cloudflare recorded about a bucket. */
+export function metricsURL(storage: string, bucket: string) {
+    return `/buckets/${storage}/${encodeURIComponent(bucket)}/metrics`;
 }
 
 /** The links of a file: to show it, to save it, and to read what it holds in the page. */
-export function fileURLs(key: number, bucket: string, path: string) {
-    const open = itemURL(key, bucket, 'files', path);
+export function fileURLs(storage: string, bucket: string, path: string) {
+    const open = itemURL(storage, bucket, 'files', path);
 
     return {
         open,
         download: `${open}&download=1`,
-        contents: `/buckets/${key}/${encodeURIComponent(bucket)}/files/contents?${query('path', path)}`,
+        contents: `/buckets/${storage}/${encodeURIComponent(bucket)}/files/contents?${query('path', path)}`,
     };
+}
+
+/** What opens the buckets of a page: a storage key, or an account of a Cloudflare token, which has metrics. */
+export interface OpenedStorage {
+    ref: string;
+    name: string;
+    hasMetrics: boolean;
+}
+
+export type MetricsPeriod = 'day' | 'week' | 'month';
+
+/** What Cloudflare recorded about a bucket in a part of the period. */
+export interface MetricsPart {
+    startsAt: string;
+    /** In bytes, and null, like objects, when nothing was recorded. */
+    storage: number | null;
+    objects: number | null;
+    classA: number;
+    classB: number;
+    errors: number;
+    /** In bytes, without the transfers under 100 KiB. */
+    retrieved: number;
+}
+
+export interface BucketMetrics {
+    /** In seconds. */
+    partLength: number;
+    parts: MetricsPart[];
+    storage: number | null;
+    objects: number | null;
+    classA: number;
+    classB: number;
+    errors: number;
+    retrieved: number;
+    byStatus: { status: number; requests: number }[];
+    /** Why Cloudflare gave no metrics. */
+    problem: string;
 }
 
 export type PreviewKind = 'image' | 'pdf' | 'video' | 'audio' | 'model' | 'text' | 'other';

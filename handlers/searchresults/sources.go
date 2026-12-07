@@ -134,7 +134,15 @@ func vault(ctx context.Context) ([]search.Searchable, error) {
 		return nil, err
 	}
 
-	records := make([]search.Searchable, 0, len(logins)+len(keys)+len(accounts))
+	tokens, err := model.Related[models.CloudflareToken](models.CurrentUser(ctx), "cloudflare_tokens").
+		OrderByRaw("lower(name)").OrderBy("id").
+		Select("id", "name", "tag").
+		Get[models.CloudflareToken](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	records := make([]search.Searchable, 0, len(logins)+len(keys)+len(accounts)+len(tokens))
 	for _, login := range logins {
 		records = append(records, login)
 	}
@@ -143,6 +151,9 @@ func vault(ctx context.Context) ([]search.Searchable, error) {
 	}
 	for _, account := range accounts {
 		records = append(records, account)
+	}
+	for _, token := range tokens {
+		records = append(records, token)
 	}
 
 	return records, nil

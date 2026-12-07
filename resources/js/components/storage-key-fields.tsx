@@ -1,9 +1,10 @@
 import { type InertiaFormProps } from '@inertiajs/react';
-import { Combobox, PasswordField, TextField } from '@xco-agency/corex-ui';
+import { PasswordField, TextField } from '@xco-agency/corex-ui';
 
 import { ConnectionTest } from '@/components/connection-test';
 import { CopyButton } from '@/components/copy-button';
 import { CopyablePasswordField } from '@/components/copyable-password-field';
+import { TagField } from '@/components/tag-field';
 
 export interface StorageKeyData {
     name: string;
@@ -89,49 +90,6 @@ export function StorageKeyFields({ form, tags, saved = false, withoutConnectionT
                 error={form.errors.notes}
             />
         </>
-    );
-}
-
-interface TagFieldProps {
-    tags: string[];
-    value: string;
-    onChange: (tag: string) => void;
-    error?: string;
-}
-
-/** A tag to write, or one that other keys have, to choose from as it's written. */
-function TagField({ tags, value, onChange, error }: TagFieldProps) {
-    const search = value.trim().toLowerCase();
-    const found = tags.filter((tag) => tag !== value && tag.toLowerCase().includes(search));
-
-    return (
-        <Combobox
-            items={found}
-            filter={false}
-            value={null}
-            onValueChange={(tag: string | null) => tag && onChange(tag)}
-            inputValue={value}
-            onInputValueChange={onChange}
-        >
-            <Combobox.Input
-                label="Tag (optional)"
-                placeholder="Nexudev Staging"
-                helpText="Buckets of keys with the same tag are grouped together in Buckets."
-                value={value}
-                onChange={onChange}
-                error={error}
-                showChevron={found.length > 0}
-            />
-            <Combobox.Content maxHeight={256}>
-                <Combobox.List aria-label="Tags">
-                    {found.map((tag) => (
-                        <Combobox.Item key={tag} value={tag}>
-                            {tag}
-                        </Combobox.Item>
-                    ))}
-                </Combobox.List>
-            </Combobox.Content>
-        </Combobox>
     );
 }
 

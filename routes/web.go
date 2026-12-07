@@ -16,9 +16,12 @@ import (
 	"app/handlers/bucketfilecontents"
 	"app/handlers/bucketfiles"
 	"app/handlers/bucketfolders"
+	"app/handlers/bucketmetrics"
 	"app/handlers/buckets"
 	"app/handlers/clients"
 	"app/handlers/clientstatuses"
+	"app/handlers/cloudflaretokenconnections"
+	"app/handlers/cloudflaretokens"
 	"app/handlers/dashboard"
 	"app/handlers/dashboardcards"
 	"app/handlers/declarationpapers"
@@ -181,18 +184,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/uptime/{type}/{monitor}", monitors.Show).Name("monitors.show")
 
 		route.Get("/buckets", buckets.Index).Name("buckets.index")
-		route.Get("/buckets/{key}/{bucket}", buckets.Show).Name("buckets.show")
+		route.Get("/buckets/{storage}/{bucket}", buckets.Show).Name("buckets.show")
+		route.Get("/buckets/{storage}/{bucket}/metrics", bucketmetrics.Show)
 		// Opens a file with a link that has to stay out of the browser's cache...
-		route.Get("/buckets/{key}/{bucket}/files", bucketfiles.Show).
+		route.Get("/buckets/{storage}/{bucket}/files", bucketfiles.Show).
 			Middleware(middleware.CacheHeaders{NoStore: true})
-		route.Post("/buckets/{key}/{bucket}/files", bucketfiles.Store).
+		route.Post("/buckets/{storage}/{bucket}/files", bucketfiles.Store).
 			Limits(web.Limits{Uploads: 512 << 20}).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("bucket-upload"))
-		route.Delete("/buckets/{key}/{bucket}/files", bucketfiles.Destroy)
-		route.Get("/buckets/{key}/{bucket}/files/contents", bucketfilecontents.Show).
+		route.Delete("/buckets/{storage}/{bucket}/files", bucketfiles.Destroy)
+		route.Get("/buckets/{storage}/{bucket}/files/contents", bucketfilecontents.Show).
 			Middleware(middleware.CacheHeaders{NoStore: true})
-		route.Post("/buckets/{key}/{bucket}/folders", bucketfolders.Store)
-		route.Delete("/buckets/{key}/{bucket}/folders", bucketfolders.Destroy)
+		route.Post("/buckets/{storage}/{bucket}/folders", bucketfolders.Store)
+		route.Delete("/buckets/{storage}/{bucket}/folders", bucketfolders.Destroy)
 
 		route.Get("/vault", logins.Index).Name("vault.index")
 		route.Post("/vault/unlock", vaultunlocks.Store).
@@ -225,6 +229,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Patch("/vault/email-accounts/{account}", emailaccounts.Update)
 		route.Delete("/vault/email-accounts/{account}", emailaccounts.Destroy)
+		route.Get("/vault/cloudflare-tokens", cloudflaretokens.Index).Name("cloudflare-tokens.index")
+		route.Post("/vault/cloudflare-tokens", cloudflaretokens.Store)
+		route.Post("/vault/cloudflare-tokens/connection", cloudflaretokenconnections.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("cloudflare-token-connection"))
+		// The page holds the token, which browsers shouldn't keep on disk either...
+		route.Get("/vault/cloudflare-tokens/{token}", cloudflaretokens.Show).Name("cloudflare-tokens.show").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Patch("/vault/cloudflare-tokens/{token}", cloudflaretokens.Update)
+		route.Delete("/vault/cloudflare-tokens/{token}", cloudflaretokens.Destroy)
 
 		route.Get("/settings/passkeys", passkeys.Index).Name("passkeys.index")
 		route.Post("/settings/passkeys/options", passkeys.Create).

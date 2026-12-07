@@ -1,7 +1,9 @@
 import { InfiniteScroll, Link } from '@inertiajs/react';
-import { Banner, Button, Card, EmptyState, Icon, Spinner } from '@xco-agency/corex-ui';
+import { Banner, Button, Card, EmptyState, Spinner } from '@xco-agency/corex-ui';
 import { type MouseEvent, type ReactNode, useState } from 'react';
 
+import { BucketTabs } from '@/components/buckets/bucket-tabs';
+import { Breadcrumbs } from '@/components/buckets/breadcrumbs';
 import { type Deleting, DeleteItem } from '@/components/buckets/delete-item';
 import { FilePreview } from '@/components/buckets/file-preview';
 import { NewFolder } from '@/components/buckets/new-folder';
@@ -10,17 +12,17 @@ import { Page } from '@/components/page';
 import {
     type BucketFile,
     bucketURL,
-    crumbs,
     extensionOf,
     formatModified,
     formatSize,
     itemURL,
     type Listing,
+    type OpenedStorage,
     previewKind,
 } from '@/lib/buckets';
 
 interface Props {
-    storageKey: { id: number; name: string };
+    storage: OpenedStorage;
     bucket: string;
     /** The folder that's open, or nothing for the top of the bucket. */
     folder: string;
@@ -29,22 +31,23 @@ interface Props {
     problem: string;
 }
 
-export default function Bucket({ storageKey, bucket, folder, listing, problem }: Props) {
+export default function Bucket({ storage, bucket, folder, listing, problem }: Props) {
     const [dialog, setDialog] = useState<'upload' | 'folder'>();
     const [deleting, setDeleting] = useState<Deleting>();
     const [previewing, setPreviewing] = useState<BucketFile>();
-    const base = `/buckets/${storageKey.id}/${encodeURIComponent(bucket)}`;
+    const base = `/buckets/${storage.ref}/${encodeURIComponent(bucket)}`;
 
     return (
         <Page
             heading="Buckets"
-            accessory={<Breadcrumbs storageKey={storageKey.id} bucket={bucket} folder={folder} />}
+            accessory={<Breadcrumbs storage={storage.ref} bucket={bucket} folder={folder} />}
             inlineSize="large"
             primaryAction={{ label: 'Upload', phoneIcon: 'upload', onClick: () => setDialog('upload') }}
             secondaryActions={[{ label: 'New folder', icon: 'folder-add', onClick: () => setDialog('folder') }]}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
+                {storage.hasMetrics && <BucketTabs storage={storage.ref} bucket={bucket} current="files" />}
                 {problem && (
                     <Banner tone="critical" heading="The folder couldn't be listed">
                         {problem}
@@ -72,19 +75,19 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
                                             key={entry.path}
                                             name={entry.name}
                                             icon={<FolderIcon />}
-                                            href={bucketURL(storageKey.id, bucket, entry.path)}
+                                            href={bucketURL(storage.ref, bucket, entry.path)}
                                             onDelete={() =>
                                                 setDeleting({
                                                     kind: 'folder',
                                                     name: entry.name,
-                                                    href: itemURL(storageKey.id, bucket, 'folders', entry.path),
+                                                    href: itemURL(storage.ref, bucket, 'folders', entry.path),
                                                 })
                                             }
                                         />
                                     );
                                 }
 
-                                const href = itemURL(storageKey.id, bucket, 'files', entry.path);
+                                const href = itemURL(storage.ref, bucket, 'files', entry.path);
 
                                 return (
                                     <Tile
@@ -129,7 +132,7 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
                 onClose={() => setDialog(undefined)}
             />
             <FilePreview
-                storageKey={storageKey.id}
+                storage={storage.ref}
                 bucket={bucket}
                 file={previewing}
                 onClose={() => setPreviewing(undefined)}
@@ -138,51 +141,12 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
                     setDeleting({
                         kind: 'file',
                         name: file.name,
-                        href: itemURL(storageKey.id, bucket, 'files', file.path),
+                        href: itemURL(storage.ref, bucket, 'files', file.path),
                     });
                 }}
             />
             <DeleteItem item={deleting} onClose={() => setDeleting(undefined)} />
         </Page>
-    );
-}
-
-/** The bucket and the folders that lead to the open one, after the heading. */
-function Breadcrumbs({ storageKey, bucket, folder }: { storageKey: number; bucket: string; folder: string }) {
-    const path = [{ name: bucket, path: '' }, ...crumbs(folder)];
-
-    return (
-        <nav aria-label="Folders" className="min-w-0">
-            <ol className="flex min-w-0 items-center text-neutral-500">
-                {path.map((crumb, index) => {
-                    const isCurrent = index === path.length - 1;
-
-                    return (
-                        // Phones have room for the folder and the one it's in...
-                        <li
-                            key={crumb.path}
-                            className={`flex min-w-0 items-center ${index < path.length - 2 ? 'max-sm:hidden' : ''}`}
-                        >
-                            <span className="shrink-0 opacity-60">
-                                <Icon source="chevron-right" color="subdued" />
-                            </span>
-                            {isCurrent ? (
-                                <span aria-current="page" className="truncate px-1 font-medium text-neutral-950">
-                                    {crumb.name}
-                                </span>
-                            ) : (
-                                <Link
-                                    href={bucketURL(storageKey, bucket, crumb.path)}
-                                    className="focus-ring truncate rounded-md px-1 hover:text-neutral-950"
-                                >
-                                    {crumb.name}
-                                </Link>
-                            )}
-                        </li>
-                    );
-                })}
-            </ol>
-        </nav>
     );
 }
 

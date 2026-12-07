@@ -25,21 +25,22 @@ type User struct {
 	CreatedAt      time.Time                 `json:"created_at"`
 	UpdatedAt      time.Time                 `json:"updated_at"`
 
-	Passkeys       []Passkey       `json:"-" model:"has_many"`
-	Alerts         []Alert         `json:"-" model:"has_many"`
-	Organizations  []Organization  `json:"-" model:"has_many"`
-	Documents      []Document      `json:"-" model:"has_many_through,through=organizations.documents"`
-	Accounts       []Account       `json:"-" model:"has_many_through,through=organizations.accounts"`
-	InvoiceDesigns []InvoiceDesign `json:"-" model:"has_many_through,through=organizations.invoice_designs"`
-	ExpenseSheets  []ExpenseSheet  `json:"-" model:"has_many_through,through=organizations.expense_sheets"`
-	Loans          []Loan          `json:"-" model:"has_many_through,through=organizations.loans"`
-	Incomes        []Income        `json:"-" model:"has_many_through,through=organizations.incomes"`
-	Invoices       []Invoice       `json:"-" model:"has_many_through,through=organizations.invoices"`
-	Transactions   []Transaction   `json:"-" model:"has_many_through,through=organizations.transactions"`
-	Clients        []Client        `json:"-" model:"has_many"`
-	Logins         []Login         `json:"-" model:"has_many"`
-	StorageKeys    []StorageKey    `json:"-" model:"has_many"`
-	EmailAccounts  []EmailAccount  `json:"-" model:"has_many"`
+	Passkeys         []Passkey         `json:"-" model:"has_many"`
+	Alerts           []Alert           `json:"-" model:"has_many"`
+	Organizations    []Organization    `json:"-" model:"has_many"`
+	Documents        []Document        `json:"-" model:"has_many_through,through=organizations.documents"`
+	Accounts         []Account         `json:"-" model:"has_many_through,through=organizations.accounts"`
+	InvoiceDesigns   []InvoiceDesign   `json:"-" model:"has_many_through,through=organizations.invoice_designs"`
+	ExpenseSheets    []ExpenseSheet    `json:"-" model:"has_many_through,through=organizations.expense_sheets"`
+	Loans            []Loan            `json:"-" model:"has_many_through,through=organizations.loans"`
+	Incomes          []Income          `json:"-" model:"has_many_through,through=organizations.incomes"`
+	Invoices         []Invoice         `json:"-" model:"has_many_through,through=organizations.invoices"`
+	Transactions     []Transaction     `json:"-" model:"has_many_through,through=organizations.transactions"`
+	Clients          []Client          `json:"-" model:"has_many"`
+	Logins           []Login           `json:"-" model:"has_many"`
+	StorageKeys      []StorageKey      `json:"-" model:"has_many"`
+	EmailAccounts    []EmailAccount    `json:"-" model:"has_many"`
+	CloudflareTokens []CloudflareToken `json:"-" model:"has_many"`
 
 	ElectricitySetting    *ElectricitySetting    `json:"-" model:"has_one"`
 	ElectricityStatements []ElectricityStatement `json:"-" model:"has_many"`
