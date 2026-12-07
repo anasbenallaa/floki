@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Form } from '@/components/form';
 import { Page } from '@/components/page';
 import { PasskeyUnlock } from '@/components/passkey-unlock';
-import { storageKeysView } from '@/lib/vault';
+import { emailAccountsView, storageKeysView } from '@/lib/vault';
 
 interface Props {
     /** What the page opens once the vault is unlocked, like the website of a login. */
@@ -17,8 +17,14 @@ export default function Locked({ heading, hasPasskey }: Props) {
     const form = useForm({ password: '' });
     const [passkeyError, setPasskeyError] = useState<string>();
     const { url } = usePage();
-    const isStorageKey = url.startsWith(`${storageKeysView.href}/`);
-    const opens = url.startsWith('/buckets/') ? 'bucket' : isStorageKey ? 'storage key' : 'login';
+    const view = [storageKeysView, emailAccountsView].find(({ href }) => url.startsWith(`${href}/`));
+    const opens = url.startsWith('/buckets/')
+        ? 'bucket'
+        : view === storageKeysView
+          ? 'storage key'
+          : view === emailAccountsView
+            ? 'email account'
+            : 'login';
 
     function unlock() {
         setPasskeyError(undefined);
@@ -31,7 +37,7 @@ export default function Locked({ heading, hasPasskey }: Props) {
     }
 
     return (
-        <Page heading={heading} inlineSize="small" backTo={isStorageKey ? storageKeysView : undefined}>
+        <Page heading={heading} inlineSize="small" backTo={view}>
             <Card
                 heading="Unlock the vault"
                 description={`${hasPasskey ? 'Use a passkey or your account password' : 'Enter your account password'} to open this ${opens}. The vault locks again after 15 minutes.`}

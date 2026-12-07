@@ -44,11 +44,6 @@ func withUptimeKuma() laraveltest.Option {
 	})
 }
 
-// withoutUptimeKuma keeps tests from reaching the Uptime Kuma that .env may point to.
-func withoutUptimeKuma() laraveltest.Option {
-	return laraveltest.Env(map[string]string{"UPTIME_KUMA_URL": "", "UPTIME_KUMA_API_KEY": ""})
-}
-
 func TestUptimeNeedsAVerifiedUser(t *testing.T) {
 	client := tests.New(t)
 

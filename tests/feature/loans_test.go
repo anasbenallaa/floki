@@ -152,7 +152,7 @@ func TestLoansOfOthersCantBeOpened(t *testing.T) {
 }
 
 func TestExpensesDontCountLoans(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))

@@ -21,9 +21,11 @@ interface Props {
     tags: string[];
     /** A saved key can be copied. */
     saved?: boolean;
+    /** Leaves out the connection test, for a page that shows it elsewhere, like in its card's header. */
+    withoutConnectionTest?: boolean;
 }
 
-export function StorageKeyFields({ form, tags, saved = false }: Props) {
+export function StorageKeyFields({ form, tags, saved = false, withoutConnectionTest = false }: Props) {
     const { name, tag, endpoint, bucket, access_key_id, secret_access_key, notes } = form.data;
     const secret = {
         label: 'Secret access key',
@@ -77,7 +79,7 @@ export function StorageKeyFields({ form, tags, saved = false }: Props) {
                 {saved && <CopyButton slot="accessory" name="access key ID" value={access_key_id} />}
             </TextField>
             {saved ? <CopyablePasswordField {...secret} copyName="secret access key" /> : <PasswordField {...secret} />}
-            <ConnectionTest data={form.data} />
+            {!withoutConnectionTest && <ConnectionTest data={form.data} />}
             <TextField
                 label="Notes (optional)"
                 details="Anything that helps you use this key, like its region or what it may do."
@@ -138,8 +140,14 @@ interface Connection {
     message: string;
 }
 
+interface ConnectionTestProps {
+    data: StorageKeyData;
+    /** In a card's header, the result comes before the button, which stays at the end. */
+    inHeader?: boolean;
+}
+
 /** Tries the keys as they're written, before they're saved. */
-function ConnectionTest({ data }: { data: StorageKeyData }) {
+export function ConnectionTest({ data, inHeader = false }: ConnectionTestProps) {
     const http = useHttp<Record<string, never>, Connection>({});
     const [tested, setTested] = useState<{ keys: string; result: Connection }>();
     const { endpoint, bucket, access_key_id, secret_access_key } = data;
@@ -158,7 +166,7 @@ function ConnectionTest({ data }: { data: StorageKeyData }) {
     }
 
     return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${inHeader ? 'flex-row-reverse' : ''}`}>
             <Button loading={http.processing} onClick={test}>
                 Test connection
             </Button>

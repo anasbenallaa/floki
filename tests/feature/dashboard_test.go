@@ -53,7 +53,7 @@ var defaultCards = []any{
 }
 
 func TestTheDashboardStartsWithEveryCardAndLoadsThemAfterRendering(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User)
 
 	client.ActingAs(&user).Get("/dashboard").
@@ -71,7 +71,7 @@ func TestTheDashboardStartsWithEveryCardAndLoadsThemAfterRendering(t *testing.T)
 }
 
 func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2027, 5, 15, 12, 0, 0, 0, time.UTC))
 
@@ -158,7 +158,7 @@ func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
 }
 
 func TestTheDashboardHasShortcutsToTheVaultWithoutPasswords(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2027, 5, 1, 12, 0, 0, 0, time.UTC))
 	older := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
@@ -205,7 +205,7 @@ func saveCards(t *testing.T, client *laraveltest.Client, user *models.User, card
 }
 
 func TestUsersCanArrangeTheirDashboard(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User)
 
 	saveCards(t, client, &user,
@@ -240,7 +240,7 @@ func TestUsersCanArrangeTheirDashboard(t *testing.T) {
 }
 
 func TestTheDashboardLeavesOutCardsThatAreGone(t *testing.T) {
-	client := tests.New(t, withoutUptimeKuma())
+	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) {
 		u.DashboardCards = new(db.NewJSON([]models.DashboardCard{
 			{ID: "overview", Size: models.FullCard},

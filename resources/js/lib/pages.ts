@@ -1,7 +1,7 @@
 import type { Button, IconType } from '@xco-agency/corex-ui';
 import type { ComponentProps } from 'react';
 
-import { loginsView, storageKeysView } from '@/lib/vault';
+import { emailAccountsView, loginsView, storageKeysView } from '@/lib/vault';
 
 // Icon and Button each know icons that the other doesn't, and pages are shown with both...
 type PageIcon = NonNullable<IconType & ComponentProps<typeof Button>['icon']>;
@@ -157,10 +157,22 @@ export const mainSections: MainSection[] = [
                 label: 'Vault',
                 href: '/vault',
                 icon: 'key',
-                keywords: ['logins', 'passwords', 'websites', 'storage', 'keys', 'secrets', 'r2', 's3'],
+                keywords: [
+                    'logins',
+                    'passwords',
+                    'websites',
+                    'storage',
+                    'keys',
+                    'secrets',
+                    'r2',
+                    's3',
+                    'email',
+                    'smtp',
+                ],
                 children: [
                     { ...loginsView, also: ['/vault/logins'], keywords: ['passwords', 'websites', 'usernames'] },
                     { ...storageKeysView, keywords: ['access keys', 'secrets', 'bucket', 'r2', 's3'] },
+                    { ...emailAccountsView, keywords: ['mail', 'smtp', 'resend', 'brevo', 'api keys', 'secrets'] },
                 ],
             },
         ],

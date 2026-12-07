@@ -39,6 +39,7 @@ type User struct {
 	Clients        []Client        `json:"-" model:"has_many"`
 	Logins         []Login         `json:"-" model:"has_many"`
 	StorageKeys    []StorageKey    `json:"-" model:"has_many"`
+	EmailAccounts  []EmailAccount  `json:"-" model:"has_many"`
 
 	ElectricitySetting    *ElectricitySetting    `json:"-" model:"has_one"`
 	ElectricityStatements []ElectricityStatement `json:"-" model:"has_many"`

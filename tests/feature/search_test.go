@@ -166,6 +166,31 @@ func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
 		AssertDontSee("staple")
 }
 
+func TestSearchFindsEmailAccountsWithoutTheirSecrets(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	account := client.Create(factories.EmailAccount.For("user", &user), func(a *models.EmailAccount) {
+		a.Name = "Acme mail"
+		a.Host = new("smtp.example.com")
+		a.Username = new(crypt.NewEncrypted("hello@example.com"))
+		a.Password = new(crypt.NewEncrypted("correct-horse"))
+	})
+	client.Create(factories.EmailAccount.For("user", factories.User), func(a *models.EmailAccount) {
+		a.Name = "Acme mail"
+	})
+	browser := client.ActingAs(&user)
+
+	assertFinds(t, browser, "acme", "Vault: Acme mail, SMTP · smtp.example.com")
+	assertFinds(t, browser, "email smtp", "Vault: Acme mail, SMTP · smtp.example.com")
+	assertFinds(t, browser, "hello@example.com")
+	assertFinds(t, browser, "horse")
+
+	browser.GetJSON("/search?q=acme").
+		AssertJSONPath("12.entries.0.url", fmt.Sprintf("/vault/email-accounts/%d", account.ID)).
+		AssertDontSee("hello@example.com").
+		AssertDontSee("horse")
+}
+
 func TestSearchFindsMonitors(t *testing.T) {
 	client := tests.New(t, withUptimeKuma())
 	kuma := httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge

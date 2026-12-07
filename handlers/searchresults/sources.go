@@ -126,12 +126,23 @@ func vault(ctx context.Context) ([]search.Searchable, error) {
 		return nil, err
 	}
 
-	records := make([]search.Searchable, 0, len(logins)+len(keys))
+	accounts, err := model.Related[models.EmailAccount](models.CurrentUser(ctx), "email_accounts").
+		OrderByRaw("lower(name)").OrderBy("id").
+		Select("id", "name", "provider", "host", "domain").
+		Get[models.EmailAccount](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	records := make([]search.Searchable, 0, len(logins)+len(keys)+len(accounts))
 	for _, login := range logins {
 		records = append(records, login)
 	}
 	for _, key := range keys {
 		records = append(records, key)
+	}
+	for _, account := range accounts {
+		records = append(records, account)
 	}
 
 	return records, nil

@@ -25,7 +25,10 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"SEARCH_ENGINE":        "database",
 			"SESSION_DRIVER":       "memory",
 			"SMS_SENDER":           "log",
-			"WORKFLOW_STORE":       "memory",
+			// The tests that need Uptime Kuma fake their own, instead of the one that .env may point to...
+			"UPTIME_KUMA_API_KEY": "",
+			"UPTIME_KUMA_URL":     "",
+			"WORKFLOW_STORE":      "memory",
 		}),
 		laraveltest.RefreshDatabase,
 	}, with...)
