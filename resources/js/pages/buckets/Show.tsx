@@ -6,16 +6,7 @@ import { type Deleting, DeleteItem } from '@/components/buckets/delete-item';
 import { NewFolder } from '@/components/buckets/new-folder';
 import { UploadFiles } from '@/components/buckets/upload-files';
 import { Page } from '@/components/page';
-import {
-    type BucketFile,
-    bucketURL,
-    crumbs,
-    formatModified,
-    formatSize,
-    itemURL,
-    type KeyBuckets,
-    type Listing,
-} from '@/lib/buckets';
+import { type BucketFile, bucketURL, crumbs, formatModified, formatSize, itemURL, type Listing } from '@/lib/buckets';
 
 interface Props {
     storageKey: { id: number; name: string };
@@ -25,34 +16,24 @@ interface Props {
     listing: Listing;
     /** Why the storage couldn't list the folder. */
     problem: string;
-    /** Every bucket, to switch to another one where the sidebar has no room. */
-    buckets?: KeyBuckets[];
 }
 
-export default function Bucket({ storageKey, bucket, folder, listing, problem, buckets = [] }: Props) {
+export default function Bucket({ storageKey, bucket, folder, listing, problem }: Props) {
     const [dialog, setDialog] = useState<'upload' | 'folder'>();
     const [deleting, setDeleting] = useState<Deleting>();
     const base = `/buckets/${storageKey.id}/${encodeURIComponent(bucket)}`;
     const isEmpty = listing.folders.length === 0 && listing.files.length === 0;
-    const views = buckets.flatMap((group) =>
-        group.buckets.map((name) => ({
-            label: name,
-            href: bucketURL(group.key, name),
-            active: group.key === storageKey.id && name === bucket,
-        })),
-    );
 
     return (
         <Page
             heading="Buckets"
-            views={views}
+            accessory={<Breadcrumbs storageKey={storageKey.id} bucket={bucket} folder={folder} />}
             inlineSize="large"
             primaryAction={{ label: 'Upload', phoneIcon: 'upload', onClick: () => setDialog('upload') }}
             secondaryActions={[{ label: 'New folder', icon: 'folder-add', onClick: () => setDialog('folder') }]}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                <Breadcrumbs storageKey={storageKey.id} bucket={bucket} folder={folder} />
                 {problem ? (
                     <Banner tone="critical" heading="The folder couldn't be listed">
                         {problem}
@@ -132,43 +113,42 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem, b
     );
 }
 
+/** The bucket and the folders that lead to the open one, after the heading. */
 function Breadcrumbs({ storageKey, bucket, folder }: { storageKey: number; bucket: string; folder: string }) {
-    const path = crumbs(folder);
+    const path = [{ name: bucket, path: '' }, ...crumbs(folder)];
 
     return (
-        <nav aria-label="Folders" className="text-[13px] leading-5">
-            <ol className="flex flex-wrap items-center gap-1 text-neutral-500">
-                <li>
-                    <Crumb href={bucketURL(storageKey, bucket)} isCurrent={path.length === 0}>
-                        {bucket}
-                    </Crumb>
-                </li>
-                {path.map((crumb, index) => (
-                    <li key={crumb.path} className="flex items-center gap-1">
-                        <Icon source="chevron-right" color="subdued" />
-                        <Crumb href={bucketURL(storageKey, bucket, crumb.path)} isCurrent={index === path.length - 1}>
-                            {crumb.name}
-                        </Crumb>
-                    </li>
-                ))}
+        <nav aria-label="Folders" className="min-w-0">
+            <ol className="flex min-w-0 items-center text-neutral-500">
+                {path.map((crumb, index) => {
+                    const isCurrent = index === path.length - 1;
+
+                    return (
+                        // Phones have room for the folder and the one it's in...
+                        <li
+                            key={crumb.path}
+                            className={`flex min-w-0 items-center ${index < path.length - 2 ? 'max-sm:hidden' : ''}`}
+                        >
+                            <span className="shrink-0 opacity-60">
+                                <Icon source="chevron-right" color="subdued" />
+                            </span>
+                            {isCurrent ? (
+                                <span aria-current="page" className="truncate px-1 font-medium text-neutral-950">
+                                    {crumb.name}
+                                </span>
+                            ) : (
+                                <Link
+                                    href={bucketURL(storageKey, bucket, crumb.path)}
+                                    className="focus-ring truncate rounded-md px-1 hover:text-neutral-950"
+                                >
+                                    {crumb.name}
+                                </Link>
+                            )}
+                        </li>
+                    );
+                })}
             </ol>
         </nav>
-    );
-}
-
-function Crumb({ href, isCurrent, children }: { href: string; isCurrent: boolean; children: ReactNode }) {
-    if (isCurrent) {
-        return (
-            <span aria-current="page" className="px-1 font-medium text-neutral-950">
-                {children}
-            </span>
-        );
-    }
-
-    return (
-        <Link href={href} className="focus-ring rounded-md px-1 hover:text-neutral-950 hover:underline">
-            {children}
-        </Link>
     );
 }
 
