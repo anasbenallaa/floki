@@ -17,6 +17,7 @@ interface OpenedCloudflareToken {
     name: string;
     tag: string | null;
     token: string;
+    account_id: string | null;
     notes: string | null;
 }
 
@@ -31,6 +32,7 @@ export default function CloudflareToken({ cloudflareToken, tags }: Props) {
         name: cloudflareToken.name,
         tag: cloudflareToken.tag ?? '',
         token: cloudflareToken.token,
+        account_id: cloudflareToken.account_id ?? '',
         notes: cloudflareToken.notes ?? '',
     });
 

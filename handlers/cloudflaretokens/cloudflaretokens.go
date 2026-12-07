@@ -18,10 +18,11 @@ import (
 )
 
 type SaveCloudflareToken struct {
-	Name  string  `json:"name"`
-	Tag   *string `json:"tag"`
-	Token string  `json:"token"`
-	Notes *string `json:"notes"`
+	Name      string  `json:"name"`
+	Tag       *string `json:"tag"`
+	Token     string  `json:"token"`
+	AccountID *string `json:"account_id"`
+	Notes     *string `json:"notes"`
 }
 
 func (f *SaveCloudflareToken) Rules() validation.Rules {
@@ -29,14 +30,16 @@ func (f *SaveCloudflareToken) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Tag, rule.Max(255)),
 		rule.Field(&f.Token, rule.Required, rule.Max(1000)).Label("API token"),
+		rule.Field(&f.AccountID, cloudflare.AccountIDRule),
 		rule.Field(&f.Notes, rule.Max(5000)),
 	)
 }
 
 // fill asks Cloudflare for the ID of a token that's new, which R2 needs along with the token.
 func (f *SaveCloudflareToken) fill(r *web.Request, token *models.CloudflareToken) error {
-	if token.TokenID == "" || token.Token.Value != f.Token {
-		id, err := cloudflare.New(f.Token).TokenID(r)
+	account := cloudflare.AccountID(f.AccountID)
+	if token.TokenID == "" || token.Token.Value != f.Token || !token.Opens(account) {
+		id, err := cloudflare.New(f.Token, account).TokenID(r)
 		if err != nil {
 			return err
 		}
@@ -46,6 +49,10 @@ func (f *SaveCloudflareToken) fill(r *web.Request, token *models.CloudflareToken
 	token.Name = f.Name
 	token.Tag = f.Tag
 	token.Token = crypt.NewEncrypted(f.Token)
+	token.AccountID = nil
+	if account != "" {
+		token.AccountID = &account
+	}
 	token.Notes = nil
 	if f.Notes != nil {
 		token.Notes = new(crypt.NewEncrypted(*f.Notes))

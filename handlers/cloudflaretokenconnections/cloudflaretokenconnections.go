@@ -1,6 +1,7 @@
 package cloudflaretokenconnections
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,12 +16,14 @@ import (
 
 // TestConnection is a Cloudflare token as it's written, saved or not.
 type TestConnection struct {
-	Token string `json:"token"`
+	Token     string  `json:"token"`
+	AccountID *string `json:"account_id"`
 }
 
 func (f *TestConnection) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required, rule.Max(1000)).Label("API token"),
+		rule.Field(&f.AccountID, cloudflare.AccountIDRule),
 	)
 }
 
@@ -36,7 +39,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	message, err := connect(r, cloudflare.New(form.Token))
+	message, err := connect(r, cloudflare.New(form.Token, cloudflare.AccountID(form.AccountID)))
 	if problem, isProblem := buckets.Problem(err); isProblem {
 		return web.JSON(result{Message: problem})
 	}
@@ -67,12 +70,12 @@ func connect(r *web.Request, api *cloudflare.Client) (string, error) {
 	names := make([]string, len(accounts))
 	count := 0
 	for i, account := range accounts {
-		names[i] = account.Name
+		names[i] = cmp.Or(account.Name, "the account "+account.ID)
 		found, err := api.Buckets(r, account.ID, "")
 		if problem, isProblem := buckets.Problem(err); isProblem {
 			return "", &cloudflare.Error{Message: fmt.Sprintf(
 				"The token opens %s, but can't list its buckets: %s It needs Workers R2 Storage Read or Write.",
-				account.Name, problem,
+				names[i], problem,
 			)}
 		}
 		if err != nil {

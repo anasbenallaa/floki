@@ -20,7 +20,9 @@ type CloudflareToken struct {
 	Tag   *string                 `json:"tag"`
 	Token crypt.Encrypted[string] `json:"-"`
 	// TokenID is what Cloudflare names the token by, which R2 takes as an access key ID.
-	TokenID   string                   `json:"-"`
+	TokenID string `json:"-"`
+	// AccountID is the only account that the token opens here, for a token that isn't allowed to list its accounts.
+	AccountID *string                  `json:"account_id"`
 	Notes     *crypt.Encrypted[string] `json:"-"`
 	CreatedAt time.Time                `json:"created_at"`
 	UpdatedAt time.Time                `json:"updated_at"`
@@ -44,7 +46,17 @@ func (t CloudflareToken) SearchEntries() []search.Entry {
 }
 
 func (t CloudflareToken) API() *cloudflare.Client {
-	return cloudflare.New(t.Token.Value)
+	account := ""
+	if t.AccountID != nil {
+		account = *t.AccountID
+	}
+
+	return cloudflare.New(t.Token.Value, account)
+}
+
+// Opens reports whether the token opens an account here.
+func (t CloudflareToken) Opens(account string) bool {
+	return t.AccountID == nil || *t.AccountID == account
 }
 
 // Storage opens the R2 buckets of one of the token's accounts, in a jurisdiction or the default one.

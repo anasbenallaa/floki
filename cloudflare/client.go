@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"go.laravel.com/httpclient"
+	"go.laravel.com/validation/rule"
 )
 
 // API is where Cloudflare answers for its REST and GraphQL APIs.
@@ -33,14 +34,18 @@ func (e *Error) Error() string {
 
 type Client struct {
 	token string
+	// account is the only account to open, for a token that isn't allowed to list its accounts.
+	account string
 }
 
-func New(token string) *Client {
-	return &Client{token: token}
+// New opens what a token opens: every account that it lists, or only the account given.
+func New(token, account string) *Client {
+	return &Client{token: token, account: account}
 }
 
 type Account struct {
-	ID   string `json:"id"`
+	ID string `json:"id"`
+	// Name is empty for the account that the client was given, as the token may not be allowed to read it.
 	Name string `json:"name"`
 }
 
@@ -115,8 +120,12 @@ func isActive(status string) error {
 	return nil
 }
 
-// Accounts returns the accounts that the token opens, by name.
+// Accounts returns the accounts that the token opens, by name, or only the account that the client was given.
 func (c *Client) Accounts(ctx context.Context) ([]Account, error) {
+	if c.account != "" {
+		return []Account{{ID: c.account}}, nil
+	}
+
 	accounts := []Account{}
 	for page := 1; ; page++ {
 		found, err := get[[]Account](ctx, c, "/accounts?per_page=50&direction=asc&page="+strconv.Itoa(page), nil)
@@ -186,4 +195,17 @@ func SecretAccessKey(token string) string {
 	sum := sha256.Sum256([]byte(token))
 
 	return hex.EncodeToString(sum[:])
+}
+
+// AccountIDRule checks an account ID as the dashboard shows it, in its address and on the overview of R2.
+var AccountIDRule = rule.Message(rule.Regex(`^[0-9a-fA-F]{32}$`),
+	"An account ID has 32 letters and digits, like the one after dash.cloudflare.com/ in the address of your dashboard.")
+
+// AccountID is the account that a form gives, or nothing for every account of the token.
+func AccountID(given *string) string {
+	if given == nil {
+		return ""
+	}
+
+	return strings.ToLower(*given)
 }

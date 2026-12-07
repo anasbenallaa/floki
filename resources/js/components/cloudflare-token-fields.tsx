@@ -9,10 +9,11 @@ export interface CloudflareTokenData {
     name: string;
     tag: string;
     token: string;
+    account_id: string;
     notes: string;
 }
 
-export const newCloudflareToken: CloudflareTokenData = { name: '', tag: '', token: '', notes: '' };
+export const newCloudflareToken: CloudflareTokenData = { name: '', tag: '', token: '', account_id: '', notes: '' };
 
 interface Props {
     form: InertiaFormProps<CloudflareTokenData>;
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export function CloudflareTokenFields({ form, tags, saved = false, withoutConnectionTest = false }: Props) {
-    const { name, tag, token, notes } = form.data;
+    const { name, tag, token, account_id, notes } = form.data;
     const secret = {
         label: 'API token',
         details:
@@ -57,6 +58,14 @@ export function CloudflareTokenFields({ form, tags, saved = false, withoutConnec
                 helpText="Buckets with the same tag are grouped together in Buckets. Without one, they go under the name of their Cloudflare account."
             />
             {saved ? <CopyablePasswordField {...secret} copyName="API token" /> : <PasswordField {...secret} />}
+            <TextField
+                label="Account ID (optional)"
+                details="Leave it empty to list the buckets of every account the token opens. Fill it in for a token that can't list its accounts: it's the 32 letters and digits after dash.cloudflare.com/ in the address of your dashboard."
+                value={account_id}
+                onChange={(id) => form.setData('account_id', id)}
+                error={form.errors.account_id}
+                autoComplete="off"
+            />
             {!withoutConnectionTest && <CloudflareTokenConnectionTest data={form.data} />}
             <TextField
                 label="Notes (optional)"
@@ -75,7 +84,7 @@ export function CloudflareTokenConnectionTest({ data, inHeader }: { data: Cloudf
     return (
         <ConnectionTest
             url="/vault/cloudflare-tokens/connection"
-            credentials={{ token: data.token }}
+            credentials={{ token: data.token, account_id: data.account_id }}
             inHeader={inHeader}
         />
     );

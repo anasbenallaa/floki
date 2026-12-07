@@ -230,11 +230,13 @@ func cloudflareBuckets(ctx context.Context, token models.CloudflareToken) ([]sto
 
 	listed := []storageBuckets{}
 	for _, account := range accounts {
+		// The account that the token was given goes under the token's name, as the token may not read the account's.
+		name := cmp.Or(account.Name, token.Name)
 		for _, jurisdiction := range cloudflare.Jurisdictions {
 			group := storageBuckets{
 				Ref:     CloudflareRef(token.ID, account.ID, jurisdiction),
-				Name:    account.Name,
-				Tag:     cmp.Or(token.Tag, &account.Name),
+				Name:    name,
+				Tag:     cmp.Or(token.Tag, &name),
 				Buckets: []string{},
 			}
 
@@ -311,6 +313,9 @@ func findStorage(r *web.Request, ref string) (Storage, error) {
 		}
 
 		account, jurisdiction := match[2], match[3]
+		if !token.Opens(account) {
+			return Storage{}, web.Errorf(http.StatusNotFound, "the token %d opens only its own account", token.ID)
+		}
 		client, err := token.Storage(account, jurisdiction)
 		if err != nil {
 			return Storage{}, err

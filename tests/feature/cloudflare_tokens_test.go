@@ -1,8 +1,10 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,6 +151,8 @@ func TestCloudflareTokensAreChecked(t *testing.T) {
 		AssertInvalidMessage("token", "Cloudflare didn't take the token: Invalid API Token.")
 	browser.Post("/vault/cloudflare-tokens", url.Values{"name": {"Nexudev"}, "token": {"disabled"}}).
 		AssertInvalidMessage("token", "Cloudflare didn't take the token: The token is disabled.")
+	browser.Post("/vault/cloudflare-tokens", url.Values{"name": {"Nexudev"}, "token": {"wrong"}, "account_id": {"acme"}}).
+		AssertInvalidMessage("account_id", "An account ID has 32 letters and digits")
 	client.AssertDatabaseCount("cloudflare_tokens", 0)
 }
 
@@ -346,4 +350,58 @@ func TestTestingACloudflareTokenNeedsTheToken(t *testing.T) {
 	client.ActingAs(&user).PostJSON("/vault/cloudflare-tokens/connection", map[string]any{"token": ""}).
 		AssertInvalid("token")
 	cloudflare.AssertNothingSent()
+}
+
+func TestATokenGivenAnAccountOpensOnlyThatAccount(t *testing.T) {
+	client := tests.New(t)
+	cloudflare := httpclienttest.New(client).
+		Respond(cloudflareAPI+"/user/tokens/verify", cloudflareRefusal(http.StatusUnauthorized, "Invalid API Token")).
+		Respond(cloudflareAPI+"/accounts/"+acmeAccount+"/tokens/verify", verifiedToken("account-token-id")).
+		Respond(cloudflareAPI+"/accounts/"+acmeAccount+"/r2/buckets?*", r2Buckets([]string{"backups"})).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.Post("/vault/cloudflare-tokens", url.Values{
+		"name": {"Acme R2"}, "token": {"account-secret"}, "account_id": {strings.ToUpper(acmeAccount)},
+	}).AssertRedirect("/vault/cloudflare-tokens")
+
+	token, err := model.Query[models.CloudflareToken]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token.AccountID == nil || *token.AccountID != acmeAccount || token.TokenID != "account-token-id" {
+		t.Errorf("the token wasn't saved with its account: %+v", token)
+	}
+
+	backups := cloudflareBucketURL(token.ID, acmeAccount, "backups")
+	browser.Get("/buckets").AssertRedirect(backups)
+	browser.Get(backups).LoadDeferredProps().AssertProp("buckets", []any{map[string]any{
+		"ref": "cloudflare-" + fmt.Sprint(token.ID) + "-" + acmeAccount, "name": "Acme R2", "tag": "Acme R2",
+		"buckets": []any{"backups"}, "problem": "",
+	}})
+	cloudflare.AssertNotSent(func(req *httpclienttest.Request) bool {
+		return strings.HasPrefix(req.URL, cloudflareAPI+"/accounts?")
+	})
+
+	unlockedBrowser(client, &user, backups).Get(cloudflareBucketURL(token.ID, labsAccount, "backups")).AssertNotFound()
+}
+
+func TestTestingATokenWithAnAccountIDTriesOnlyThatAccount(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond(cloudflareAPI+"/user/tokens/verify", verifiedToken("token-id")).
+		Respond(cloudflareAPI+"/accounts/"+acmeAccount+"/r2/buckets?*", r2Buckets([]string{"backups"})).
+		Respond(cloudflareAPI+"/graphql", httpclienttest.JSON(map[string]any{
+			"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{}}}}, "errors": nil,
+		})).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.PostJSON("/vault/cloudflare-tokens/connection", map[string]any{"token": "cf-secret", "account_id": acmeAccount}).
+		AssertJSONPath("connected", true).
+		AssertJSONPath("message", "Connected. The token opens the account "+acmeAccount+", with 1 bucket.")
+	browser.PostJSON("/vault/cloudflare-tokens/connection", map[string]any{"token": "cf-secret", "account_id": "acme"}).
+		AssertInvalid("account_id")
 }
