@@ -15,6 +15,7 @@ import (
 
 type SaveStorageKey struct {
 	Name            string  `json:"name"`
+	Tag             *string `json:"tag"`
 	Endpoint        *string `json:"endpoint"`
 	Bucket          *string `json:"bucket"`
 	AccessKeyID     string  `json:"access_key_id"`
@@ -25,6 +26,7 @@ type SaveStorageKey struct {
 func (f *SaveStorageKey) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Tag, rule.Max(255)),
 		rule.Field(&f.Endpoint, rule.Max(255), rule.URLSchemes("https", "http")),
 		rule.Field(&f.Bucket, rule.Max(255)),
 		rule.Field(&f.AccessKeyID, rule.Required, rule.Max(255)).Label("access key ID"),
@@ -35,6 +37,7 @@ func (f *SaveStorageKey) Rules() validation.Rules {
 
 func (f *SaveStorageKey) fill(key *models.StorageKey) {
 	key.Name = f.Name
+	key.Tag = f.Tag
 	key.Endpoint = f.Endpoint
 	key.Bucket = f.Bucket
 	key.AccessKeyID = crypt.NewEncrypted(f.AccessKeyID)
@@ -49,6 +52,7 @@ func (f *SaveStorageKey) fill(key *models.StorageKey) {
 type listedStorageKey struct {
 	ID       int64   `json:"id"`
 	Name     string  `json:"name"`
+	Tag      *string `json:"tag"`
 	Endpoint *string `json:"endpoint"`
 	Bucket   *string `json:"bucket"`
 }
@@ -64,7 +68,7 @@ type openedStorageKey struct {
 func Index(r *web.Request) *web.Response {
 	keys, err := model.Related[models.StorageKey](models.CurrentUser(r), "storage_keys").
 		OrderByRaw("lower(name)").OrderBy("id").
-		Select("id", "name", "endpoint", "bucket").
+		Select("id", "name", "tag", "endpoint", "bucket").
 		Get[listedStorageKey](r)
 	if err != nil {
 		return web.Fail(err)
@@ -87,6 +91,13 @@ func Show(r *web.Request) *web.Response {
 		return vaultunlocks.Locked(r, key.Name)
 	}
 
+	tags, err := model.Related[models.StorageKey](models.CurrentUser(r), "storage_keys").
+		WhereNotNull("tag").Distinct().OrderBy("tag").
+		Pluck[string](r, "tag")
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	opened := openedStorageKey{
 		StorageKey:      key,
 		AccessKeyID:     key.AccessKeyID.Value,
@@ -96,7 +107,7 @@ func Show(r *web.Request) *web.Response {
 		opened.Notes = &key.Notes.Value
 	}
 
-	return inertia.Render("vault/StorageKey", inertia.Props{"storageKey": opened})
+	return inertia.Render("vault/StorageKey", inertia.Props{"storageKey": opened, "tags": tags})
 }
 
 func Store(r *web.Request) *web.Response {

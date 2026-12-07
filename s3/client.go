@@ -7,7 +7,11 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"fmt"
+	"io"
+	"mime"
+	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -208,11 +212,38 @@ func (c *Client) DeleteFolder(ctx context.Context, bucket, path string) error {
 	}
 }
 
-// FileURL returns a link that opens a file straight from the storage, until lifetime has passed.
-func (c *Client) FileURL(ctx context.Context, bucket, path string, lifetime time.Duration) string {
-	u, _ := url.Parse(c.url(bucket, path, nil))
+// FileURL returns a link that opens a file straight from the storage, until lifetime has passed. The browser shows
+// the file in place when it can, unless download asks it to save the file.
+func (c *Client) FileURL(ctx context.Context, bucket, file string, lifetime time.Duration, download bool) string {
+	disposition := "inline"
+	if download {
+		disposition = "attachment"
+	}
+	query := url.Values{"response-content-disposition": {disposition + "; filename*=UTF-8''" + escape(path.Base(file), true)}}
+	// A file uploaded without its type would be saved, even where the browser could show it...
+	if contentType := mime.TypeByExtension(path.Ext(file)); contentType != "" {
+		query.Set("response-content-type", contentType)
+	}
+	u, _ := url.Parse(c.url(bucket, file, query))
 
 	return c.presign(date.Now(ctx), u, lifetime)
+}
+
+// Open starts reading a file, which the caller closes.
+func (c *Client) Open(ctx context.Context, bucket, path string) (*http.Response, error) {
+	res, err := c.http().Stream(ctx, http.MethodGet, c.url(bucket, path, nil))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode >= http.StatusMultipleChoices {
+		defer res.Body.Close()
+		refused := &Error{Status: res.StatusCode}
+		_ = xml.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(refused)
+
+		return nil, refused
+	}
+
+	return res, nil
 }
 
 func (c *Client) page(ctx context.Context, bucket string, query url.Values) (page, error) {

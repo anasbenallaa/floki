@@ -51,17 +51,16 @@ func (c *Client) authorize(req *http.Request) error {
 	return nil
 }
 
-// presign returns a link that sends a GET to u without any header of its own, until lifetime has passed.
+// presign returns a link that sends a GET to u, with its query, without any header of its own, until lifetime has passed.
 func (c *Client) presign(at time.Time, u *url.URL, lifetime time.Duration) string {
 	at = at.UTC()
 	headers := []header{{"host", u.Host}}
-	query := url.Values{
-		"X-Amz-Algorithm":     {algorithm},
-		"X-Amz-Credential":    {c.keyID + "/" + c.scope(at)},
-		"X-Amz-Date":          {at.Format(stampLayout)},
-		"X-Amz-Expires":       {fmt.Sprint(int(lifetime / time.Second))},
-		"X-Amz-SignedHeaders": {signedHeaders(headers)},
-	}
+	query := u.Query()
+	query.Set("X-Amz-Algorithm", algorithm)
+	query.Set("X-Amz-Credential", c.keyID+"/"+c.scope(at))
+	query.Set("X-Amz-Date", at.Format(stampLayout))
+	query.Set("X-Amz-Expires", fmt.Sprint(int(lifetime/time.Second)))
+	query.Set("X-Amz-SignedHeaders", signedHeaders(headers))
 
 	u.RawPath = escape(u.Path, false)
 	query.Set("X-Amz-Signature", c.signature(at, http.MethodGet, u.EscapedPath(), canonicalQuery(query), headers))

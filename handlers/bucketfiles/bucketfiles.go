@@ -29,17 +29,19 @@ func (f *UploadFiles) Rules() validation.Rules {
 
 type FindFile struct {
 	Path string `json:"path"`
+	// Download saves the file, where the browser would show it otherwise.
+	Download bool `json:"download"`
 }
 
 // Show opens a file straight from the storage, with a link that only works for a while.
 func Show(r *web.Request) *web.Response {
-	key, bucket, file, err := find(r)
+	key, bucket, query, err := Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	if !vaultunlocks.IsUnlocked(r) {
-		return web.Redirect(buckets.URL(key.ID, bucket, buckets.Parent(file)))
+		return web.Redirect(buckets.URL(key.ID, bucket, buckets.Parent(query.Path)))
 	}
 
 	client, err := key.Client()
@@ -47,7 +49,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(client.FileURL(r, bucket, file, 5*time.Minute))
+	return web.Redirect(client.FileURL(r, bucket, query.Path, time.Hour, query.Download))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -104,11 +106,12 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	key, bucket, file, err := find(r)
+	key, bucket, query, err := Find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
+	file := query.Path
 	folder := buckets.Parent(file)
 	if !vaultunlocks.IsUnlocked(r) {
 		return buckets.StayLocked(r, key, bucket, folder)
@@ -131,19 +134,20 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Redirect(buckets.URL(key.ID, bucket, folder))
 }
 
-func find(r *web.Request) (models.StorageKey, string, string, error) {
+// Find returns the storage key and the bucket in the route, and the file that the query asks for in the bucket.
+func Find(r *web.Request) (models.StorageKey, string, FindFile, error) {
 	key, bucket, err := buckets.Find(r)
 	if err != nil {
-		return key, "", "", err
+		return key, "", FindFile{}, err
 	}
 
 	query, err := r.Query[FindFile]()
 	if err != nil {
-		return key, "", "", err
+		return key, "", query, err
 	}
 	if query.Path == "" {
-		return key, "", "", web.Errorf(http.StatusNotFound, "no file was asked for in the bucket %q", bucket)
+		return key, "", query, web.Errorf(http.StatusNotFound, "no file was asked for in the bucket %q", bucket)
 	}
 
-	return key, bucket, query.Path, nil
+	return key, bucket, query, nil
 }

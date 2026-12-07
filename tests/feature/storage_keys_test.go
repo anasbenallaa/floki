@@ -24,6 +24,7 @@ func TestUsersCanSaveAStorageKey(t *testing.T) {
 	client.ActingAs(&user).
 		Post("/vault/storage-keys", url.Values{
 			"name":              {"Backups"},
+			"tag":               {"  Nexudev Staging "},
 			"endpoint":          {"https://account.r2.cloudflarestorage.com"},
 			"bucket":            {"backups"},
 			"access_key_id":     {"key-id"},
@@ -37,8 +38,8 @@ func TestUsersCanSaveAStorageKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if key.UserID != user.ID || key.AccessKeyID.Value != "key-id" || key.SecretAccessKey.Value != "top-secret" ||
-		key.Notes.Value != "Read and write" {
+	if key.UserID != user.ID || *key.Tag != "Nexudev Staging" || key.AccessKeyID.Value != "key-id" ||
+		key.SecretAccessKey.Value != "top-secret" || key.Notes.Value != "Read and write" {
 		t.Errorf("the storage key wasn't saved as it was entered: %+v", key)
 	}
 	client.AssertDatabaseMissing("storage_keys", db.Values{"access_key_id": "key-id"})
@@ -50,6 +51,7 @@ func TestUsersCanSaveAStorageKey(t *testing.T) {
 		AssertProp("storageKeys", []any{map[string]any{
 			"id":       key.ID,
 			"name":     "Backups",
+			"tag":      "Nexudev Staging",
 			"endpoint": "https://account.r2.cloudflarestorage.com",
 			"bucket":   "backups",
 		}}).
@@ -80,10 +82,19 @@ func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 	user := client.Create(factories.User)
 	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
 		k.Name = "Backups"
+		k.Tag = new("Nexudev Staging")
 		k.AccessKeyID = crypt.NewEncrypted("key-id")
 		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
 		k.Notes = new(crypt.NewEncrypted("Read and write"))
 	})
+	tagged := func(tag string) func(k *models.StorageKey) {
+		return func(k *models.StorageKey) { k.Tag = new(tag) }
+	}
+	client.Create(factories.StorageKey.For("user", &user), tagged("Nexudev Staging"))
+	client.Create(factories.StorageKey.For("user", &user), tagged("Floki"))
+	client.Create(factories.StorageKey.For("user", &user))
+	stranger := client.Create(factories.User)
+	client.Create(factories.StorageKey.For("user", &stranger), tagged("Someone else's"))
 	path := client.Route("storage-keys.show", "key", key.ID)
 	browser := client.ActingAs(&user).From(path)
 
@@ -100,6 +111,8 @@ func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 		AssertProp("storageKey.access_key_id", "key-id").
 		AssertProp("storageKey.secret_access_key", "top-secret").
 		AssertProp("storageKey.notes", "Read and write").
+		AssertProp("storageKey.tag", "Nexudev Staging").
+		AssertProp("tags", []any{"Floki", "Nexudev Staging"}).
 		AssertHeaderContains("Cache-Control", "no-store")
 
 	client.Travel(15 * time.Minute)
@@ -119,6 +132,7 @@ func TestUsersCanChangeAndDeleteAStorageKey(t *testing.T) {
 	browser.
 		Patch(path, url.Values{
 			"name":              {"Media"},
+			"tag":               {""},
 			"endpoint":          {""},
 			"bucket":            {""},
 			"access_key_id":     {"new-id"},
@@ -131,7 +145,7 @@ func TestUsersCanChangeAndDeleteAStorageKey(t *testing.T) {
 	if err := model.Refresh(client.Context(), &key); err != nil {
 		t.Fatal(err)
 	}
-	if key.Name != "Media" || key.Endpoint != nil || key.Bucket != nil || key.AccessKeyID.Value != "new-id" ||
+	if key.Name != "Media" || key.Tag != nil || key.Endpoint != nil || key.Bucket != nil || key.AccessKeyID.Value != "new-id" ||
 		key.SecretAccessKey.Value != "new-secret" || key.Notes != nil {
 		t.Errorf("the storage key wasn't changed: %+v", key)
 	}

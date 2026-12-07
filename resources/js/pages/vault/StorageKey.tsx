@@ -11,6 +11,7 @@ import { storageKeysView } from '@/lib/vault';
 interface OpenedStorageKey {
     id: number;
     name: string;
+    tag: string | null;
     endpoint: string | null;
     bucket: string | null;
     access_key_id: string;
@@ -18,10 +19,11 @@ interface OpenedStorageKey {
     notes: string | null;
 }
 
-export default function StorageKey({ storageKey }: { storageKey: OpenedStorageKey }) {
+export default function StorageKey({ storageKey, tags }: { storageKey: OpenedStorageKey; tags: string[] }) {
     const [deleting, setDeleting] = useState(false);
     const form = useForm<StorageKeyData>({
         name: storageKey.name,
+        tag: storageKey.tag ?? '',
         endpoint: storageKey.endpoint ?? '',
         bucket: storageKey.bucket ?? '',
         access_key_id: storageKey.access_key_id,
@@ -41,7 +43,7 @@ export default function StorageKey({ storageKey }: { storageKey: OpenedStorageKe
                     form={form}
                     onSave={() => form.patch(`/vault/storage-keys/${storageKey.id}`, { preserveScroll: true })}
                 >
-                    <StorageKeyFields form={form} saved />
+                    <StorageKeyFields form={form} tags={tags} saved />
                 </EditForm>
             </Card>
             <DeleteStorageKey storageKey={storageKey} open={deleting} onClose={() => setDeleting(false)} />

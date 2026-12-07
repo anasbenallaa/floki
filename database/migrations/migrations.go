@@ -41,4 +41,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_210000_add_wyoming_filing_id_to_organizations_table", Run: addWyomingFilingIDToOrganizationsTable},
 	{Name: "2026_12_06_210001_create_filing_reminders_table", Run: createFilingRemindersTable},
 	{Name: "2026_12_06_230000_encrypt_vault_secrets", Run: encryptVaultSecrets},
+	{Name: "2026_12_07_120000_add_tag_to_storage_keys_table", Run: addTagToStorageKeysTable},
 }

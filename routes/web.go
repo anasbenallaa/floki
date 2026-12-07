@@ -13,6 +13,7 @@ import (
 	"app/handlers/accounts"
 	"app/handlers/alerts"
 	"app/handlers/avatars"
+	"app/handlers/bucketfilecontents"
 	"app/handlers/bucketfiles"
 	"app/handlers/bucketfolders"
 	"app/handlers/buckets"
@@ -186,6 +187,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Limits(web.Limits{Uploads: 512 << 20}).
 			Middleware(middleware.ThrottlePerMinute(30).WithBucket("bucket-upload"))
 		route.Delete("/buckets/{key}/{bucket}/files", bucketfiles.Destroy)
+		route.Get("/buckets/{key}/{bucket}/files/contents", bucketfilecontents.Show).
+			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Post("/buckets/{key}/{bucket}/folders", bucketfolders.Store)
 		route.Delete("/buckets/{key}/{bucket}/folders", bucketfolders.Destroy)
 

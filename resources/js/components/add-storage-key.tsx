@@ -7,11 +7,14 @@ import { type StorageKeyData, StorageKeyFields } from '@/components/storage-key-
 interface Props {
     open: boolean;
     onClose: () => void;
+    /** The tags that other keys have, to choose from. */
+    tags: string[];
 }
 
-export function AddStorageKey({ open, onClose }: Props) {
+export function AddStorageKey({ open, onClose, tags }: Props) {
     const form = useForm<StorageKeyData>({
         name: '',
+        tag: '',
         endpoint: '',
         bucket: '',
         access_key_id: '',
@@ -44,7 +47,7 @@ export function AddStorageKey({ open, onClose }: Props) {
             secondaryActions={[{ content: 'Cancel', onAction: close }]}
         >
             <Form processing={form.processing} onSubmit={submit}>
-                <StorageKeyFields form={form} />
+                <StorageKeyFields form={form} tags={tags} />
             </Form>
         </Modal>
     );

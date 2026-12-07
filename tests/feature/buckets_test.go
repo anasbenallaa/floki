@@ -83,6 +83,7 @@ func TestBucketsOpenTheFirstBucket(t *testing.T) {
 	bucketKey(client, &user)
 	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
 		k.Name = "Account"
+		k.Tag = new("Nexudev Staging")
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = nil
 	})
@@ -105,7 +106,7 @@ func TestBucketsSayWhyNoBucketOpens(t *testing.T) {
 	client.ActingAs(&user).Get("/buckets").
 		AssertInertia("buckets/Index").
 		AssertProp("buckets", []any{
-			map[string]any{"key": refused.ID, "name": "Old", "buckets": []any{}, "problem": "Access Denied"},
+			map[string]any{"key": refused.ID, "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
 		})
 	client.ActingAs(&newcomer).Get("/buckets").
 		AssertInertia("buckets/Index").
@@ -122,6 +123,7 @@ func TestTheSidebarListsTheBucketsOfEveryStorageKey(t *testing.T) {
 	backups := bucketKey(client, &user)
 	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
 		k.Name = "Account"
+		k.Tag = new("Nexudev Staging")
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = nil
 		k.AccessKeyID = crypt.NewEncrypted("key-id")
@@ -139,9 +141,11 @@ func TestTheSidebarListsTheBucketsOfEveryStorageKey(t *testing.T) {
 	storage.AssertNothingSent()
 
 	page.LoadDeferredProps().AssertProp("buckets", []any{
-		map[string]any{"key": account.ID, "name": "Account", "buckets": []any{"Archive", "photos"}, "problem": ""},
-		map[string]any{"key": backups.ID, "name": "Backups", "buckets": []any{"backups"}, "problem": ""},
-		map[string]any{"key": refused.ID, "name": "Old", "buckets": []any{}, "problem": "Access Denied"},
+		map[string]any{
+			"key": account.ID, "name": "Account", "tag": "Nexudev Staging", "buckets": []any{"Archive", "photos"}, "problem": "",
+		},
+		map[string]any{"key": backups.ID, "name": "Backups", "tag": nil, "buckets": []any{"backups"}, "problem": ""},
+		map[string]any{"key": refused.ID, "name": "Old", "tag": nil, "buckets": []any{}, "problem": "Access Denied"},
 	})
 	storage.AssertSentCount(2)
 	storage.AssertSent(func(req *httpclienttest.Request) bool {
@@ -376,11 +380,21 @@ func TestUsersCanOpenAndDeleteFiles(t *testing.T) {
 	}
 	if link.Host != "account.r2.cloudflarestorage.com" || link.Path != "/backups/photos/cat.jpg" ||
 		!strings.HasPrefix(link.Query().Get("X-Amz-Credential"), "key-id/") ||
-		link.Query().Get("X-Amz-Expires") != "300" || link.Query().Get("X-Amz-Signature") == "" {
+		link.Query().Get("X-Amz-Expires") != "3600" || link.Query().Get("X-Amz-Signature") == "" ||
+		link.Query().Get("response-content-disposition") != "inline; filename*=UTF-8''cat.jpg" ||
+		link.Query().Get("response-content-type") != "image/jpeg" {
 		t.Errorf("the file opens with %s", link)
 	}
 	if strings.Contains(link.String(), "top-secret") {
 		t.Error("the link to the file holds the secret of the key")
+	}
+
+	saved := browser.Get(bucket + "/files?path=reports/" + url.QueryEscape("May report.pdf") + "&download=1").
+		AssertStatus(http.StatusFound)
+	query := parseQuery(t, saved.Header.Get("Location"))
+	if query.Get("response-content-disposition") != "attachment; filename*=UTF-8''May%20report.pdf" ||
+		query.Get("response-content-type") != "application/pdf" {
+		t.Errorf("the file downloads with %s", query)
 	}
 
 	browser.Delete(bucket+"/files?path=photos/cat.jpg").
@@ -390,6 +404,48 @@ func TestUsersCanOpenAndDeleteFiles(t *testing.T) {
 		return req.Method == http.MethodDelete && isSigned(req) &&
 			req.URL == "https://account.r2.cloudflarestorage.com/backups/photos/cat.jpg"
 	})
+}
+
+func TestPreviewsReadFilesThroughTheApp(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups/scans/lower.stl",
+			httpclienttest.Text("solid lower").WithHeader("Content-Type", "text/html")).
+		Respond("account.r2.cloudflarestorage.com/backups/scans/gone.stl",
+			httpclienttest.Text(`<Error><Code>NoSuchKey</Code></Error>`).WithStatus(http.StatusNotFound)).
+		Respond("account.r2.cloudflarestorage.com/backups/scans/refused.stl",
+			httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		PreventStrayRequests()
+	user, stranger := client.Create(factories.User), client.Create(factories.User)
+	key := bucketKey(client, &user)
+	bucket := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	contents := bucket + "/files/contents?path="
+
+	client.ActingAs(&user).From(bucket).WithHeader("Accept", "application/json").Get(contents+"scans/lower.stl").
+		AssertStatus(http.StatusLocked).
+		AssertJSONPath("message", "Unlock the vault to preview this file.")
+	client.ActingAs(&stranger).Get(contents + "scans/lower.stl").AssertNotFound()
+	storage.AssertNothingSent()
+
+	browser := unlockedBrowser(client, &user, bucket)
+	browser.Get(contents+"scans/lower.stl").
+		AssertOK().
+		AssertSee("solid lower").
+		AssertHeader("Content-Type", "application/octet-stream").
+		AssertHeader("Content-Disposition", "attachment").
+		AssertHeader("X-Content-Type-Options", "nosniff").
+		AssertHeaderContains("Cache-Control", "no-store")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Method == http.MethodGet && isSigned(req) &&
+			req.URL == "https://account.r2.cloudflarestorage.com/backups/scans/lower.stl"
+	})
+
+	browser.WithHeader("Accept", "application/json").Get(contents+"scans/gone.stl").
+		AssertNotFound().
+		AssertJSONPath("message", "The file isn't in the bucket anymore.")
+	browser.WithHeader("Accept", "application/json").Get(contents+"scans/refused.stl").
+		AssertStatus(http.StatusBadGateway).
+		AssertJSONPath("message", "Access Denied")
 }
 
 func TestALockedVaultKeepsBucketsAsTheyAre(t *testing.T) {

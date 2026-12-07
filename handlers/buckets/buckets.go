@@ -52,6 +52,7 @@ func (p folderPage) ScrollMetadata() pagination.ScrollMetadata {
 type keyBuckets struct {
 	Key     int64    `json:"key"`
 	Name    string   `json:"name"`
+	Tag     *string  `json:"tag"`
 	Buckets []string `json:"buckets"`
 	// Problem is why the buckets of a key for a whole account couldn't be listed.
 	Problem string `json:"problem"`
@@ -137,7 +138,7 @@ func listBuckets(ctx context.Context, user *models.User) ([]keyBuckets, error) {
 
 	listed := make([]keyBuckets, len(keys))
 	for i, key := range keys {
-		listed[i] = keyBuckets{Key: key.ID, Name: key.Name, Buckets: []string{}}
+		listed[i] = keyBuckets{Key: key.ID, Name: key.Name, Tag: key.Tag, Buckets: []string{}}
 		if key.Bucket != nil {
 			listed[i].Buckets = []string{*key.Bucket}
 			continue

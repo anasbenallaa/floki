@@ -12,9 +12,11 @@ import (
 
 // StorageKey opens buckets of storage that speaks S3, like Cloudflare R2.
 type StorageKey struct {
-	ID              int64                    `json:"id"`
-	UserID          int64                    `json:"-"`
-	Name            string                   `json:"name"`
+	ID     int64  `json:"id"`
+	UserID int64  `json:"-"`
+	Name   string `json:"name"`
+	// Tag groups the buckets of keys that share it, like the ones of one client.
+	Tag             *string                  `json:"tag"`
 	Endpoint        *string                  `json:"endpoint"`
 	Bucket          *string                  `json:"bucket"`
 	AccessKeyID     crypt.Encrypted[string]  `json:"-"`
@@ -36,6 +38,9 @@ func (k StorageKey) SearchEntries() []search.Entry {
 	}
 	if k.Bucket != nil {
 		entry.Detail = *k.Bucket
+	}
+	if k.Tag != nil {
+		entry.Keywords = append(entry.Keywords, *k.Tag)
 	}
 	if k.Endpoint != nil {
 		entry.Keywords = append(entry.Keywords, *k.Endpoint)

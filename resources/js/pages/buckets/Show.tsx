@@ -1,12 +1,23 @@
 import { InfiniteScroll, Link } from '@inertiajs/react';
 import { Banner, Button, Card, EmptyState, Icon, Spinner } from '@xco-agency/corex-ui';
-import { type ReactNode, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import { type Deleting, DeleteItem } from '@/components/buckets/delete-item';
+import { FilePreview } from '@/components/buckets/file-preview';
 import { NewFolder } from '@/components/buckets/new-folder';
 import { UploadFiles } from '@/components/buckets/upload-files';
 import { Page } from '@/components/page';
-import { type BucketFile, bucketURL, crumbs, formatModified, formatSize, itemURL, type Listing } from '@/lib/buckets';
+import {
+    type BucketFile,
+    bucketURL,
+    crumbs,
+    extensionOf,
+    formatModified,
+    formatSize,
+    itemURL,
+    type Listing,
+    previewKind,
+} from '@/lib/buckets';
 
 interface Props {
     storageKey: { id: number; name: string };
@@ -21,6 +32,7 @@ interface Props {
 export default function Bucket({ storageKey, bucket, folder, listing, problem }: Props) {
     const [dialog, setDialog] = useState<'upload' | 'folder'>();
     const [deleting, setDeleting] = useState<Deleting>();
+    const [previewing, setPreviewing] = useState<BucketFile>();
     const base = `/buckets/${storageKey.id}/${encodeURIComponent(bucket)}`;
 
     return (
@@ -81,7 +93,7 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
                                         title={`${entry.name}\n${formatSize(entry.size)} · ${formatModified(entry.last_modified)}`}
                                         icon={<FileIcon file={entry} href={href} />}
                                         href={href}
-                                        opensElsewhere
+                                        onOpen={() => setPreviewing(entry)}
                                         onDelete={() => setDeleting({ kind: 'file', name: entry.name, href })}
                                     />
                                 );
@@ -115,6 +127,20 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
                 folder={folder}
                 open={dialog === 'folder'}
                 onClose={() => setDialog(undefined)}
+            />
+            <FilePreview
+                storageKey={storageKey.id}
+                bucket={bucket}
+                file={previewing}
+                onClose={() => setPreviewing(undefined)}
+                onDelete={(file) => {
+                    setPreviewing(undefined);
+                    setDeleting({
+                        kind: 'file',
+                        name: file.name,
+                        href: itemURL(storageKey.id, bucket, 'files', file.path),
+                    });
+                }}
             />
             <DeleteItem item={deleting} onClose={() => setDeleting(undefined)} />
         </Page>
@@ -166,13 +192,13 @@ interface TileProps {
     title?: string;
     icon: ReactNode;
     href: string;
-    /** Files open straight from the storage, in a tab of their own. */
-    opensElsewhere?: boolean;
+    /** Files open in a preview, unless a key that opens links elsewhere is held. */
+    onOpen?: () => void;
     onDelete: () => void;
 }
 
 /** A folder or file as a big icon with its name below, like the icon view of a file manager. */
-function Tile({ name, title = name, icon, href, opensElsewhere = false, onDelete }: TileProps) {
+function Tile({ name, title = name, icon, href, onOpen, onDelete }: TileProps) {
     const className =
         'focus-ring flex h-full flex-col items-center gap-1.5 rounded-xl px-1.5 pt-2 pb-1.5 text-center hover:bg-neutral-100';
     const contents = (
@@ -182,10 +208,17 @@ function Tile({ name, title = name, icon, href, opensElsewhere = false, onDelete
         </>
     );
 
+    function open(event: MouseEvent<HTMLAnchorElement>) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        onOpen?.();
+    }
+
     return (
         <li className="group relative">
-            {opensElsewhere ? (
-                <a href={href} target="_blank" rel="noopener" title={title} className={className}>
+            {onOpen ? (
+                <a href={href} title={title} onClick={open} className={className}>
                     {contents}
                 </a>
             ) : (
@@ -217,14 +250,12 @@ function FolderIcon() {
     );
 }
 
-const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg', 'bmp'];
-
 /** A picture shows itself, and other files a page with their extension. */
 function FileIcon({ file, href }: { file: BucketFile; href: string }) {
     const [isBroken, setIsBroken] = useState(false);
-    const extension = file.name.includes('.') ? (file.name.split('.').at(-1)?.toLowerCase() ?? '') : '';
+    const extension = extensionOf(file.name);
 
-    if (imageExtensions.includes(extension) && !isBroken) {
+    if (previewKind(file.name) === 'image' && !isBroken) {
         return (
             <img
                 src={href}

@@ -1,4 +1,4 @@
-import { BlockStack, Card, Clickable, EmptyState, Icon, SearchField } from '@xco-agency/corex-ui';
+import { Badge, BlockStack, Card, Clickable, EmptyState, Icon, SearchField } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { AddStorageKey } from '@/components/add-storage-key';
@@ -8,6 +8,7 @@ import { hasWords } from '@/lib/search';
 interface StorageKey {
     id: number;
     name: string;
+    tag: string | null;
     endpoint: string | null;
     bucket: string | null;
 }
@@ -15,7 +16,10 @@ interface StorageKey {
 export default function StorageKeys({ storageKeys }: { storageKeys: StorageKey[] }) {
     const [adding, setAdding] = useState(false);
     const [search, setSearch] = useState('');
-    const found = storageKeys.filter(({ name, endpoint, bucket }) => hasWords(search, [name, endpoint, bucket]));
+    const found = storageKeys.filter(({ name, tag, endpoint, bucket }) =>
+        hasWords(search, [name, tag, endpoint, bucket]),
+    );
+    const tags = [...new Set(storageKeys.flatMap(({ tag }) => (tag ? [tag] : [])))].sort((a, b) => a.localeCompare(b));
 
     return (
         <Page
@@ -42,7 +46,7 @@ export default function StorageKeys({ storageKeys }: { storageKeys: StorageKey[]
                     />
                     <Card padding="none">
                         {found.length === 0 ? (
-                            <EmptyState heading="No storage keys found">Try another name or bucket.</EmptyState>
+                            <EmptyState heading="No storage keys found">Try another name, tag or bucket.</EmptyState>
                         ) : (
                             <ul className="p-1.5">
                                 {found.map((key) => (
@@ -55,12 +59,12 @@ export default function StorageKeys({ storageKeys }: { storageKeys: StorageKey[]
                     </Card>
                 </BlockStack>
             )}
-            <AddStorageKey open={adding} onClose={() => setAdding(false)} />
+            <AddStorageKey open={adding} onClose={() => setAdding(false)} tags={tags} />
         </Page>
     );
 }
 
-function StorageKeyRow({ storageKey: { id, name, endpoint, bucket } }: { storageKey: StorageKey }) {
+function StorageKeyRow({ storageKey: { id, name, tag, endpoint, bucket } }: { storageKey: StorageKey }) {
     return (
         <Clickable href={`/vault/storage-keys/${id}`} borderRadius="base" inlineSize="fill">
             <div className="flex items-center gap-3 p-2.5">
@@ -68,7 +72,10 @@ function StorageKeyRow({ storageKey: { id, name, endpoint, bucket } }: { storage
                     <Icon source="database" color="subdued" />
                 </span>
                 <div className="min-w-0 flex-1 text-[13px] leading-5">
-                    <div className="truncate font-medium text-neutral-950">{name}</div>
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium text-neutral-950">{name}</span>
+                        {tag && <Badge>{tag}</Badge>}
+                    </div>
                     <div className="truncate text-neutral-500">{bucket ?? endpoint ?? 'No bucket'}</div>
                 </div>
                 <Icon source="chevron-right" color="subdued" />
