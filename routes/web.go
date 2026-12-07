@@ -53,6 +53,7 @@ import (
 	"app/handlers/searchresults"
 	"app/handlers/selfemployed"
 	"app/handlers/sessions"
+	"app/handlers/storagekeyconnections"
 	"app/handlers/storagekeys"
 	"app/handlers/transactions"
 	"app/handlers/unreadalerts"
@@ -203,6 +204,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/vault/logins/{login}", logins.Destroy)
 		route.Get("/vault/storage-keys", storagekeys.Index).Name("storage-keys.index")
 		route.Post("/vault/storage-keys", storagekeys.Store)
+		route.Post("/vault/storage-keys/connection", storagekeyconnections.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("storage-key-connection"))
 		// The page holds a secret, which browsers shouldn't keep on disk either...
 		route.Get("/vault/storage-keys/{key}", storagekeys.Show).Name("storage-keys.show").
 			Middleware(middleware.CacheHeaders{NoStore: true})

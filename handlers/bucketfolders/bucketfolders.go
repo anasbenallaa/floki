@@ -60,7 +60,7 @@ func Store(r *web.Request) *web.Response {
 	if problem, isProblem := buckets.Problem(err); isProblem {
 		inertia.Flash(r, "toast", "The folder wasn't made: "+problem)
 
-		return web.Redirect(buckets.URL(key, bucket, parent))
+		return web.Redirect(buckets.URL(key.ID, bucket, parent))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -68,7 +68,7 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Folder made")
 
-	return web.Redirect(buckets.URL(key, bucket, folder))
+	return web.Redirect(buckets.URL(key.ID, bucket, folder))
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -100,7 +100,7 @@ func Destroy(r *web.Request) *web.Response {
 	if problem, isProblem := buckets.Problem(err); isProblem {
 		inertia.Flash(r, "toast", "The folder wasn't deleted: "+problem)
 
-		return web.Redirect(buckets.URL(key, bucket, folder))
+		return web.Redirect(buckets.URL(key.ID, bucket, folder))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -108,5 +108,5 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Folder deleted")
 
-	return web.Redirect(buckets.URL(key, bucket, parent))
+	return web.Redirect(buckets.URL(key.ID, bucket, parent))
 }

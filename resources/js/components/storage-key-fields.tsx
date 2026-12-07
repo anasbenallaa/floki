@@ -1,5 +1,6 @@
-import type { InertiaFormProps } from '@inertiajs/react';
-import { PasswordField, TextField } from '@xco-agency/corex-ui';
+import { type InertiaFormProps, useHttp } from '@inertiajs/react';
+import { Button, Icon, PasswordField, TextField } from '@xco-agency/corex-ui';
+import { useState } from 'react';
 
 import { CopyButton } from '@/components/copy-button';
 import { CopyablePasswordField } from '@/components/copyable-password-field';
@@ -72,6 +73,7 @@ export function StorageKeyFields({ form, saved = false }: Props) {
                 {saved && <CopyButton slot="accessory" name="access key ID" value={access_key_id} />}
             </TextField>
             {saved ? <CopyablePasswordField {...secret} copyName="secret access key" /> : <PasswordField {...secret} />}
+            <ConnectionTest data={form.data} />
             <TextField
                 label="Notes (optional)"
                 details="Anything that helps you use this key, like its region or what it may do."
@@ -81,5 +83,47 @@ export function StorageKeyFields({ form, saved = false }: Props) {
                 error={form.errors.notes}
             />
         </>
+    );
+}
+
+interface Connection {
+    connected: boolean;
+    message: string;
+}
+
+/** Tries the keys as they're written, before they're saved. */
+function ConnectionTest({ data }: { data: StorageKeyData }) {
+    const http = useHttp<Record<string, never>, Connection>({});
+    const [tested, setTested] = useState<{ keys: string; result: Connection }>();
+    const { endpoint, bucket, access_key_id, secret_access_key } = data;
+    const keys = JSON.stringify({ endpoint, bucket, access_key_id, secret_access_key });
+    // A result is about the keys it tried, not ones written since...
+    const result = tested?.keys === keys ? tested.result : undefined;
+
+    async function test() {
+        http.transform(() => JSON.parse(keys));
+        try {
+            setTested({ keys, result: await http.post('/vault/storage-keys/connection') });
+        } catch {
+            const message = Object.values(http.errors)[0] ?? "The connection couldn't be tested. Try again.";
+            setTested({ keys, result: { connected: false, message } });
+        }
+    }
+
+    return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button loading={http.processing} onClick={test}>
+                Test connection
+            </Button>
+            {result && (
+                <p
+                    aria-live="polite"
+                    className={`flex items-center gap-1.5 text-[13px] leading-5 ${result.connected ? 'text-green-700' : 'text-red-800'}`}
+                >
+                    <Icon source={result.connected ? 'check-circle' : 'alert-circle'} />
+                    {result.message}
+                </p>
+            )}
+        </div>
     );
 }

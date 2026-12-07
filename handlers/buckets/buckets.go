@@ -40,10 +40,22 @@ type openedKey struct {
 	Name string `json:"name"`
 }
 
+// Index opens the first bucket, and says why when there's none to open.
 func Index(r *web.Request) *web.Response {
+	listed, err := listBuckets(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	for _, group := range listed {
+		if len(group.Buckets) > 0 {
+			return web.Redirect(URL(group.Key, group.Buckets[0], ""))
+		}
+	}
+
 	head.Merge(r, head.Head{Title: "Buckets"})
 
-	return inertia.Render("buckets/Index", inertia.Props{"buckets": Sidebar(r)})
+	return inertia.Render("buckets/Index", inertia.Props{"buckets": listed})
 }
 
 func Show(r *web.Request) *web.Response {
@@ -85,40 +97,44 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
-// Sidebar lists the buckets of every storage key, once the page is shown, as keys for a whole account ask their storage...
+// Sidebar lists the buckets of every storage key once the page is shown, as keys for a whole account ask their storage.
 func Sidebar(r *web.Request) *inertia.Prop {
 	return inertia.Defer(func(ctx context.Context) ([]keyBuckets, error) {
-		keys, err := model.Related[models.StorageKey](models.CurrentUser(r), "storage_keys").
-			OrderByRaw("lower(name)").OrderBy("id").
-			Get(ctx)
+		return listBuckets(ctx, models.CurrentUser(r))
+	})
+}
+
+func listBuckets(ctx context.Context, user *models.User) ([]keyBuckets, error) {
+	keys, err := model.Related[models.StorageKey](user, "storage_keys").
+		OrderByRaw("lower(name)").OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	listed := make([]keyBuckets, len(keys))
+	for i, key := range keys {
+		listed[i] = keyBuckets{Key: key.ID, Name: key.Name, Buckets: []string{}}
+		if key.Bucket != nil {
+			listed[i].Buckets = []string{*key.Bucket}
+			continue
+		}
+
+		client, err := key.Client()
 		if err != nil {
 			return nil, err
 		}
-
-		listed := make([]keyBuckets, len(keys))
-		for i, key := range keys {
-			listed[i] = keyBuckets{Key: key.ID, Name: key.Name, Buckets: []string{}}
-			if key.Bucket != nil {
-				listed[i].Buckets = []string{*key.Bucket}
-				continue
-			}
-
-			client, err := key.Client()
-			if err != nil {
-				return nil, err
-			}
-			names, err := client.Buckets(ctx)
-			if problem, isProblem := Problem(err); isProblem {
-				listed[i].Problem = problem
-			} else if err != nil {
-				return nil, err
-			} else {
-				listed[i].Buckets = names
-			}
+		names, err := client.Buckets(ctx)
+		if problem, isProblem := Problem(err); isProblem {
+			listed[i].Problem = problem
+		} else if err != nil {
+			return nil, err
+		} else {
+			listed[i].Buckets = names
 		}
+	}
 
-		return listed, nil
-	})
+	return listed, nil
 }
 
 // Find returns the storage key in the route, and the bucket in the route that it opens.
@@ -137,8 +153,8 @@ func Find(r *web.Request) (models.StorageKey, string, error) {
 }
 
 // URL is the page of a folder in a bucket.
-func URL(key models.StorageKey, bucket, folder string) string {
-	link := fmt.Sprintf("/buckets/%d/%s", key.ID, url.PathEscape(bucket))
+func URL(key int64, bucket, folder string) string {
+	link := fmt.Sprintf("/buckets/%d/%s", key, url.PathEscape(bucket))
 	if folder != "" {
 		link += "?" + url.Values{"folder": {folder}}.Encode()
 	}
@@ -164,7 +180,7 @@ func Parent(file string) string {
 func StayLocked(r *web.Request, key models.StorageKey, bucket, folder string) *web.Response {
 	inertia.Flash(r, "toast", "Unlock the vault to change this bucket.")
 
-	return web.Redirect(URL(key, bucket, folder))
+	return web.Redirect(URL(key.ID, bucket, folder))
 }
 
 // Problem is what to tell the user about an error that comes from the storage rather than from this app.

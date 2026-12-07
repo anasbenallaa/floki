@@ -1,12 +1,15 @@
 package feature_test
 
 import (
+	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/model"
 
 	"app/database/factories"
@@ -176,4 +179,57 @@ func TestUsersCannotReachTheStorageKeysOfOthers(t *testing.T) {
 		AssertNotFound()
 	browser.Delete(path).AssertNotFound()
 	client.AssertModelExists(&key)
+}
+
+func TestUsersCanTestTheConnectionOfAStorageKeyBeforeSavingIt(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).
+		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
+		Respond("account.r2.cloudflarestorage.com/", httpclienttest.Text(bucketList)).
+		Respond("refused.example.com/*", httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		Respond("down.example.com/*", httpclienttest.FailedConnection()).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+	key := func(endpoint, bucket string) map[string]any {
+		return map[string]any{
+			"endpoint": endpoint, "bucket": bucket, "access_key_id": "key-id", "secret_access_key": "top-secret",
+		}
+	}
+
+	browser.PostJSON("/vault/storage-keys/connection", key("https://account.r2.cloudflarestorage.com", "backups")).
+		AssertOK().
+		AssertJSONPath("connected", true).
+		AssertJSONPath("message", "Connected. The key opens backups.")
+	storage.AssertSent(func(req *httpclienttest.Request) bool {
+		return strings.HasPrefix(req.URL, "https://account.r2.cloudflarestorage.com/backups?") && isSigned(req)
+	})
+
+	browser.PostJSON("/vault/storage-keys/connection", key("https://account.r2.cloudflarestorage.com", "")).
+		AssertJSONPath("connected", true).
+		AssertJSONPath("message", "Connected. The key opens 2 buckets.")
+
+	browser.PostJSON("/vault/storage-keys/connection", key("https://refused.example.com", "backups")).
+		AssertOK().
+		AssertJSONPath("connected", false).
+		AssertJSONPath("message", "Access Denied")
+
+	browser.PostJSON("/vault/storage-keys/connection", key("https://down.example.com", "")).
+		AssertJSONPath("connected", false).
+		AssertJSONPath("message", "The storage can't be reached.")
+
+	client.AssertDatabaseCount("storage_keys", 0)
+}
+
+func TestTestingAConnectionNeedsTheKeys(t *testing.T) {
+	client := tests.New(t)
+	storage := httpclienttest.New(client).PreventStrayRequests()
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).
+		PostJSON("/vault/storage-keys/connection", map[string]any{
+			"endpoint": "ftp://files.example.com", "bucket": "a/b", "access_key_id": "", "secret_access_key": "",
+		}).
+		AssertInvalid("endpoint", "bucket", "access_key_id", "secret_access_key")
+	storage.AssertNothingSent()
 }

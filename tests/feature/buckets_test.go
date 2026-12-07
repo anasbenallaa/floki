@@ -67,7 +67,45 @@ func isSigned(req *httpclienttest.Request) bool {
 		req.Header.Get("X-Amz-Date") != ""
 }
 
-func TestBucketsListTheBucketsOfEveryStorageKey(t *testing.T) {
+func TestBucketsOpenTheFirstBucket(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond("https://account.r2.cloudflarestorage.com/", httpclienttest.Text(bucketList)).
+		PreventStrayRequests()
+	user := client.Create(factories.User)
+	bucketKey(client, &user)
+	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+		k.Name = "Account"
+		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
+		k.Bucket = nil
+	})
+
+	client.ActingAs(&user).Get("/buckets").AssertRedirect(fmt.Sprintf("/buckets/%d/Archive", account.ID))
+}
+
+func TestBucketsSayWhyNoBucketOpens(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).
+		Respond("https://refused.example.com/", httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
+		PreventStrayRequests()
+	user, newcomer := client.Create(factories.User), client.Create(factories.User)
+	refused := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+		k.Name = "Old"
+		k.Endpoint = new("https://refused.example.com")
+		k.Bucket = nil
+	})
+
+	client.ActingAs(&user).Get("/buckets").
+		AssertInertia("buckets/Index").
+		AssertProp("buckets", []any{
+			map[string]any{"key": refused.ID, "name": "Old", "buckets": []any{}, "problem": "Access Denied"},
+		})
+	client.ActingAs(&newcomer).Get("/buckets").
+		AssertInertia("buckets/Index").
+		AssertProp("buckets", []any{})
+}
+
+func TestTheSidebarListsTheBucketsOfEveryStorageKey(t *testing.T) {
 	client := tests.New(t)
 	storage := httpclienttest.New(client).
 		Respond("https://account.r2.cloudflarestorage.com/", httpclienttest.Text(bucketList)).
@@ -88,8 +126,8 @@ func TestBucketsListTheBucketsOfEveryStorageKey(t *testing.T) {
 	})
 	client.Create(factories.StorageKey.For("user", &stranger))
 
-	page := client.ActingAs(&user).Get("/buckets").
-		AssertInertia("buckets/Index").
+	page := client.ActingAs(&user).Get(fmt.Sprintf("/buckets/%d/backups", backups.ID)).
+		AssertInertia("vault/Locked").
 		AssertDeferred("buckets")
 	storage.AssertNothingSent()
 

@@ -39,7 +39,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	if !vaultunlocks.IsUnlocked(r) {
-		return web.Redirect(buckets.URL(key, bucket, buckets.Parent(file)))
+		return web.Redirect(buckets.URL(key.ID, bucket, buckets.Parent(file)))
 	}
 
 	client, err := key.Client()
@@ -128,7 +128,7 @@ func Destroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "toast", "File deleted")
 	}
 
-	return web.Redirect(buckets.URL(key, bucket, folder))
+	return web.Redirect(buckets.URL(key.ID, bucket, folder))
 }
 
 func find(r *web.Request) (models.StorageKey, string, string, error) {
