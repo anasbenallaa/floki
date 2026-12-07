@@ -8,22 +8,22 @@ export interface KeyBuckets {
 }
 
 export interface BucketFolder {
+    is_folder: true;
     name: string;
     path: string;
 }
 
 export interface BucketFile {
+    is_folder: false;
     name: string;
     path: string;
     size: number;
     last_modified: string;
 }
 
+/** The folders and files of a folder, in the storage's order, which grows by a page as the user scrolls to its end. */
 export interface Listing {
-    folders: BucketFolder[];
-    files: BucketFile[];
-    /** Continues a folder with more than a page in it. */
-    next: string;
+    data: (BucketFolder | BucketFile)[];
 }
 
 /** Keeps the slashes of a path readable in an address. */

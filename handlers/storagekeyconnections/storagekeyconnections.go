@@ -62,7 +62,7 @@ func Store(r *web.Request) *web.Response {
 
 func connect(r *web.Request, client *s3.Client, bucket *string) (string, error) {
 	if bucket != nil {
-		if _, err := client.List(r, *bucket, "", ""); err != nil {
+		if _, err := client.List(r, *bucket, "", "", 1); err != nil {
 			return "", err
 		}
 

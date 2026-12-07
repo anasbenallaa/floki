@@ -80,4 +80,11 @@ jobs:
         timeout-minutes: 15
         steps:
             - uses: actions/checkout@v7
-            - run: docker build .
+            - uses: docker/setup-buildx-action@v4
+            # The layers stay between runs, so a change builds only the stages that it touches.
+            - uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  push: false
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max

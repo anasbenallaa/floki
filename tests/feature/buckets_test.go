@@ -34,8 +34,15 @@ const (
 	<Contents><Key>photos/</Key><Size>0</Size><LastModified>2026-12-01T10:00:00.000Z</LastModified></Contents>
 	<Contents><Key>photos/cat.jpg</Key><Size>2048</Size><LastModified>2026-12-02T08:30:00.000Z</LastModified></Contents>
 	<CommonPrefixes><Prefix>photos/2026/</Prefix></CommonPrefixes>
+	<CommonPrefixes><Prefix>photos/dogs/</Prefix></CommonPrefixes>
 	<IsTruncated>true</IsTruncated>
 	<NextContinuationToken>page-2</NextContinuationToken>
+</ListBucketResult>`
+
+	lastPhotos = `<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+	<Contents><Key>photos/zebra.jpg</Key><Size>512</Size><LastModified>2026-12-03T09:00:00.000Z</LastModified></Contents>
+	<IsTruncated>false</IsTruncated>
 </ListBucketResult>`
 
 	emptyFolder = `<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>`
@@ -164,36 +171,53 @@ func TestBrowsingABucketNeedsTheVaultUnlocked(t *testing.T) {
 		AssertProp("bucket", "backups").
 		AssertProp("folder", "photos").
 		AssertProp("problem", "").
-		AssertProp("listing", map[string]any{
-			"folders": []any{map[string]any{"name": "2026", "path": "photos/2026"}},
-			"files": []any{map[string]any{
-				"name": "cat.jpg", "path": "photos/cat.jpg", "size": 2048, "last_modified": "2026-12-02T08:30:00Z",
-			}},
-			"next": "page-2",
-		}).
+		AssertProp("listing", map[string]any{"data": []any{
+			map[string]any{"name": "2026", "path": "photos/2026", "is_folder": true, "size": 0},
+			map[string]any{
+				"name": "cat.jpg", "path": "photos/cat.jpg", "is_folder": false,
+				"size": 2048, "last_modified": "2026-12-02T08:30:00Z",
+			},
+			map[string]any{"name": "dogs", "path": "photos/dogs", "is_folder": true, "size": 0},
+		}}).
 		AssertDontSee("top-secret")
 	storage.AssertSent(func(req *httpclienttest.Request) bool {
 		query := parseQuery(t, req.URL)
 
 		return req.Method == http.MethodGet && isSigned(req) &&
-			query.Get("list-type") == "2" && query.Get("delimiter") == "/" && query.Get("prefix") == "photos/"
+			query.Get("list-type") == "2" && query.Get("delimiter") == "/" && query.Get("prefix") == "photos/" &&
+			query.Get("max-keys") == "50"
 	})
 
 	client.Travel(15 * time.Minute)
 	browser.Get(path).AssertInertia("vault/Locked")
 }
 
-func TestLongFoldersContinueWhereTheirLastPageEnded(t *testing.T) {
+func TestLongFoldersLoadTheirNextPageAsTheUserScrolls(t *testing.T) {
 	client := tests.New(t)
 	storage := httpclienttest.New(client).
+		Respond("continuation-token=page-2*", httpclienttest.Text(lastPhotos)).
 		Respond("account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(photosFolder)).
 		PreventStrayRequests()
 	user := client.Create(factories.User)
 	key := bucketKey(client, &user)
 	path := fmt.Sprintf("/buckets/%d/backups", key.ID)
+	browser := unlockedBrowser(client, &user, path)
 
-	unlockedBrowser(client, &user, path).Get(path + "?folder=photos&after=page-2").AssertInertia("buckets/Show")
+	browser.Get(path+"?folder=photos").AssertInertia("buckets/Show").
+		ReloadOnly("listing").
+		AssertJSONPath("scrollProps.listing.pageName", "after").
+		AssertJSONPath("scrollProps.listing.nextPage", "page-2")
 
+	browser.Get(path+"?folder=photos&after=page-2").AssertInertia("buckets/Show").
+		ReloadOnly("listing").
+		AssertProp("listing.data", []any{map[string]any{
+			"name": "zebra.jpg", "path": "photos/zebra.jpg", "is_folder": false,
+			"size": 512, "last_modified": "2026-12-03T09:00:00Z",
+		}}).
+		AssertPropMissing("bucket").
+		AssertJSONPath("mergeProps", []any{"listing.data"}).
+		AssertJSONPath("scrollProps.listing.currentPage", "page-2").
+		AssertJSONPath("scrollProps.listing.nextPage", nil)
 	storage.AssertSent(func(req *httpclienttest.Request) bool {
 		return parseQuery(t, req.URL).Get("continuation-token") == "page-2"
 	})

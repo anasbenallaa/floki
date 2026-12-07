@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,24 +37,29 @@ func (e *Error) Error() string {
 	return cmp.Or(e.Message, e.Code, fmt.Sprintf("The storage answered with status %d.", e.Status))
 }
 
-type Folder struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
-}
-
-type File struct {
+// Entry is a folder, or a file with its size and the time it last changed.
+type Entry struct {
 	Name         string    `json:"name"`
 	Path         string    `json:"path"`
+	IsFolder     bool      `json:"is_folder"`
 	Size         int64     `json:"size"`
-	LastModified time.Time `json:"last_modified"`
+	LastModified time.Time `json:"last_modified,omitzero"`
 }
 
-// Listing is what a folder holds, a page of up to 1,000 at a time.
+// key is where the storage lists the entry: a folder is where the files in it begin.
+func (e Entry) key() string {
+	if e.IsFolder {
+		return e.Path + "/"
+	}
+
+	return e.Path
+}
+
+// Listing is a page of what a folder holds.
 type Listing struct {
-	Folders []Folder `json:"folders"`
-	Files   []File   `json:"files"`
+	Entries []Entry
 	// Next continues the listing after this page, when there's more.
-	Next string `json:"next"`
+	Next string
 }
 
 type page struct {
@@ -115,13 +121,13 @@ func (c *Client) Buckets(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-// List returns the folders and files in a folder of a bucket, after the page that after continues.
-func (c *Client) List(ctx context.Context, bucket, folder, after string) (Listing, error) {
+// List returns up to limit folders and files in a folder of a bucket, after the page that after continues.
+func (c *Client) List(ctx context.Context, bucket, folder, after string, limit int) (Listing, error) {
 	prefix := ""
 	if folder != "" {
 		prefix = folder + "/"
 	}
-	query := url.Values{"list-type": {"2"}, "delimiter": {"/"}, "prefix": {prefix}, "max-keys": {"1000"}}
+	query := url.Values{"list-type": {"2"}, "delimiter": {"/"}, "prefix": {prefix}, "max-keys": {strconv.Itoa(limit)}}
 	if after != "" {
 		query.Set("continuation-token", after)
 	}
@@ -131,21 +137,23 @@ func (c *Client) List(ctx context.Context, bucket, folder, after string) (Listin
 		return Listing{}, err
 	}
 
-	listing := Listing{Folders: []Folder{}, Files: []File{}}
+	listing := Listing{Entries: []Entry{}}
 	for _, common := range found.CommonPrefixes {
 		path := strings.TrimSuffix(common.Prefix, "/")
 		if name := strings.TrimPrefix(path, prefix); name != "" {
-			listing.Folders = append(listing.Folders, Folder{Name: name, Path: path})
+			listing.Entries = append(listing.Entries, Entry{Name: name, Path: path, IsFolder: true})
 		}
 	}
 	for _, object := range found.Contents {
 		// A folder that was made empty has an object of its own...
 		if name := strings.TrimPrefix(object.Key, prefix); name != "" && !strings.HasSuffix(name, "/") {
-			listing.Files = append(listing.Files, File{
+			listing.Entries = append(listing.Entries, Entry{
 				Name: name, Path: object.Key, Size: object.Size, LastModified: object.LastModified,
 			})
 		}
 	}
+	// The storage answers with the folders apart from the files, though the pages that follow go on from both.
+	slices.SortFunc(listing.Entries, func(a, b Entry) int { return strings.Compare(a.key(), b.key()) })
 	if found.IsTruncated {
 		listing.Next = found.NextContinuationToken
 	}

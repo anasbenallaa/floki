@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 
 	"app/handlers/vaultunlocks"
@@ -20,10 +21,31 @@ import (
 	"app/s3"
 )
 
+// pageSize is how many folders and files a folder shows at first, and how many more each time the user scrolls to the end.
+const pageSize = 50
+
 type ListFolder struct {
 	Folder string `json:"folder"`
 	// After is where the last page of a long folder ended.
 	After string `json:"after"`
+}
+
+// folderPage is a page of a folder for the page's infinite scroll, which asks for the next one with after.
+type folderPage struct {
+	Entries     []s3.Entry `json:"data"`
+	after, next string
+}
+
+func (p folderPage) ScrollMetadata() pagination.ScrollMetadata {
+	page := pagination.ScrollMetadata{PageName: "after"}
+	if p.after != "" {
+		page.CurrentPage = p.after
+	}
+	if p.next != "" {
+		page.NextPage = p.next
+	}
+
+	return page
 }
 
 // keyBuckets are the buckets that a storage key opens.
@@ -81,7 +103,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	folder := Clean(query.Folder)
-	listing, err := client.List(r, bucket, folder, query.After)
+	listing, err := client.List(r, bucket, folder, query.After, pageSize)
 	problem, isProblem := Problem(err)
 	if err != nil && !isProblem {
 		return web.Fail(err)
@@ -91,9 +113,10 @@ func Show(r *web.Request) *web.Response {
 		"storageKey": openedKey{ID: key.ID, Name: key.Name},
 		"bucket":     bucket,
 		"folder":     folder,
-		"listing":    listing,
-		"problem":    problem,
-		"buckets":    Sidebar(r),
+		"listing":    inertia.Scroll(folderPage{Entries: listing.Entries, after: query.After, next: listing.Next}),
+		// A page that fails while the user scrolls says why too.
+		"problem": inertia.Always(problem),
+		"buckets": Sidebar(r),
 	})
 }
 

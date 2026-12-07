@@ -33,7 +33,8 @@ export function UploadFiles({ href, folder, open, onClose }: Props) {
 
     function submit() {
         form.transform((data) => ({ ...data, folder }));
-        form.post(href, { forceFormData: true, preserveScroll: true, onSuccess: close });
+        // The folder starts over from its first page, and its infinite scroll with it.
+        form.post(href, { forceFormData: true, preserveScroll: true, preserveState: 'errors', onSuccess: close });
     }
 
     const error = Object.entries(form.errors).find(([field]) => field.startsWith('files'))?.[1];

@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { Banner, Button, Card, EmptyState, Icon } from '@xco-agency/corex-ui';
+import { InfiniteScroll, Link } from '@inertiajs/react';
+import { Banner, Button, Card, EmptyState, Icon, Spinner } from '@xco-agency/corex-ui';
 import { type ReactNode, useState } from 'react';
 
 import { type Deleting, DeleteItem } from '@/components/buckets/delete-item';
@@ -22,7 +22,6 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
     const [dialog, setDialog] = useState<'upload' | 'folder'>();
     const [deleting, setDeleting] = useState<Deleting>();
     const base = `/buckets/${storageKey.id}/${encodeURIComponent(bucket)}`;
-    const isEmpty = listing.folders.length === 0 && listing.files.length === 0;
 
     return (
         <Page
@@ -34,63 +33,72 @@ export default function Bucket({ storageKey, bucket, folder, listing, problem }:
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                {problem ? (
+                {problem && (
                     <Banner tone="critical" heading="The folder couldn't be listed">
                         {problem}
                     </Banner>
-                ) : isEmpty ? (
-                    <Card>
-                        <EmptyState
-                            heading={folder ? 'This folder is empty' : 'This bucket is empty'}
-                            action={<Button onClick={() => setDialog('upload')}>Upload files</Button>}
-                        >
-                            Upload files here, or make a folder to keep them in.
-                        </EmptyState>
-                    </Card>
-                ) : (
+                )}
+                {listing.data.length > 0 ? (
                     <Card padding="none">
-                        <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-1 gap-y-3 p-3 sm:p-4">
-                            {listing.folders.map((item) => (
-                                <Tile
-                                    key={item.path}
-                                    name={item.name}
-                                    icon={<FolderIcon />}
-                                    href={bucketURL(storageKey.id, bucket, item.path)}
-                                    onDelete={() =>
-                                        setDeleting({
-                                            kind: 'folder',
-                                            name: item.name,
-                                            href: itemURL(storageKey.id, bucket, 'folders', item.path),
-                                        })
-                                    }
-                                />
-                            ))}
-                            {listing.files.map((file) => {
-                                const href = itemURL(storageKey.id, bucket, 'files', file.path);
+                        {/* The address keeps no page, as one opened later would start the folder partway through. */}
+                        <InfiniteScroll
+                            data="listing"
+                            as="ul"
+                            buffer={600}
+                            preserveUrl
+                            loading={
+                                <div className="flex justify-center pb-4">
+                                    <Spinner size="base" accessibilityLabel="Loading more" />
+                                </div>
+                            }
+                            className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-1 gap-y-3 p-3 sm:p-4"
+                        >
+                            {listing.data.map((entry) => {
+                                if (entry.is_folder) {
+                                    return (
+                                        <Tile
+                                            key={entry.path}
+                                            name={entry.name}
+                                            icon={<FolderIcon />}
+                                            href={bucketURL(storageKey.id, bucket, entry.path)}
+                                            onDelete={() =>
+                                                setDeleting({
+                                                    kind: 'folder',
+                                                    name: entry.name,
+                                                    href: itemURL(storageKey.id, bucket, 'folders', entry.path),
+                                                })
+                                            }
+                                        />
+                                    );
+                                }
+
+                                const href = itemURL(storageKey.id, bucket, 'files', entry.path);
 
                                 return (
                                     <Tile
-                                        key={file.path}
-                                        name={file.name}
-                                        title={`${file.name}\n${formatSize(file.size)} · ${formatModified(file.last_modified)}`}
-                                        icon={<FileIcon file={file} href={href} />}
+                                        key={entry.path}
+                                        name={entry.name}
+                                        title={`${entry.name}\n${formatSize(entry.size)} · ${formatModified(entry.last_modified)}`}
+                                        icon={<FileIcon file={entry} href={href} />}
                                         href={href}
                                         opensElsewhere
-                                        onDelete={() => setDeleting({ kind: 'file', name: file.name, href })}
+                                        onDelete={() => setDeleting({ kind: 'file', name: entry.name, href })}
                                     />
                                 );
                             })}
-                        </ul>
-                        {listing.next && (
-                            <div className="border-t border-neutral-200 px-4 py-3">
-                                <Button
-                                    href={`${bucketURL(storageKey.id, bucket, folder)}${folder ? '&' : '?'}after=${encodeURIComponent(listing.next)}`}
-                                >
-                                    Next 1,000
-                                </Button>
-                            </div>
-                        )}
+                        </InfiniteScroll>
                     </Card>
+                ) : (
+                    !problem && (
+                        <Card>
+                            <EmptyState
+                                heading={folder ? 'This folder is empty' : 'This bucket is empty'}
+                                action={<Button onClick={() => setDialog('upload')}>Upload files</Button>}
+                            >
+                                Upload files here, or make a folder to keep them in.
+                            </EmptyState>
+                        </Card>
+                    )
                 )}
             </div>
             {/* A new folder starts the dialogs over, so they don't keep what was written for another... */}
@@ -201,7 +209,7 @@ function Tile({ name, title = name, icon, href, opensElsewhere = false, onDelete
 
 function FolderIcon() {
     return (
-        <svg viewBox="0 0 80 64" aria-hidden="true" className="h-14 w-18 drop-shadow-sm">
+        <svg viewBox="0 0 80 64" aria-hidden="true" className="h-14 w-18 shrink-0">
             <path d="M3 9a4 4 0 0 1 4-4h21l6 6h39a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" fill="#3f9fe6" />
             <rect x="3" y="17" width="74" height="44" rx="4" fill="#6cbdf4" />
             <rect x="3" y="17" width="74" height="2" rx="1" fill="#a6daf9" />
@@ -230,7 +238,7 @@ function FileIcon({ file, href }: { file: BucketFile; href: string }) {
 
     return (
         <span className="relative flex">
-            <svg viewBox="0 0 48 60" aria-hidden="true" className="h-15 w-12 drop-shadow-sm">
+            <svg viewBox="0 0 48 60" aria-hidden="true" className="h-15 w-12 shrink-0">
                 <path d="M2 4a3 3 0 0 1 3-3h26l15 15v40a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" fill="#fff" stroke="#d4d4d4" />
                 <path d="M31 1v12a3 3 0 0 0 3 3h12" fill="#f4f4f5" stroke="#d4d4d4" />
             </svg>

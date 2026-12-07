@@ -1,8 +1,10 @@
+# syntax=docker/dockerfile:1
+
 # Frontend assets
 FROM node:24-alpine AS assets
 WORKDIR /src
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY vite.config.ts tsconfig.json ./
 COPY resources ./resources
 COPY public ./public
@@ -14,7 +16,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
+# Packages that didn't change aren't compiled again. The modules stay in the layer above instead, which CI caches.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
 
 # Runtime
 FROM alpine:3.23

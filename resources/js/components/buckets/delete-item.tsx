@@ -17,6 +17,8 @@ export function DeleteItem({ item, onClose }: { item?: Deleting; onClose: () => 
 
         router.delete(item.href, {
             preserveScroll: true,
+            // The folder starts over from its first page, and its infinite scroll with it.
+            preserveState: 'errors',
             onStart: () => setProcessing(true),
             onFinish: () => setProcessing(false),
             onSuccess: onClose,
