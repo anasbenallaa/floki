@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { DeleteEmailAccount } from '@/components/delete-email-account';
 import { EditForm } from '@/components/edit-form';
 import {
+    EmailAccountConnectionTest,
     type EmailAccountData,
     EmailAccountFields,
     type EmailProvider,
@@ -57,9 +58,9 @@ export default function EmailAccount({ emailAccount }: { emailAccount: OpenedEma
             backTo={emailAccountsView}
             secondaryActions={[{ label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) }]}
         >
-            <Card heading="Email account">
+            <Card heading="Email account" actions={<EmailAccountConnectionTest data={form.data} inHeader />}>
                 <EditForm form={form} onSave={save}>
-                    <EmailAccountFields form={form} saved />
+                    <EmailAccountFields form={form} saved withoutConnectionTest />
                 </EditForm>
             </Card>
             <DeleteEmailAccount emailAccount={emailAccount} open={deleting} onClose={() => setDeleting(false)} />

@@ -42,6 +42,8 @@ type Monitor struct {
 	DayUptime   *float64 `json:"dayUptime"`
 	MonthUptime *float64 `json:"monthUptime"`
 	YearUptime  *float64 `json:"yearUptime"`
+	// Tags have their value after a colon, when they have one.
+	Tags []string `json:"tags"`
 }
 
 // databases are the types that are also found as a database.
@@ -53,7 +55,7 @@ func (m Monitor) Page() string {
 }
 
 func (m Monitor) SearchEntries() []search.Entry {
-	entry := search.Entry{Label: m.Name, Detail: m.Address, Keywords: []string{m.Type}, URL: m.Page()}
+	entry := search.Entry{Label: m.Name, Detail: m.Address, Keywords: append([]string{m.Type}, m.Tags...), URL: m.Page()}
 	if slices.Contains(databases, m.Type) {
 		entry.Keywords = append(entry.Keywords, "database", "db")
 	}
@@ -64,6 +66,9 @@ func (m Monitor) SearchEntries() []search.Entry {
 var (
 	sample = regexp.MustCompile(`(?m)^(monitor_\w+)\{(.*)\} (\S+)$`)
 	label  = regexp.MustCompile(`(\w+)="((?:[^"\\]|\\.)*)"`)
+
+	// wordStart is where Uptime Kuma took a space out of the name of a tag, as in NexudevStaging.
+	wordStart = regexp.MustCompile(`([a-z])([A-Z][a-z])`)
 
 	unescape = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\n`, "\n")
 )
@@ -95,6 +100,7 @@ func parseMonitors(metrics string) ([]Monitor, error) {
 				Name:    labels["monitor_name"],
 				Type:    labels["monitor_type"],
 				Address: address(labels),
+				Tags:    tags(labels),
 			}
 		}
 		found[id].set(match[1], labels["window"], value)
@@ -145,6 +151,39 @@ func (m *Monitor) set(metric, window string, value float64) {
 	case "monitor_uptime_ratio365d":
 		m.YearUptime = &value
 	}
+}
+
+// ownLabels are the labels of every monitor. Uptime Kuma 2 adds one for each tag, after taking out
+// everything but letters, digits and underscores, with the tag's values joined by commas.
+var ownLabels = []string{"monitor_id", "monitor_name", "monitor_type", "monitor_url", "monitor_hostname", "monitor_port", "window"}
+
+func tags(labels map[string]string) []string {
+	found := []string{}
+	for name, values := range labels {
+		if slices.Contains(ownLabels, name) {
+			continue
+		}
+
+		name = readable(name)
+		if values == "" {
+			found = append(found, name)
+
+			continue
+		}
+		for value := range strings.SplitSeq(values, ",") {
+			found = append(found, name+": "+readable(value))
+		}
+	}
+	slices.SortFunc(found, func(a, b string) int {
+		return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
+	})
+
+	return slices.Compact(found)
+}
+
+// readable puts back the spaces that a name most likely had.
+func readable(name string) string {
+	return wordStart.ReplaceAllString(strings.ReplaceAll(name, "_", " "), "$1 $2")
 }
 
 // address is what the monitor checks, without the password or token that its URL may hold.

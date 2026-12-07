@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { SecondSidebar, SidebarHeading } from '@/components/second-sidebar';
 import { SidebarLink } from '@/components/sidebar-link';
 import { StatusDot } from '@/components/status-dot';
-import { groupMonitors, keepMonitors, type Monitor, typeLabel, type Uptime } from '@/lib/uptime';
+import { groupByTag, keepMonitors, type Monitor, monitorURL, tagHeading, type Uptime } from '@/lib/uptime';
 
 export function UptimeSidebar({ open }: { open: boolean }) {
     const { url, props } = usePage<{ uptime?: Uptime }>();
@@ -14,6 +14,8 @@ export function UptimeSidebar({ open }: { open: boolean }) {
 
     // The links stay while the status is unknown, and while the sidebar closes...
     if (current && current !== monitors) setMonitors(current);
+
+    const groups = groupByTag(monitors);
 
     function link(label: string, href: string, shown: Monitor[]) {
         // The first monitor is the one that needs attention most...
@@ -43,18 +45,20 @@ export function UptimeSidebar({ open }: { open: boolean }) {
         <SecondSidebar open={open} heading="Uptime">
             <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4.75">
                 {link('All monitors', '/uptime', monitors)}
-                {groupMonitors(monitors).map((group) => (
-                    <section key={group.heading} aria-label={group.heading} className="group/section">
-                        <SidebarHeading>{group.heading}</SidebarHeading>
-                        {group.types.map((type) =>
-                            link(
-                                typeLabel(type),
-                                `/uptime/${type}`,
-                                group.monitors.filter((monitor) => monitor.type === type),
-                            ),
-                        )}
-                    </section>
-                ))}
+                {groups.map((group) => {
+                    const heading = tagHeading(group, groups);
+
+                    return (
+                        <section
+                            key={group.tag}
+                            aria-label={heading}
+                            className={`group/section ${heading ? '' : 'pt-1.5'}`}
+                        >
+                            {heading && <SidebarHeading>{heading}</SidebarHeading>}
+                            {group.monitors.map((monitor) => link(monitor.name, monitorURL(monitor), [monitor]))}
+                        </section>
+                    );
+                })}
             </div>
         </SecondSidebar>
     );

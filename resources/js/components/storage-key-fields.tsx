@@ -1,7 +1,7 @@
-import { type InertiaFormProps, useHttp } from '@inertiajs/react';
-import { Button, Combobox, Icon, PasswordField, TextField } from '@xco-agency/corex-ui';
-import { useState } from 'react';
+import { type InertiaFormProps } from '@inertiajs/react';
+import { Combobox, PasswordField, TextField } from '@xco-agency/corex-ui';
 
+import { ConnectionTest } from '@/components/connection-test';
 import { CopyButton } from '@/components/copy-button';
 import { CopyablePasswordField } from '@/components/copyable-password-field';
 
@@ -79,7 +79,7 @@ export function StorageKeyFields({ form, tags, saved = false, withoutConnectionT
                 {saved && <CopyButton slot="accessory" name="access key ID" value={access_key_id} />}
             </TextField>
             {saved ? <CopyablePasswordField {...secret} copyName="secret access key" /> : <PasswordField {...secret} />}
-            {!withoutConnectionTest && <ConnectionTest data={form.data} />}
+            {!withoutConnectionTest && <StorageKeyConnectionTest data={form.data} />}
             <TextField
                 label="Notes (optional)"
                 details="Anything that helps you use this key, like its region or what it may do."
@@ -135,50 +135,15 @@ function TagField({ tags, value, onChange, error }: TagFieldProps) {
     );
 }
 
-interface Connection {
-    connected: boolean;
-    message: string;
-}
-
-interface ConnectionTestProps {
-    data: StorageKeyData;
-    /** In a card's header, the result comes before the button, which stays at the end. */
-    inHeader?: boolean;
-}
-
 /** Tries the keys as they're written, before they're saved. */
-export function ConnectionTest({ data, inHeader = false }: ConnectionTestProps) {
-    const http = useHttp<Record<string, never>, Connection>({});
-    const [tested, setTested] = useState<{ keys: string; result: Connection }>();
+export function StorageKeyConnectionTest({ data, inHeader }: { data: StorageKeyData; inHeader?: boolean }) {
     const { endpoint, bucket, access_key_id, secret_access_key } = data;
-    const keys = JSON.stringify({ endpoint, bucket, access_key_id, secret_access_key });
-    // A result is about the keys it tried, not ones written since...
-    const result = tested?.keys === keys ? tested.result : undefined;
-
-    async function test() {
-        http.transform(() => JSON.parse(keys));
-        try {
-            setTested({ keys, result: await http.post('/vault/storage-keys/connection') });
-        } catch {
-            const message = Object.values(http.errors)[0] ?? "The connection couldn't be tested. Try again.";
-            setTested({ keys, result: { connected: false, message } });
-        }
-    }
 
     return (
-        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${inHeader ? 'flex-row-reverse' : ''}`}>
-            <Button loading={http.processing} onClick={test}>
-                Test connection
-            </Button>
-            {result && (
-                <p
-                    aria-live="polite"
-                    className={`flex items-center gap-1.5 text-[13px] leading-5 ${result.connected ? 'text-green-700' : 'text-red-800'}`}
-                >
-                    <Icon source={result.connected ? 'check-circle' : 'alert-circle'} />
-                    {result.message}
-                </p>
-            )}
-        </div>
+        <ConnectionTest
+            url="/vault/storage-keys/connection"
+            credentials={{ endpoint, bucket, access_key_id, secret_access_key }}
+            inHeader={inHeader}
+        />
     );
 }

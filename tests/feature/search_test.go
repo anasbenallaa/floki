@@ -196,7 +196,7 @@ func TestSearchFindsMonitors(t *testing.T) {
 	kuma := httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge
 monitor_status{monitor_id="1",monitor_name="DB Local",monitor_type="port",monitor_url="null",monitor_hostname="10.0.0.1",monitor_port="5432"} 1
 monitor_status{monitor_id="2",monitor_name="Orders",monitor_type="mysql",monitor_url="null",monitor_hostname="null",monitor_port="null"} 1
-monitor_status{monitor_id="3",monitor_name="Shop",monitor_type="http",monitor_url="https://shop.example.com",monitor_hostname="null",monitor_port="null"} 0
+monitor_status{AcmeStaging="",monitor_id="3",monitor_name="Shop",monitor_type="http",monitor_url="https://shop.example.com",monitor_hostname="null",monitor_port="null"} 0
 `))
 	user := client.Create(factories.User)
 	browser := client.ActingAs(&user)
@@ -204,6 +204,7 @@ monitor_status{monitor_id="3",monitor_name="Shop",monitor_type="http",monitor_ur
 	assertFinds(t, browser, "DB", "Uptime: DB Local, 10.0.0.1:5432", "Uptime: Orders, ")
 	assertFinds(t, browser, "mysql", "Uptime: Orders, ")
 	assertFinds(t, browser, "shop.example", "Uptime: Shop, shop.example.com")
+	assertFinds(t, browser, "acme staging", "Uptime: Shop, shop.example.com")
 
 	browser.GetJSON("/search?q=shop").AssertJSONPath("13.entries.0.url", "/uptime/http/3")
 	kuma.AssertSentCount(1)

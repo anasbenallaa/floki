@@ -1,6 +1,7 @@
 import { type InertiaFormProps } from '@inertiajs/react';
 import { FormLayout, NumberField, PasswordField, Segment, Select, TextField } from '@xco-agency/corex-ui';
 
+import { ConnectionTest } from '@/components/connection-test';
 import { CopyButton } from '@/components/copy-button';
 import { CopyablePasswordField } from '@/components/copyable-password-field';
 
@@ -63,9 +64,11 @@ interface Props {
     form: InertiaFormProps<EmailAccountData>;
     /** A saved account can be copied. */
     saved?: boolean;
+    /** For a page that has the test elsewhere, like in its card's header. */
+    withoutConnectionTest?: boolean;
 }
 
-export function EmailAccountFields({ form, saved = false }: Props) {
+export function EmailAccountFields({ form, saved = false, withoutConnectionTest = false }: Props) {
     const { name, provider, host, port, encryption, username, password, api_key, domain, notes } = form.data;
     const secret = (label: string, field: 'password' | 'api_key', value: string, required: boolean) => {
         const props = {
@@ -173,6 +176,7 @@ export function EmailAccountFields({ form, saved = false }: Props) {
                     {saved && <CopyButton slot="accessory" name="domain" value={domain} />}
                 </TextField>
             )}
+            {!withoutConnectionTest && <EmailAccountConnectionTest data={form.data} />}
             <TextField
                 label="Notes (optional)"
                 details="Anything that helps you use this account, like the addresses it sends from."
@@ -183,4 +187,11 @@ export function EmailAccountFields({ form, saved = false }: Props) {
             />
         </>
     );
+}
+
+/** Tries the account as it's written, before it's saved, without sending any email. */
+export function EmailAccountConnectionTest({ data, inHeader }: { data: EmailAccountData; inHeader?: boolean }) {
+    const { name: _name, notes: _notes, ...credentials } = toRequest(data);
+
+    return <ConnectionTest url="/vault/email-accounts/connection" credentials={credentials} inHeader={inHeader} />;
 }

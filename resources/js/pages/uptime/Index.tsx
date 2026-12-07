@@ -8,12 +8,14 @@ import { RecentStatuses } from '@/components/status-bar';
 import { StatusDot } from '@/components/status-dot';
 import {
     formatUptime,
-    groupMonitors,
+    groupByTag,
     type History,
     keepMonitors,
     type Monitor,
+    monitorURL,
     type Period,
     summarizeUptime,
+    tagHeading,
     typeLabel,
     type Uptime,
 } from '@/lib/uptime';
@@ -33,12 +35,12 @@ export default function UptimePage({ type, monitor: id, period, history, uptime 
     useLiveUptime(['uptime', 'history']);
 
     const monitor = uptime?.monitors.find((monitor) => monitor.id === id);
-    const backToType = { label: typeLabel(type), href: `/uptime/${type}`, visit: uptime && keepMonitors };
+    const backToAll = { label: 'Uptime', href: '/uptime', visit: uptime && keepMonitors };
 
     return (
         <Page
             heading={id !== null ? (monitor?.name ?? 'Monitor') : type ? typeLabel(type) : 'Uptime'}
-            backTo={id === null ? undefined : backToType}
+            backTo={id === null ? undefined : backToAll}
         >
             {!uptime ? (
                 <Loading />
@@ -74,16 +76,18 @@ function Monitors({ type, monitors, checkedAt }: { type: string; monitors: Monit
         );
     }
 
+    const groups = groupByTag(monitors);
+
     return (
         <BlockStack gap="base">
             <Summary monitors={monitors} checkedAt={checkedAt} />
             {type ? (
                 <MonitorList monitors={monitors} />
             ) : (
-                groupMonitors(monitors)
-                    .sort((a, b) => Number(isUp(a.monitors)) - Number(isUp(b.monitors)))
+                groups
+                    .toSorted((a, b) => Number(isUp(a.monitors)) - Number(isUp(b.monitors)))
                     .map((group) => (
-                        <MonitorList key={group.heading} heading={group.heading} monitors={group.monitors} />
+                        <MonitorList key={group.tag} heading={tagHeading(group, groups)} monitors={group.monitors} />
                     ))
             )}
         </BlockStack>
@@ -129,11 +133,13 @@ function MonitorList({ heading, monitors }: { heading?: string; monitors: Monito
     );
 }
 
-function MonitorRow({ id, name, type, address, status, recent, dayUptime }: Monitor) {
+function MonitorRow(monitor: Monitor) {
+    const { name, type, address, status, recent, dayUptime } = monitor;
+
     return (
         <li>
             <Link
-                href={`/uptime/${type}/${encodeURIComponent(id)}`}
+                href={monitorURL(monitor)}
                 {...keepMonitors}
                 className="focus-ring flex items-center gap-4 px-4 py-3 text-[13px] leading-5 ring-inset hover:bg-neutral-50"
             >

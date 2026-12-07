@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { DeleteStorageKey } from '@/components/delete-storage-key';
 import { EditForm } from '@/components/edit-form';
 import { Page } from '@/components/page';
-import { ConnectionTest, type StorageKeyData, StorageKeyFields } from '@/components/storage-key-fields';
+import { StorageKeyConnectionTest, type StorageKeyData, StorageKeyFields } from '@/components/storage-key-fields';
 import { storageKeysView } from '@/lib/vault';
 
 interface OpenedStorageKey {
@@ -38,7 +38,7 @@ export default function StorageKey({ storageKey, tags }: { storageKey: OpenedSto
             backTo={storageKeysView}
             secondaryActions={[{ label: 'Delete', tone: 'critical', onClick: () => setDeleting(true) }]}
         >
-            <Card heading="Storage key" actions={<ConnectionTest data={form.data} inHeader />}>
+            <Card heading="Storage key" actions={<StorageKeyConnectionTest data={form.data} inHeader />}>
                 <EditForm
                     form={form}
                     onSave={() => form.patch(`/vault/storage-keys/${storageKey.id}`, { preserveScroll: true })}

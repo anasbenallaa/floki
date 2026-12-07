@@ -1,6 +1,7 @@
 import { Card, EmptyState } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { DownloadStatement } from '@/components/invoices/download-statement';
 import { InvoiceTable } from '@/components/invoices/invoice-table';
 import { ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
@@ -34,8 +35,20 @@ interface Props {
 }
 
 export default function Invoices({ invoices, organization }: Props) {
+    const [isDownloading, setIsDownloading] = useState(false);
+    const paidYears = [...new Set(invoices.filter(({ proforma }) => !proforma).map(yearOf))].sort().reverse();
+
     return (
-        <Page heading="Invoices" inlineSize="large" primaryAction={{ label: 'New proforma', href: '/invoices/create' }}>
+        <Page
+            heading="Invoices"
+            inlineSize="large"
+            primaryAction={{ label: 'New proforma', href: '/invoices/create' }}
+            secondaryActions={
+                paidYears.length > 0
+                    ? [{ label: 'Download statement', icon: 'download', onClick: () => setIsDownloading(true) }]
+                    : []
+            }
+        >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-2 max-md:pt-2 md:pr-3">
                 {invoices.length === 0 ? (
@@ -49,6 +62,15 @@ export default function Invoices({ invoices, organization }: Props) {
                     <InvoiceList invoices={invoices} organization={organization} />
                 )}
             </div>
+            {paidYears.length > 0 && (
+                <DownloadStatement
+                    invoices={invoices}
+                    organization={organization}
+                    years={paidYears}
+                    open={isDownloading}
+                    onClose={() => setIsDownloading(false)}
+                />
+            )}
         </Page>
     );
 }

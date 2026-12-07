@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { CardFrame, CardLoading, CardNote } from '@/components/dashboard/card-grid';
 import { RecentStatuses } from '@/components/status-bar';
 import { StatusDot } from '@/components/status-dot';
-import { formatUptime, statusLabels, summarizeUptime, type Uptime } from '@/lib/uptime';
+import { formatUptime, monitorURL, statusLabels, summarizeUptime, type Uptime } from '@/lib/uptime';
 import { useLiveUptime } from '@/lib/use-live-uptime';
 
 const shown = 6;
@@ -57,7 +57,7 @@ function LiveMonitors({ uptime }: { uptime?: Uptime }) {
                 {monitors.slice(0, shown).map(({ id, type, name, status, recent, dayUptime }) => (
                     <li key={id}>
                         <Link
-                            href={`/uptime/${type}/${encodeURIComponent(id)}`}
+                            href={monitorURL({ type, id })}
                             className="focus-ring flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-neutral-50"
                         >
                             <span className="size-2 shrink-0">

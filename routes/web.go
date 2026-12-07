@@ -30,6 +30,7 @@ import (
 	"app/handlers/electricitypayments"
 	"app/handlers/electricitypreviews"
 	"app/handlers/electricitysettings"
+	"app/handlers/emailaccountconnections"
 	"app/handlers/emailaccounts"
 	"app/handlers/expenses"
 	"app/handlers/filings"
@@ -217,6 +218,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/vault/storage-keys/{key}", storagekeys.Destroy)
 		route.Get("/vault/email-accounts", emailaccounts.Index).Name("email-accounts.index")
 		route.Post("/vault/email-accounts", emailaccounts.Store)
+		route.Post("/vault/email-accounts/connection", emailaccountconnections.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("email-account-connection"))
 		// The page holds a password or an API key, which browsers shouldn't keep on disk either...
 		route.Get("/vault/email-accounts/{account}", emailaccounts.Show).Name("email-accounts.show").
 			Middleware(middleware.CacheHeaders{NoStore: true})

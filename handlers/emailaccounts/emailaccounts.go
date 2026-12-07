@@ -13,8 +13,8 @@ import (
 	"app/models"
 )
 
-// hostname is a name like smtp.example.com, or an address like 192.168.1.10.
-const hostname = `^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`
+// Hostname is a name like smtp.example.com, or an address like 192.168.1.10.
+const Hostname = `^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$`
 
 type SaveEmailAccount struct {
 	Name       string                 `json:"name"`
@@ -36,14 +36,14 @@ func (f *SaveEmailAccount) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Provider, rule.Required, rule.In(models.EmailProviders...)),
 		rule.Field(&f.Host, rule.When(isSMTP, rule.Required, rule.Max(255),
-			rule.Regex(hostname).Message("Enter a host like smtp.example.com."))),
+			rule.Regex(Hostname).Message("Enter a host like smtp.example.com."))),
 		rule.Field(&f.Port, rule.When(isSMTP, rule.Required, rule.Between(1, 65535))),
 		rule.Field(&f.Encryption, rule.When(isSMTP, rule.Required, rule.In(models.SMTPEncryptions...))),
 		rule.Field(&f.Username, rule.When(isSMTP, rule.Max(255))),
 		rule.Field(&f.Password, rule.When(isSMTP, rule.Max(1000))),
 		rule.Field(&f.APIKey, rule.When(!isSMTP, rule.Required, rule.Max(1000))).Label("API key"),
 		rule.Field(&f.Domain, rule.When(f.Provider == models.Resend, rule.Required, rule.Max(255),
-			rule.Regex(hostname).Message("Enter a domain like example.com."))),
+			rule.Regex(Hostname).Message("Enter a domain like example.com."))),
 		rule.Field(&f.Notes, rule.Max(5000)),
 	)
 }

@@ -72,28 +72,45 @@ func TestUptimeShowsTheMonitorsThatNeedAttentionFirst(t *testing.T) {
 			{
 				"id": "2", "name": "Server", "type": "port", "address": "10.0.0.1:22", "status": "down",
 				"responseTime": nil, "dayResponseTime": nil,
-				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "recent": nothing,
+				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "tags": []string{}, "recent": nothing,
 			},
 			{
 				"id": "3", "name": "Backup", "type": "push", "address": "", "status": "pending",
 				"responseTime": nil, "dayResponseTime": nil,
-				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "recent": nothing,
+				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "tags": []string{}, "recent": nothing,
 			},
 			{
 				"id": "5", "name": "Mail", "type": "ping", "address": "mail.example.com", "status": "maintenance",
 				"responseTime": nil, "dayResponseTime": nil,
-				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "recent": nothing,
+				"dayUptime": nil, "monthUptime": nil, "yearUptime": nil, "tags": []string{}, "recent": nothing,
 			},
 			{
 				"id": "1", "name": `Shop "main" {site}`, "type": "http", "address": "shop.example.com/health", "status": "up",
 				"responseTime": 42, "dayResponseTime": 12.5,
-				"dayUptime": 1, "monthUptime": 0.9987, "yearUptime": 0.5, "recent": nothing,
+				"dayUptime": 1, "monthUptime": 0.9987, "yearUptime": 0.5, "tags": []string{}, "recent": nothing,
 			},
 		})
 
 	kuma.AssertSent(func(req *httpclienttest.Request) bool {
 		return req.HasHeader("Authorization", "Basic OnVrMV9zZWNyZXQ=")
 	})
+}
+
+func TestUptimeReadsTheTagsThatUptimeKumaAddsAsLabels(t *testing.T) {
+	client := tests.New(t, withUptimeKuma())
+	httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge
+monitor_status{AcmeStaging="",env="prod,eu",monitor_id="1",monitor_name="Shop",monitor_type="http",monitor_url="https://shop.example.com",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="2",monitor_name="Server",monitor_type="port",monitor_url="null",monitor_hostname="10.0.0.1",monitor_port="22"} 1
+monitor_uptime_ratio{AcmeStaging="",env="prod,eu",monitor_id="1",monitor_name="Shop",monitor_type="http",monitor_url="https://shop.example.com",monitor_hostname="null",monitor_port="null",window="1d"} 1
+`))
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Get("/uptime").LoadDeferredProps().
+		AssertProp("uptime.monitors.0.name", "Server").
+		AssertProp("uptime.monitors.0.tags", []string{}).
+		AssertProp("uptime.monitors.1.name", "Shop").
+		AssertProp("uptime.monitors.1.tags", []string{"Acme Staging", "env: eu", "env: prod"}).
+		AssertProp("uptime.monitors.1.dayUptime", 1)
 }
 
 func TestUptimeCanShowOneTypeOfMonitors(t *testing.T) {

@@ -11,6 +11,8 @@ export interface Monitor {
     dayUptime: number | null;
     monthUptime: number | null;
     yearUptime: number | null;
+    /** With their value after a colon, when they have one. */
+    tags: string[];
     /** The last hour. */
     recent: PartStatus[];
 }
@@ -87,87 +89,68 @@ export function formatResponseTime(milliseconds: number | null) {
     return `${milliseconds.toLocaleString(undefined, { maximumFractionDigits: milliseconds < 10 ? 1 : 0 })} ms`;
 }
 
-/** The types of monitors, grouped and ordered like the form of Uptime Kuma. */
-const groups: { heading: string; labels: Record<string, string> }[] = [
-    {
-        heading: 'General',
-        labels: {
-            http: 'HTTP(s)',
-            keyword: 'HTTP(s) keyword',
-            port: 'TCP port',
-            ping: 'Ping',
-            dns: 'DNS',
-            docker: 'Docker container',
-            'system-service': 'System service',
-            pm2: 'PM2 process',
-            'real-browser': 'HTTP(s) browser engine',
-            'websocket-upgrade': 'Websocket upgrade',
-            sftp: 'SFTP',
-        },
-    },
-    {
-        heading: 'Passive',
-        labels: {
-            push: 'Push',
-            manual: 'Manual',
-        },
-    },
-    {
-        heading: 'Specific',
-        labels: {
-            globalping: 'Globalping',
-            'grpc-keyword': 'gRPC(s) keyword',
-            'json-query': 'HTTP(s) JSON query',
-            'kafka-producer': 'Kafka producer',
-            mqtt: 'MQTT',
-            ntp: 'NTP',
-            rabbitmq: 'RabbitMQ',
-            'sip-options': 'SIP options ping',
-            smtp: 'SMTP',
-            snmp: 'SNMP',
-            'tailscale-ping': 'Tailscale ping',
-        },
-    },
-    {
-        heading: 'Database',
-        labels: {
-            sqlserver: 'Microsoft SQL Server',
-            mongodb: 'MongoDB',
-            mysql: 'MySQL/MariaDB',
-            oracledb: 'Oracle Database',
-            postgres: 'PostgreSQL',
-            radius: 'Radius',
-            redis: 'Redis',
-        },
-    },
-    {
-        heading: 'Game server',
-        labels: {
-            gamedig: 'GameDig',
-            steam: 'Steam game server',
-        },
-    },
-];
-
-const labels = new Map(groups.flatMap((group) => Object.entries(group.labels)));
+/** The names of the types of monitors, as the form of Uptime Kuma has them. */
+const labels: Record<string, string> = {
+    http: 'HTTP(s)',
+    keyword: 'HTTP(s) keyword',
+    port: 'TCP port',
+    ping: 'Ping',
+    dns: 'DNS',
+    docker: 'Docker container',
+    'system-service': 'System service',
+    pm2: 'PM2 process',
+    'real-browser': 'HTTP(s) browser engine',
+    'websocket-upgrade': 'Websocket upgrade',
+    sftp: 'SFTP',
+    push: 'Push',
+    manual: 'Manual',
+    globalping: 'Globalping',
+    'grpc-keyword': 'gRPC(s) keyword',
+    'json-query': 'HTTP(s) JSON query',
+    'kafka-producer': 'Kafka producer',
+    mqtt: 'MQTT',
+    ntp: 'NTP',
+    rabbitmq: 'RabbitMQ',
+    'sip-options': 'SIP options ping',
+    smtp: 'SMTP',
+    snmp: 'SNMP',
+    'tailscale-ping': 'Tailscale ping',
+    sqlserver: 'Microsoft SQL Server',
+    mongodb: 'MongoDB',
+    mysql: 'MySQL/MariaDB',
+    oracledb: 'Oracle Database',
+    postgres: 'PostgreSQL',
+    radius: 'Radius',
+    redis: 'Redis',
+    gamedig: 'GameDig',
+    steam: 'Steam game server',
+};
 
 export function typeLabel(type: string) {
-    return labels.get(type) ?? type;
+    return labels[type] ?? type;
 }
 
-/** The groups that have monitors, with the types that are in use. */
-export function groupMonitors(monitors: Monitor[]) {
-    const used = new Set(monitors.map(({ type }) => type));
-    const unknown = [...used].filter((type) => !labels.has(type));
+export function monitorURL({ type, id }: Pick<Monitor, 'type' | 'id'>) {
+    return `/uptime/${type}/${encodeURIComponent(id)}`;
+}
+
+export interface TagGroup {
+    /** Empty for the monitors without a tag. */
+    tag: string;
+    monitors: Monitor[];
+}
+
+/** The monitors of each tag by name, then the ones without a tag. A monitor with two tags is in both. */
+export function groupByTag(monitors: Monitor[]): TagGroup[] {
+    const tags = [...new Set(monitors.flatMap(({ tags }) => tags))].sort((a, b) => a.localeCompare(b));
 
     return [
-        ...groups.map(({ heading, labels }) => ({ heading, types: Object.keys(labels) })),
-        { heading: 'Other', types: unknown },
-    ]
-        .map(({ heading, types }) => ({
-            heading,
-            types: types.filter((type) => used.has(type)),
-            monitors: monitors.filter(({ type }) => types.includes(type)),
-        }))
-        .filter((group) => group.monitors.length > 0);
+        ...tags.map((tag) => ({ tag, monitors: monitors.filter(({ tags }) => tags.includes(tag)) })),
+        { tag: '', monitors: monitors.filter(({ tags }) => tags.length === 0) },
+    ].filter((group) => group.monitors.length > 0);
+}
+
+/** Names the monitors without a tag only when there are others to tell them from. */
+export function tagHeading({ tag }: TagGroup, groups: TagGroup[]) {
+    return tag || (groups.length > 1 ? 'Untagged' : undefined);
 }
