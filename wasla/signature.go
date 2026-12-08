@@ -97,3 +97,7 @@ func Verify(secret string, header http.Header, method, target string, body []byt
 
 	return nil
 }
+
+func parseUnix(stamp string) (int64, error) {
+	return strconv.ParseInt(stamp, 10, 64)
+}

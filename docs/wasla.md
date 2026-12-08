@@ -88,3 +88,22 @@ curl -X POST https://<floki-domain>/api/whatsapp/messages \
 WhatsApp ID of a message in the same chat. Answers: `202` queued, `401` bad key, `404` not one of the client's numbers,
 `409` the number isn't linked, `422` invalid input, `502` Wasla refused it (the message is kept as `failed`).
 `X-Api-Key: flk_…` works too. 120 requests a minute.
+
+## When nothing arrives or nothing sends
+
+Open **Numbers → run the diagnostics** (`/whatsapp/diagnostics`). It checks, in order: Floki's settings, that Wasla answers
+`GET /up`, that Wasla accepts a signed call, the clocks, that every number has a session in Wasla, that Wasla's webhooks
+arrive (and why Floki refused the last one), and messages stuck as queued or failed. The first check that fails is the cause.
+
+Why it can break, and what each side logs (grep these):
+
+| Symptom | Cause | Log line |
+| --- | --- | --- |
+| QR code shows, but the number never turns *Connected* by itself, no chats, sent messages stay *queued* | Wasla's webhooks don't get in. Floki refuses a `Host` that isn't `APP_URL`'s, and Wasla posts to `http://floki:8000/…` (fixed: `/webhooks/wasla` skips the host check; the signature is its authentication). Or `FLOKI_WEBHOOK_URL` is wrong, or empty. | Wasla: `floki webhook answered 400 to …`; Floki: `wasla webhook refused` or `wasla webhook taken` |
+| `401` / "Invalid signature" in Floki | `WASLA_SECRET` differs (stray quote or space), or the clocks are more than 5 minutes apart | Floki: `wasla: request refused … status=401 hint=…`; Wasla: `rejected an unsigned or badly signed API request … reason=…` |
+| "Wasla isn't answering at …" | Not on the same Docker network, wrong `WASLA_URL`, Wasla down | Floki: `wasla: request failed` |
+| `404` from Wasla | `WASLA_URL` points at a Wasla without `/api/v1` (its `main` branch is only a scaffold: deploy `staging`) | Floki: `wasla: request refused … status=404` |
+| Number "unknown to Wasla" | Wasla's database/volume was replaced | Floki: `wasla event for a session that no number has: ignored` |
+
+Chats come only from webhooks: WhatsApp sends the past chats once, right after a number is linked (`history.sync`), and
+Wasla has no call to list chats later. A number that was linked before has to be linked again to bring them.
