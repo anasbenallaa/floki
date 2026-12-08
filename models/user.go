@@ -41,6 +41,8 @@ type User struct {
 	StorageKeys      []StorageKey      `json:"-" model:"has_many"`
 	EmailAccounts    []EmailAccount    `json:"-" model:"has_many"`
 	CloudflareTokens []CloudflareToken `json:"-" model:"has_many"`
+	WhatsappClients  []WhatsappClient  `json:"-" model:"has_many"`
+	WhatsappNumbers  []WhatsappNumber  `json:"-" model:"has_many"`
 
 	ElectricitySetting    *ElectricitySetting    `json:"-" model:"has_one"`
 	ElectricityStatements []ElectricityStatement `json:"-" model:"has_many"`

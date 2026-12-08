@@ -45,4 +45,11 @@ var All = []db.Migration{
 	{Name: "2026_12_07_150000_create_email_accounts_table", Run: createEmailAccountsTable},
 	{Name: "2026_12_07_180000_create_cloudflare_tokens_table", Run: createCloudflareTokensTable},
 	{Name: "2026_12_07_200000_add_account_id_to_cloudflare_tokens_table", Run: addAccountIDToCloudflareTokensTable},
+	{Name: "2026_12_08_170000_create_whatsapp_clients_table", Run: createWhatsappClientsTable},
+	{Name: "2026_12_08_170001_create_whatsapp_numbers_table", Run: createWhatsappNumbersTable},
+	{Name: "2026_12_08_170002_create_whatsapp_chats_table", Run: createWhatsappChatsTable},
+	{Name: "2026_12_08_170003_create_whatsapp_messages_table", Run: createWhatsappMessagesTable},
+	{Name: "2026_12_08_170004_create_whatsapp_api_keys_table", Run: createWhatsappAPIKeysTable},
+	{Name: "2026_12_08_170005_create_wasla_webhook_nonces_table", Run: createWaslaWebhookNoncesTable},
+	{Name: "2026_12_08_170006_create_wasla_webhook_events_table", Run: createWaslaWebhookEventsTable},
 }

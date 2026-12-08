@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/uptimekuma"
+	"app/wasla"
 )
 
 type Services struct {
@@ -22,6 +23,8 @@ type Services struct {
 	// that are in the application.
 	ConsoleSeedDir string
 	UptimeKuma     *uptimekuma.Client
+	// Wasla is the internal WhatsApp connector, which only the private network of the server reaches.
+	Wasla *wasla.Client
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -47,6 +50,7 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
 		),
+		Wasla: wasla.New(env.String("WASLA_URL", wasla.DefaultURL), env.String("WASLA_SECRET", "")),
 	}
 }
 
