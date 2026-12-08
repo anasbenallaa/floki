@@ -13,6 +13,7 @@ import {
 } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
+import { useConfirm, visit } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
 import { Form } from '@/components/form';
 import { Page } from '@/components/page';
@@ -37,14 +38,20 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
     const { flash } = usePage();
     const [adding, setAdding] = useState(false);
     const [created, setCreated] = useState<string>();
+    const confirm = useConfirm();
 
     useEffect(() => {
         if (typeof flash.apiKey === 'string') setCreated(flash.apiKey);
     }, [flash]);
 
     function revoke(key: ApiKey) {
-        if (confirm(`Revoke ${key.name}? Systems that use it can't send anymore.`))
-            router.delete(`/whatsapp/api-keys/${key.id}`);
+        confirm({
+            title: `Revoke ${key.name}?`,
+            message: "Systems that use it can't send anymore.",
+            danger: true,
+            confirmLabel: 'Revoke',
+            onConfirm: () => visit((callbacks) => router.delete(`/whatsapp/api-keys/${key.id}`, callbacks)),
+        });
     }
 
     return (

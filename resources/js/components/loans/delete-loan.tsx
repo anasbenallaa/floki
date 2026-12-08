@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { type Loan, loanLabels } from '@/lib/loans';
 
 interface Props {
@@ -13,21 +13,15 @@ export function DeleteLoan({ loan, open, onClose }: Props) {
     const form = useForm({});
 
     return (
-        <Modal
-            heading={`Delete this ${loanLabels[loan.type].item}?`}
+        <ConfirmDialog
+            title={`Delete this ${loanLabels[loan.type].item}?`}
             open={open}
             onClose={onClose}
-            primaryAction={{
-                content: 'Delete',
-                destructive: true,
-                loading: form.processing,
-                onAction: () => form.delete(`/loans/${loan.id}`),
-            }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>
-                Its payments are deleted too, and your expenses no longer count any of it. This can't be undone.
-            </Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={() => form.delete(`/loans/${loan.id}`)}
+            message="Its payments are deleted too, and your expenses no longer count any of it. This can't be undone."
+        />
     );
 }

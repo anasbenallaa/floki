@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, PasswordField, Text } from '@xco-agency/corex-ui';
+import { PasswordField, Text } from '@xco-agency/corex-ui';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Form } from '@/components/form';
 
 interface Props {
@@ -27,12 +28,14 @@ export function RemovePasskey({ passkey, onClose }: Props) {
     }
 
     return (
-        <Modal
-            heading={`Remove ${passkey?.name ?? 'passkey'}?`}
+        <ConfirmDialog
+            title={`Remove ${passkey?.name ?? 'passkey'}?`}
             open={passkey !== undefined}
             onClose={close}
-            primaryAction={{ content: 'Remove', destructive: true, loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: close }]}
+            danger
+            confirmLabel="Remove"
+            loading={form.processing}
+            onConfirm={submit}
         >
             <Form processing={form.processing} onSubmit={submit}>
                 <Text>
@@ -49,6 +52,6 @@ export function RemovePasskey({ passkey, onClose }: Props) {
                     required
                 />
             </Form>
-        </Modal>
+        </ConfirmDialog>
     );
 }

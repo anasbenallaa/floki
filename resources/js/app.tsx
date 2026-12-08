@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/react';
 
+import { ConfirmProvider } from '@/components/confirm-dialog';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import EditorLayout from '@/layouts/editor-layout';
@@ -20,6 +21,7 @@ void createInertiaApp({
     progress: {
         color: '#F53003',
     },
+    withApp: (app) => <ConfirmProvider>{app}</ConfirmProvider>,
 });
 
 if (typeof window !== 'undefined') openLinksWithInertia();

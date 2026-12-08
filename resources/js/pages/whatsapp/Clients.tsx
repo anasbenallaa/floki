@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Banner, BlockStack, Button, Card, Clickable, EmptyState, Icon } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { useConfirm, visit } from '@/components/confirm-dialog';
 import { Page } from '@/components/page';
 import { NameModal } from '@/components/whatsapp/name-modal';
 import { NumberStatusBadge } from '@/components/whatsapp/number-status';
@@ -21,10 +22,16 @@ type Editing =
 export default function Clients({ clients, isConnected }: Props) {
     const [editing, setEditing] = useState<Editing>();
     const close = () => setEditing(undefined);
+    const confirm = useConfirm();
 
     function remove(client: WhatsappClient) {
-        if (confirm(`Delete ${client.name}? Its API keys stop working.`))
-            router.delete(`/whatsapp/clients/${client.id}`);
+        confirm({
+            title: `Delete ${client.name}?`,
+            message: 'Its API keys stop working.',
+            danger: true,
+            confirmLabel: 'Delete',
+            onConfirm: () => visit((callbacks) => router.delete(`/whatsapp/clients/${client.id}`, callbacks)),
+        });
     }
 
     return (

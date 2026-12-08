@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface Props {
     login: { id: number; websites: string[] };
@@ -11,19 +12,15 @@ export function DeleteLogin({ login, open, onClose }: Props) {
     const form = useForm({});
 
     return (
-        <Modal
-            heading="Delete this login?"
+        <ConfirmDialog
+            title="Delete this login?"
             open={open}
             onClose={onClose}
-            primaryAction={{
-                content: 'Delete',
-                destructive: true,
-                loading: form.processing,
-                onAction: () => form.delete(`/vault/logins/${login.id}`),
-            }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>The password for {login.websites.join(', ')} is deleted from the vault. This can't be undone.</Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={() => form.delete(`/vault/logins/${login.id}`)}
+            message={`The password for ${login.websites.join(', ')} is deleted from the vault. This can't be undone.`}
+        />
     );
 }

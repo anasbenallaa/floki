@@ -1,7 +1,8 @@
 import type { PendingVisit } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface Props {
     /** What has the changes, like "this design". */
@@ -48,14 +49,15 @@ export function UnsavedChanges({ of, changed, keeps }: Props) {
     }
 
     return (
-        <Modal
-            heading="Leave without saving?"
+        <ConfirmDialog
+            title="Leave without saving?"
             open={asking}
             onClose={() => setAsking(false)}
-            primaryAction={{ content: 'Leave', destructive: true, onAction: leave }}
-            secondaryActions={[{ content: 'Keep editing', onAction: () => setAsking(false) }]}
-        >
-            <Text>The changes to {of} aren't saved yet, and leaving loses them.</Text>
-        </Modal>
+            danger
+            confirmLabel="Leave"
+            cancelLabel="Keep editing"
+            onConfirm={leave}
+            message={`The changes to ${of} aren't saved yet, and leaving loses them.`}
+        />
     );
 }
