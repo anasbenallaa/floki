@@ -9,6 +9,7 @@ ignore ./node_modules
 require (
 	github.com/fxamacker/cbor/v2 v2.9.4
 	github.com/go-webauthn/webauthn v0.18.2
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	go.laravel.com v0.1.0
 	golang.org/x/text v0.44.0
 )

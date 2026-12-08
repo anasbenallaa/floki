@@ -65,6 +65,12 @@ import (
 	"app/handlers/unreadalerts"
 	"app/handlers/vaultunlocks"
 	"app/handlers/verification"
+	"app/handlers/whatsappapikeys"
+	"app/handlers/whatsappchats"
+	"app/handlers/whatsappclients"
+	"app/handlers/whatsappmessages"
+	"app/handlers/whatsappnumbers"
+	"app/handlers/whatsapppairings"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -197,6 +203,33 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Post("/buckets/{storage}/{bucket}/folders", bucketfolders.Store)
 		route.Delete("/buckets/{storage}/{bucket}/folders", bucketfolders.Destroy)
+
+		route.Redirect("/whatsapp", "/whatsapp/chats")
+		route.Get("/whatsapp/chats", whatsappchats.Redirect).Name("whatsapp-chats.redirect")
+		route.Get("/whatsapp/chats/{number}", whatsappchats.Index).Name("whatsapp-chats.index")
+		route.Post("/whatsapp/chats/{number}", whatsappchats.Store).
+			Middleware(middleware.ThrottlePerMinute(60).WithBucket("whatsapp-send"))
+		route.Get("/whatsapp/chats/{number}/{chat}", whatsappchats.Show).Name("whatsapp-chats.show")
+		route.Get("/whatsapp/chats/{number}/{chat}/messages", whatsappmessages.Index)
+		route.Post("/whatsapp/chats/{number}/{chat}/messages", whatsappmessages.Store).
+			Middleware(middleware.ThrottlePerMinute(60).WithBucket("whatsapp-send"))
+		route.Get("/whatsapp/clients", whatsappclients.Index).Name("whatsapp-clients.index")
+		route.Post("/whatsapp/clients", whatsappclients.Store)
+		route.Patch("/whatsapp/clients/{client}", whatsappclients.Update)
+		route.Delete("/whatsapp/clients/{client}", whatsappclients.Destroy)
+		route.Post("/whatsapp/clients/{client}/numbers", whatsappnumbers.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("whatsapp-numbers"))
+		// The page holds a QR code that links the number, which browsers shouldn't keep on disk...
+		route.Get("/whatsapp/numbers/{number}", whatsappnumbers.Show).Name("whatsapp-numbers.show").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Patch("/whatsapp/numbers/{number}", whatsappnumbers.Update)
+		route.Delete("/whatsapp/numbers/{number}", whatsappnumbers.Destroy)
+		route.Post("/whatsapp/numbers/{number}/pairing", whatsapppairings.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("whatsapp-numbers"))
+		route.Delete("/whatsapp/numbers/{number}/pairing", whatsapppairings.Destroy)
+		route.Get("/whatsapp/api-keys", whatsappapikeys.Index).Name("whatsapp-api-keys.index")
+		route.Post("/whatsapp/api-keys", whatsappapikeys.Store)
+		route.Delete("/whatsapp/api-keys/{key}", whatsappapikeys.Destroy)
 
 		route.Get("/vault", logins.Index).Name("vault.index")
 		route.Post("/vault/unlock", vaultunlocks.Store).
