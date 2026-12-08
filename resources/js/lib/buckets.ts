@@ -35,21 +35,29 @@ export interface Listing {
 /** Keeps the slashes of a path readable in an address. */
 const query = (name: string, path: string) => `${name}=${path.split('/').map(encodeURIComponent).join('/')}`;
 
-/** The page of a folder in a bucket, or of the bucket itself. */
-export function bucketURL(storage: string, bucket: string, folder = '') {
-    const page = `/buckets/${storage}/${encodeURIComponent(bucket)}`;
+/** How far back the metrics of a bucket go until the user picks another. */
+export const defaultPeriod: MetricsPeriod = 'month';
 
-    return folder ? `${page}?${query('folder', folder)}` : page;
+/** The page of a folder in a bucket, or of the bucket itself, with the period of its metrics unless it's the usual. */
+export function bucketURL(storage: string, bucket: string, folder = '', period: MetricsPeriod = defaultPeriod) {
+    const page = `/buckets/${storage}/${encodeURIComponent(bucket)}`;
+    const params = [folder && query('folder', folder), period !== defaultPeriod && `period=${period}`].filter(Boolean);
+
+    return params.length > 0 ? `${page}?${params.join('&')}` : page;
 }
+
+/**
+ * What a visit to another folder of the bucket loads, as the metrics of the bucket stay the same. Its listing starts
+ * over instead of growing by the folder's entries, which the header asks for as links can't take the option.
+ */
+export const folderVisit = {
+    only: ['folder', 'listing', 'problem'],
+    headers: { 'X-Inertia-Reset': 'listing' },
+};
 
 /** Where a file opens, or where a file or folder is deleted. */
 export function itemURL(storage: string, bucket: string, kind: 'files' | 'folders', path: string) {
     return `/buckets/${storage}/${encodeURIComponent(bucket)}/${kind}?${query('path', path)}`;
-}
-
-/** What Cloudflare recorded about a bucket. */
-export function metricsURL(storage: string, bucket: string) {
-    return `/buckets/${storage}/${encodeURIComponent(bucket)}/metrics`;
 }
 
 /** The links of a file: to show it, to save it, and to read what it holds in the page. */
