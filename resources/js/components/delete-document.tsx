@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface Props {
     document?: { id: number; title: string };
@@ -17,14 +18,15 @@ export function DeleteDocument({ document, path, onClose }: Props) {
     }
 
     return (
-        <Modal
-            heading={`Delete ${document?.title ?? 'document'}?`}
+        <ConfirmDialog
+            title={`Delete ${document?.title ?? 'document'}?`}
             open={document !== undefined}
             onClose={onClose}
-            primaryAction={{ content: 'Delete', destructive: true, loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>The file is deleted too. This can't be undone.</Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={submit}
+            message="The file is deleted too. This can't be undone."
+        />
     );
 }

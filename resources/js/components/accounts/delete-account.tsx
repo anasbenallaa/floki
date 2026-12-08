@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { InlineError, Modal, Text } from '@xco-agency/corex-ui';
+import { InlineError } from '@xco-agency/corex-ui';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import type { Account } from '@/lib/accounts';
 
 interface Props {
@@ -19,23 +20,22 @@ export function DeleteAccount({ account, onClose }: Props) {
     }
 
     return (
-        <Modal
-            heading={isUsed ? `${account?.name} can't be deleted` : `Delete ${account?.name ?? 'account'}?`}
+        <ConfirmDialog
+            title={isUsed ? `${account?.name} can't be deleted` : `Delete ${account?.name ?? 'account'}?`}
             open={account !== undefined}
             onClose={onClose}
-            primaryAction={
+            danger={!isUsed}
+            confirmLabel={isUsed ? 'OK' : 'Delete'}
+            hideCancel={isUsed}
+            loading={form.processing}
+            onConfirm={isUsed ? onClose : submit}
+            message={
                 isUsed
-                    ? { content: 'OK', onAction: onClose }
-                    : { content: 'Delete', destructive: true, loading: form.processing, onAction: submit }
-            }
-            secondaryActions={isUsed ? [] : [{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>
-                {isUsed
                     ? 'Its transactions would be gone from the books. Turn off Active in its settings instead, so it no longer shows up for new transactions.'
-                    : "The account is only deleted here. This can't be undone."}
-            </Text>
+                    : "The account is only deleted here. This can't be undone."
+            }
+        >
             <InlineError message={(form.errors as Record<string, string>).account} />
-        </Modal>
+        </ConfirmDialog>
     );
 }

@@ -1,7 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { Button, Card, Modal, Table, Text } from '@xco-agency/corex-ui';
+import { Button, Card, Table, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { formatDate } from '@/lib/dates';
 import { type Loan, loanCurrency, loanLabels, type LoanPayment } from '@/lib/loans';
 import { formatAmount, formatMoney, sum } from '@/lib/money';
@@ -79,17 +80,18 @@ function DeletePayment({ loan, payment, onClose }: DeleteProps) {
     }
 
     return (
-        <Modal
-            heading="Delete this payment?"
+        <ConfirmDialog
+            title="Delete this payment?"
             open={payment !== undefined}
             onClose={onClose}
-            primaryAction={{ content: 'Delete', destructive: true, loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>
-                {payment &&
-                    `The ${formatMoney(payment.amount, loanCurrency)} paid on ${formatDate(payment.date)} will be left to pay again. This can't be undone.`}
-            </Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={submit}
+            message={
+                payment &&
+                `The ${formatMoney(payment.amount, loanCurrency)} paid on ${formatDate(payment.date)} will be left to pay again. This can't be undone.`
+            }
+        />
     );
 }

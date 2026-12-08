@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 interface Props {
     client: { id: number; name: string };
@@ -11,19 +12,15 @@ export function DeleteClient({ client, open, onClose }: Props) {
     const form = useForm({});
 
     return (
-        <Modal
-            heading="Delete this client?"
+        <ConfirmDialog
+            title="Delete this client?"
             open={open}
             onClose={onClose}
-            primaryAction={{
-                content: 'Delete',
-                destructive: true,
-                loading: form.processing,
-                onAction: () => form.delete(`/clients/${client.id}`),
-            }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>The details of {client.name} are deleted. This can't be undone.</Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={() => form.delete(`/clients/${client.id}`)}
+            message={`The details of ${client.name} are deleted. This can't be undone.`}
+        />
     );
 }

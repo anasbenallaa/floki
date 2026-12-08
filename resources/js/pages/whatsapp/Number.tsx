@@ -2,6 +2,7 @@ import { router, useForm, usePoll } from '@inertiajs/react';
 import { Banner, BlockStack, Button, Card, Spinner, Text, TextField } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
+import { useConfirm, visit } from '@/components/confirm-dialog';
 import { Page } from '@/components/page';
 import { NameModal } from '@/components/whatsapp/name-modal';
 import { NumberStatusBadge } from '@/components/whatsapp/number-status';
@@ -23,6 +24,7 @@ const seconds = 1000;
 export default function NumberPage({ number }: { number: Linking }) {
     const [renaming, setRenaming] = useState(false);
     const [busy, setBusy] = useState(false);
+    const confirm = useConfirm();
     const isLinked = number.status === 'connected';
     const poll = usePoll(3 * seconds, { only: ['number'] }, { autoStart: false, mode: 'rest', background: 'pause' });
 
@@ -44,15 +46,23 @@ export default function NumberPage({ number }: { number: Linking }) {
     }
 
     function unlink() {
-        if (confirm(`Unlink ${number.name} from WhatsApp? Its chats stay here.`)) {
-            router.delete(`/whatsapp/numbers/${number.id}/pairing`);
-        }
+        confirm({
+            title: `Unlink ${number.name} from WhatsApp?`,
+            message: 'Its chats stay here.',
+            danger: true,
+            confirmLabel: 'Unlink',
+            onConfirm: () => visit((callbacks) => router.delete(`/whatsapp/numbers/${number.id}/pairing`, callbacks)),
+        });
     }
 
     function remove() {
-        if (confirm(`Delete ${number.name}? It's unlinked from WhatsApp, and its chats are deleted from Floki.`)) {
-            router.delete(`/whatsapp/numbers/${number.id}`);
-        }
+        confirm({
+            title: `Delete ${number.name}?`,
+            message: "It's unlinked from WhatsApp, and its chats are deleted from Floki.",
+            danger: true,
+            confirmLabel: 'Delete',
+            onConfirm: () => visit((callbacks) => router.delete(`/whatsapp/numbers/${number.id}`, callbacks)),
+        });
     }
 
     return (

@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
+import { Text } from '@xco-agency/corex-ui';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DateField } from '@/components/date-field';
 import { Form } from '@/components/form';
 import { today } from '@/lib/dates';
@@ -26,12 +27,13 @@ export function ConfirmInvoice({ proforma, numbers, open, onClose }: Props) {
     }
 
     return (
-        <Modal
-            heading="Confirm proforma"
+        <ConfirmDialog
+            title="Confirm proforma"
             open={open}
             onClose={onClose}
-            primaryAction={{ content: 'Confirm', loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
+            confirmLabel="Confirm"
+            loading={form.processing}
+            onConfirm={submit}
         >
             <Form processing={form.processing} onSubmit={submit}>
                 <Text>
@@ -47,6 +49,6 @@ export function ConfirmInvoice({ proforma, numbers, open, onClose }: Props) {
                     required
                 />
             </Form>
-        </Modal>
+        </ConfirmDialog>
     );
 }

@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 
 export interface Deleting {
     kind: 'file' | 'folder';
@@ -26,18 +27,19 @@ export function DeleteItem({ item, onClose }: { item?: Deleting; onClose: () => 
     }
 
     return (
-        <Modal
-            heading={`Delete ${item?.name ?? 'this'}?`}
+        <ConfirmDialog
+            title={`Delete ${item?.name ?? 'this'}?`}
             open={item !== undefined}
             onClose={onClose}
-            primaryAction={{ content: 'Delete', destructive: true, loading: processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>
-                {item?.kind === 'folder'
+            danger
+            confirmLabel="Delete"
+            loading={processing}
+            onConfirm={submit}
+            message={
+                item?.kind === 'folder'
                     ? "Everything in the folder is deleted from the bucket. This can't be undone."
-                    : "The file is deleted from the bucket. This can't be undone."}
-            </Text>
-        </Modal>
+                    : "The file is deleted from the bucket. This can't be undone."
+            }
+        />
     );
 }

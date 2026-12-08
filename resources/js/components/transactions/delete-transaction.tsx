@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Modal, Text } from '@xco-agency/corex-ui';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { formatDate } from '@/lib/dates';
 import type { Transaction } from '@/lib/transactions';
 
@@ -19,17 +19,18 @@ export function DeleteTransaction({ transaction, onClose }: Props) {
     }
 
     return (
-        <Modal
-            heading="Delete transaction?"
+        <ConfirmDialog
+            title="Delete transaction?"
             open={transaction !== undefined}
             onClose={onClose}
-            primaryAction={{ content: 'Delete', destructive: true, loading: form.processing, onAction: submit }}
-            secondaryActions={[{ content: 'Cancel', onAction: onClose }]}
-        >
-            <Text>
-                {transaction &&
-                    `The transaction of ${formatDate(transaction.date)} is taken out of the balances and the numbers. This can't be undone.`}
-            </Text>
-        </Modal>
+            danger
+            confirmLabel="Delete"
+            loading={form.processing}
+            onConfirm={submit}
+            message={
+                transaction &&
+                `The transaction of ${formatDate(transaction.date)} is taken out of the balances and the numbers. This can't be undone.`
+            }
+        />
     );
 }
