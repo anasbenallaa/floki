@@ -97,12 +97,18 @@ type Message struct {
 	History     bool       `json:"history"`
 }
 
-// Media describes a photo, video, voice note or document; Wasla doesn't download the file.
+// Media describes a photo, video, voice note, document or sticker. Wasla doesn't send the file with the event: when it
+// kept what it needs to fetch it (Downloadable), the file streams from DownloadPath. Events of a Wasla without media
+// downloads don't have the last four fields.
 type Media struct {
-	Mimetype string `json:"mimetype,omitempty"`
-	Size     int64  `json:"size,omitempty"`
-	Seconds  int    `json:"seconds,omitempty"`
-	FileName string `json:"file_name,omitempty"`
+	Mimetype     string `json:"mimetype,omitempty"`
+	Size         int64  `json:"size,omitempty"`
+	Seconds      int    `json:"seconds,omitempty"`
+	FileName     string `json:"file_name,omitempty"`
+	SHA256       string `json:"sha256,omitempty"`
+	PTT          bool   `json:"ptt,omitempty"`
+	Downloadable bool   `json:"downloadable,omitempty"`
+	DownloadPath string `json:"download_path,omitempty"`
 }
 
 // HistorySync is one batch of what WhatsApp sends after a number is linked: chats and their messages, oldest first.
