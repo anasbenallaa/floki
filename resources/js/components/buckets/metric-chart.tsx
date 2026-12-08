@@ -142,23 +142,3 @@ function Line({
         </>
     );
 }
-
-/** The shape of the values in a small space, without the sides, the times or a way to pick a part. */
-export function Sparkline({ values, kind }: { values: (number | null)[]; kind: 'line' | 'bars' }) {
-    const top = Math.max(kind === 'bars' ? 1 : 0, ...values.map((value) => value ?? 0));
-    const x = (index: number) => ((index + 0.5) / values.length) * 100;
-    // Storage that never changes is a line across, rather than one along the bottom...
-    const y = (value: number) => (top === 0 ? 50 : 100 - (value / top) * 90 - 5);
-
-    return (
-        <svg
-            aria-hidden
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="h-7 w-full overflow-visible *:[vector-effect:non-scaling-stroke]"
-        >
-            <path d="M0 100H100" className="stroke-neutral-200" />
-            {kind === 'bars' ? <Bars values={values} y={y} /> : <Line values={values} x={x} y={y} />}
-        </svg>
-    );
-}
