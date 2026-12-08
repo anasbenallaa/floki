@@ -189,26 +189,7 @@ func TestEventsOfOneNumberNeverReachAnother(t *testing.T) {
 	}
 	client.AssertDatabaseCount("whatsapp_chats", 2)
 
-	var firstChat models.WhatsappChat
-	firstChat, err := model.Query[models.WhatsappChat]().WhereEq("whatsapp_number_id", first.ID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	browser := client.ActingAs(&anas)
-	browser.Get(client.Route("whatsapp-chats.show", "number", first.ID, "chat", firstChat.ID)).
-		AssertOK().
-		AssertSee("For the first number").
-		AssertDontSee("For the second number")
-	browser.Get(client.Route("whatsapp-chats.show", "number", second.ID, "chat", firstChat.ID)).AssertNotFound()
-	browser.Get(client.Route("whatsapp-chats.index", "number", second.ID)).
-		AssertDontSee("For the first number")
-
 	intruder := client.ActingAs(&other)
-	intruder.Get(client.Route("whatsapp-chats.index", "number", first.ID)).AssertNotFound()
-	intruder.Get(client.Route("whatsapp-chats.show", "number", first.ID, "chat", firstChat.ID)).AssertNotFound()
-	intruder.Get(client.Route("whatsapp-chats.show", "number", stranger.ID, "chat", firstChat.ID)).AssertNotFound()
-	intruder.GetJSON("/whatsapp/chats/" + itoa(stranger.ID) + "/" + itoa(firstChat.ID) + "/messages").AssertNotFound()
 	intruder.Get(client.Route("whatsapp-numbers.show", "number", first.ID)).AssertNotFound()
 }
 
@@ -506,13 +487,16 @@ func TestSentAndFailedEventsTellWhatCameOfAMessage(t *testing.T) {
 	client := whatsappApp(t)
 	wasla := queuingWasla(client)
 	user := client.Create(factories.User)
-	_, number := linkedNumber(client, &user)
+	owner, number := linkedNumber(client, &user)
+	key := apiKeyFor(t, client, &owner)
 	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number))
-	path := "/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID)
 
-	browser := client.ActingAs(&user)
-	browser.Post(path+"/messages", formValues("text", "Ghadi nsiftlik l'facture")).AssertRedirect(path)
-	browser.Post(path+"/messages", formValues("text", "Second one")).AssertRedirect(path)
+	client.WithToken(key).
+		PostJSON("/api/whatsapp/messages", map[string]any{"to": chat.ChatJID, "text": "Ghadi nsiftlik l'facture"}).
+		AssertAccepted()
+	client.WithToken(key).
+		PostJSON("/api/whatsapp/messages", map[string]any{"to": chat.ChatJID, "text": "Second one"}).
+		AssertAccepted()
 	wasla.AssertSentCount(2)
 
 	messages := messagesOf(t, client, number)

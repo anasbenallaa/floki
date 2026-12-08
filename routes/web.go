@@ -66,10 +66,8 @@ import (
 	"app/handlers/vaultunlocks"
 	"app/handlers/verification"
 	"app/handlers/whatsappapikeys"
-	"app/handlers/whatsappchats"
 	"app/handlers/whatsappclients"
 	"app/handlers/whatsappdiagnostics"
-	"app/handlers/whatsappmessages"
 	"app/handlers/whatsappnumbers"
 	"app/handlers/whatsapppairings"
 )
@@ -205,15 +203,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/buckets/{storage}/{bucket}/folders", bucketfolders.Store)
 		route.Delete("/buckets/{storage}/{bucket}/folders", bucketfolders.Destroy)
 
-		route.Redirect("/whatsapp", "/whatsapp/chats")
-		route.Get("/whatsapp/chats", whatsappchats.Redirect).Name("whatsapp-chats.redirect")
-		route.Get("/whatsapp/chats/{number}", whatsappchats.Index).Name("whatsapp-chats.index")
-		route.Post("/whatsapp/chats/{number}", whatsappchats.Store).
-			Middleware(middleware.ThrottlePerMinute(60).WithBucket("whatsapp-send"))
-		route.Get("/whatsapp/chats/{number}/{chat}", whatsappchats.Show).Name("whatsapp-chats.show")
-		route.Get("/whatsapp/chats/{number}/{chat}/messages", whatsappmessages.Index)
-		route.Post("/whatsapp/chats/{number}/{chat}/messages", whatsappmessages.Store).
-			Middleware(middleware.ThrottlePerMinute(60).WithBucket("whatsapp-send"))
+		// The Chats page is gone: WhatsApp opens on Numbers, and old chat links go there too...
+		route.Redirect("/whatsapp", "/whatsapp/clients")
+		route.Redirect("/whatsapp/chats", "/whatsapp/clients")
+		route.Redirect("/whatsapp/chats/{path...}", "/whatsapp/clients")
 		route.Get("/whatsapp/clients", whatsappclients.Index).Name("whatsapp-clients.index")
 		route.Post("/whatsapp/clients", whatsappclients.Store)
 		route.Patch("/whatsapp/clients/{client}", whatsappclients.Update)

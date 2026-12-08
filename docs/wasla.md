@@ -2,7 +2,8 @@
 
 Floki is the front of [Wasla](https://github.com/nexudev/wasla), the headless WhatsApp connector. Wasla only keeps the
 WhatsApp sessions (QR or pairing-code linking, reconnecting, status, logout) and a paced send queue. Everything people
-see lives in Floki: clients, their numbers, API keys, the QR screen and the chats.
+see lives in Floki: clients, their numbers, API keys, the QR screen and the diagnostics. WhatsApp opens on
+**Numbers** (`/whatsapp/clients`); there is no Chats page anymore, and old `/whatsapp/chats…` links redirect to Numbers.
 
 ```
 other systems ──(API key)──▶ Floki ──(signed HTTP, /api/v1)──▶ Wasla ──▶ WhatsApp
@@ -48,7 +49,7 @@ Per API.md: `X-Wasla-Timestamp`, `X-Wasla-Nonce` (32 random hex characters, new 
 | `GET /api/v1/sessions/{id}/pairing` | Every 3 s while a number's page waits for the scan (the QR rotates). A `404` marks the number logged out. |
 | `DELETE /api/v1/sessions/{id}/pairing` | "Unlink from WhatsApp": the chats stay, and the number can pair again. |
 | `DELETE /api/v1/sessions/{id}` | Deleting a number (a `404` counts as done). |
-| `POST /api/v1/sessions/{id}/messages` `{to, text, reference, reply_to?}` | Each message from the chats UI or the API. `reference` is Floki's `flk-…` ID of the pending message; Wasla's `id` is kept too. A `409` (not linked) keeps the message as failed. |
+| `POST /api/v1/sessions/{id}/messages` `{to, text, reference, reply_to?}` | Each message sent through `POST /api/whatsapp/messages`. `reference` is Floki's `flk-…` ID of the pending message; Wasla's `id` is kept too. A `409` (not linked) keeps the message as failed. |
 
 The client also has `GET /sessions/{id}`, `PATCH /sessions/{id}` (`min_interval_seconds`) and
 `GET /sessions/{id}/messages/{message}`, which the UI doesn't use yet. Sends are text only.
