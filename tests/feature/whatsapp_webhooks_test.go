@@ -343,6 +343,131 @@ func TestReactionsEditsAndDeletesChangeTheirMessage(t *testing.T) {
 	}
 }
 
+// changeTo is a reaction, an edit or a delete of a number, about the message target, that happened at a time.
+func changeTo(session, id, chat, kind, target, text string, at time.Time) map[string]any {
+	e := event("message", "evt-"+id, session, at, map[string]any{
+		"id": id, "chat": chat, "sender": chat, "kind": kind, "target_id": target, "text": text, "timestamp": at,
+	})
+
+	return e
+}
+
+func TestAReactionThatArrivesBeforeItsMessageShowsOnceItArrives(t *testing.T) {
+	client := whatsappApp(t)
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
+	chat := "212600000001@s.whatsapp.net"
+	now := client.Now()
+
+	postWebhook(t, client, changeTo(number.SessionID, "R-1", chat, "reaction", "WA-1", "❤️", now)).AssertOK()
+	// A newer reaction of the same person, then an older one delivered late...
+	postWebhook(t, client, changeTo(number.SessionID, "R-2", chat, "reaction", "WA-1", "👍", now.Add(2*time.Second))).AssertOK()
+	postWebhook(t, client, changeTo(number.SessionID, "R-3", chat, "reaction", "WA-1", "😂", now.Add(time.Second))).AssertOK()
+	client.AssertDatabaseCount("whatsapp_pending_changes", 1)
+	client.AssertDatabaseCount("whatsapp_messages", 0)
+
+	postWebhook(t, client, incoming(number.SessionID, "WA-1", chat, "Salam", now.Add(-time.Minute))).AssertOK()
+
+	message := messagesOf(t, client, number)[0]
+	if message.Reactions == nil || len(message.Reactions.V) != 1 || message.Reactions.V[chat] != "👍" {
+		t.Fatalf("the reaction that waited wasn't applied: %+v", message.Reactions)
+	}
+	client.AssertDatabaseCount("whatsapp_pending_changes", 0)
+}
+
+func TestAnEditThatArrivesBeforeItsMessageIsApplied(t *testing.T) {
+	client := whatsappApp(t)
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
+	chat := "212600000001@s.whatsapp.net"
+	now := client.Now()
+
+	postWebhook(t, client, changeTo(number.SessionID, "E-1", chat, "edit", "WA-1", "Bghit 3 dyal l bottes", now.Add(time.Minute))).AssertOK()
+	postWebhook(t, client, changeTo(number.SessionID, "E-2", chat, "edit", "WA-1", "Bghit 2 dyal l bottes", now)).AssertOK()
+	client.AssertDatabaseCount("whatsapp_pending_changes", 1)
+
+	batch := event("history.sync", "evt-history", number.SessionID, now, map[string]any{
+		"conversations": []any{map[string]any{
+			"chat": chat, "messages": []any{map[string]any{
+				"id": "WA-1", "chat": chat, "sender": chat, "kind": "text", "text": "Bghit 1 dyal l bottes",
+				"timestamp": now.Add(-time.Hour), "history": true,
+			}},
+		}},
+	})
+	postWebhook(t, client, batch).AssertOK()
+
+	message := messagesOf(t, client, number)[0]
+	if message.Body != "Bghit 3 dyal l bottes" || message.EditedAt == nil {
+		t.Fatalf("the latest edit that waited wasn't applied: %q %v", message.Body, message.EditedAt)
+	}
+	client.AssertDatabaseCount("whatsapp_pending_changes", 0)
+}
+
+func TestADeleteThatArrivesBeforeItsMessageMarksItDeleted(t *testing.T) {
+	client := whatsappApp(t)
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
+	chat := "212600000001@s.whatsapp.net"
+	now := client.Now()
+
+	// An edit that happened after the delete doesn't bring the message back.
+	postWebhook(t, client, changeTo(number.SessionID, "D-1", chat, "revoke", "WA-1", "", now)).AssertOK()
+	postWebhook(t, client, changeTo(number.SessionID, "E-1", chat, "edit", "WA-1", "Edited after the delete", now.Add(time.Minute))).AssertOK()
+	client.AssertDatabaseCount("whatsapp_pending_changes", 2)
+
+	postWebhook(t, client, incoming(number.SessionID, "WA-1", chat, "Salam", now.Add(-time.Minute))).AssertOK()
+
+	message := messagesOf(t, client, number)[0]
+	if message.Body != "" || message.DeletedAt == nil {
+		t.Fatalf("the message isn't marked deleted: %q %v", message.Body, message.DeletedAt)
+	}
+	client.AssertDatabaseCount("whatsapp_pending_changes", 0)
+}
+
+func TestAPendingChangeNeverAppliesToAnotherNumbersMessage(t *testing.T) {
+	client := whatsappApp(t)
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
+	_, other := linkedNumber(client, &user)
+	chat := "212600000001@s.whatsapp.net"
+	now := client.Now()
+
+	postWebhook(t, client, changeTo(number.SessionID, "R-1", chat, "reaction", "WA-1", "❤️", now)).AssertOK()
+	postWebhook(t, client, changeTo(number.SessionID, "D-1", chat, "revoke", "WA-1", "", now)).AssertOK()
+
+	postWebhook(t, client, incoming(other.SessionID, "WA-1", chat, "Same ID, another number", now)).AssertOK()
+
+	twin := messagesOf(t, client, other)[0]
+	if twin.DeletedAt != nil || twin.Reactions != nil || twin.Body != "Same ID, another number" {
+		t.Fatalf("another number's message changed: %+v", twin)
+	}
+	client.AssertDatabaseCount("whatsapp_pending_changes", 2)
+
+	postWebhook(t, client, incoming(number.SessionID, "WA-1", chat, "Salam", now)).AssertOK()
+	own := messagesOf(t, client, number)[0]
+	if own.DeletedAt == nil || own.Reactions == nil || own.Reactions.V[chat] != "❤️" {
+		t.Fatalf("the changes that waited for the number's own message weren't applied: %+v", own)
+	}
+	client.AssertDatabaseCount("whatsapp_pending_changes", 0)
+}
+
+func TestPendingChangesThatWaitTooLongAreForgotten(t *testing.T) {
+	client := whatsappApp(t)
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
+	chat := "212600000001@s.whatsapp.net"
+
+	postWebhook(t, client, changeTo(number.SessionID, "R-1", chat, "reaction", "WA-OLD", "❤️", client.Now())).AssertOK()
+	client.Travel(8 * 24 * time.Hour)
+	postWebhook(t, client, changeTo(number.SessionID, "R-2", chat, "reaction", "WA-NEW", "👍", client.Now())).AssertOK()
+	client.AssertDatabaseCount("whatsapp_pending_changes", 1)
+
+	postWebhook(t, client, incoming(number.SessionID, "WA-OLD", chat, "Salam", client.Now())).AssertOK()
+	if message := messagesOf(t, client, number)[0]; message.Reactions != nil {
+		t.Fatalf("a reaction older than a week was applied: %+v", message.Reactions)
+	}
+}
+
 func TestSessionStatusShowsTheQRCodeThenTheLinkedNumber(t *testing.T) {
 	client := whatsappApp(t)
 	user := client.Create(factories.User)

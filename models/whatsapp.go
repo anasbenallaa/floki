@@ -132,11 +132,13 @@ type WhatsappMessage struct {
 	QuotedPreview    *string                `json:"quoted_preview"`
 	// Reactions are the emojis on the message, by the JID of who reacted.
 	Reactions *db.JSON[map[string]string] `json:"reactions"`
-	EditedAt  *time.Time                  `json:"edited_at"`
-	DeletedAt *time.Time                  `json:"deleted_at"`
-	Raw       *string                     `json:"-"`
-	CreatedAt time.Time                   `json:"-"`
-	UpdatedAt time.Time                   `json:"-"`
+	// ReactionTimes is when each sender last reacted, or took their reaction back.
+	ReactionTimes *db.JSON[map[string]time.Time] `json:"-"`
+	EditedAt      *time.Time                     `json:"edited_at"`
+	DeletedAt     *time.Time                     `json:"deleted_at"`
+	Raw           *string                        `json:"-"`
+	CreatedAt     time.Time                      `json:"-"`
+	UpdatedAt     time.Time                      `json:"-"`
 
 	WhatsappNumber *WhatsappNumber `json:"-" model:"belongs_to"`
 	WhatsappChat   *WhatsappChat   `json:"-" model:"belongs_to"`
@@ -166,4 +168,16 @@ type WhatsappAPIKey struct {
 
 func (WhatsappAPIKey) TableName() string {
 	return "whatsapp_api_keys"
+}
+
+// WhatsappPendingChange is a reaction, an edit or a delete that reached Floki before the message it's about.
+type WhatsappPendingChange struct {
+	ID               int64     `json:"id"`
+	WhatsappNumberID int64     `json:"-"`
+	TargetMessageID  string    `json:"-"`
+	Kind             string    `json:"-"`
+	Actor            string    `json:"-"`
+	Body             *string   `json:"-"`
+	OccurredAt       time.Time `json:"-"`
+	CreatedAt        time.Time `json:"-"`
 }

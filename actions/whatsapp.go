@@ -162,6 +162,11 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 	if err := model.Update(ctx, &message, values); err != nil {
 		return message, err
 	}
+	if sent.WAMessageID != "" {
+		if err := applyPendingChanges(ctx, number, sent.WAMessageID); err != nil {
+			return message, err
+		}
+	}
 
 	return message, sendErr
 }
@@ -317,7 +322,7 @@ func HandleEvent(ctx context.Context, event wasla.Event) error {
 		}
 
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			return storeMessage(ctx, &number, message, !message.History)
+			return storeMessage(ctx, &number, message, !message.History, at)
 		})
 	case wasla.EventHistorySync:
 		history, err := wasla.Decode[wasla.HistorySync](event)
@@ -326,7 +331,7 @@ func HandleEvent(ctx context.Context, event wasla.Event) error {
 		}
 
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			return storeHistory(ctx, &number, history)
+			return storeHistory(ctx, &number, history, at)
 		})
 	case wasla.EventReceipt:
 		receipt, err := wasla.Decode[wasla.Receipt](event)
@@ -353,14 +358,14 @@ func HandleEvent(ctx context.Context, event wasla.Event) error {
 // storeMessage keeps a message once, however often Wasla delivers it. A live message from someone else makes the
 // chat unread, and one that the owner sent from the phone reads it. A reaction, an edit or a delete changes the
 // message it's about instead.
-func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message, live bool) error {
+func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message, live bool, at time.Time) error {
 	if m.ID == "" || m.Chat == "" {
 		return nil
 	}
 
 	switch m.Kind {
 	case wasla.KindReaction, wasla.KindEdit, wasla.KindRevoke:
-		return changeMessage(ctx, number, m)
+		return changeMessage(ctx, number, m, changeTime(m, at))
 	}
 
 	chat, err := findChat(ctx, number, m.Chat, m.IsGroup, chatName(m))
@@ -400,8 +405,14 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	}
 
 	inserted, err := db.Table("whatsapp_messages").InsertOrIgnore(ctx, message)
-	if err != nil || inserted == 0 {
+	if err != nil {
 		return err
+	}
+	if err := applyPendingChanges(ctx, number, m.ID); err != nil {
+		return err
+	}
+	if inserted == 0 {
+		return nil
 	}
 
 	stored := models.WhatsappMessage{
@@ -411,56 +422,201 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	return touchChat(ctx, chat, stored, live)
 }
 
-// changeMessage applies a reaction, an edit or a delete for everyone to the message of the number that it's about.
-func changeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message) error {
+// pendingChangeLifetime is how long Floki keeps a reaction, edit or delete that waits for its message.
+const pendingChangeLifetime = 7 * 24 * time.Hour
+
+// changeTime is when a reaction, edit or delete happened: the time WhatsApp gives it, or else when Wasla sent it.
+func changeTime(m wasla.Message, at time.Time) time.Time {
+	if m.Kind == wasla.KindEdit && m.EditedAt != nil {
+		return m.EditedAt.UTC()
+	}
+	if !m.Timestamp.IsZero() {
+		return m.Timestamp.UTC()
+	}
+
+	return at
+}
+
+// change is a reaction, an edit or a delete for everyone, about one message of a number.
+type change struct {
+	kind string
+	// actor is who reacted, "me" for the number itself.
+	actor      string
+	body       string
+	occurredAt time.Time
+}
+
+func changeOf(m wasla.Message, at time.Time) change {
+	c := change{kind: m.Kind, body: m.Text, occurredAt: at}
+	if m.Kind == wasla.KindReaction {
+		c.actor = m.Sender
+		if m.FromMe || c.actor == "" {
+			c.actor = "me"
+		}
+	}
+
+	return c
+}
+
+// changeMessage applies a reaction, an edit or a delete to the message of the number that it's about. When that
+// message hasn't arrived yet, it waits for it.
+func changeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message, at time.Time) error {
 	if m.TargetID == "" {
 		return nil
 	}
 
-	target, err := model.Query[models.WhatsappMessage]().
+	target, err := findTarget(ctx, number, m.TargetID)
+	if db.IsNotFound(err) {
+		return keepPendingChange(ctx, number, m.TargetID, changeOf(m, at))
+	}
+	if err != nil {
+		return err
+	}
+
+	return applyChanges(ctx, &target, []change{changeOf(m, at)})
+}
+
+func findTarget(ctx context.Context, number *models.WhatsappNumber, messageID string) (models.WhatsappMessage, error) {
+	return model.Query[models.WhatsappMessage]().
 		WhereEq("whatsapp_number_id", number.ID).
-		WhereEq("message_id", m.TargetID).
+		WhereEq("message_id", messageID).
 		First(ctx)
+}
+
+// keepPendingChange keeps a change until its message arrives. For each sender's reactions, and for the edits and the
+// deletes, only the latest is kept.
+func keepPendingChange(ctx context.Context, number *models.WhatsappNumber, targetID string, c change) error {
+	now := date.Now(ctx)
+	if _, err := db.Table("whatsapp_pending_changes").WhereLt("created_at", now.Add(-pendingChangeLifetime)).Delete(ctx); err != nil {
+		return err
+	}
+
+	inserted, err := db.Table("whatsapp_pending_changes").InsertOrIgnore(ctx, db.Values{
+		"whatsapp_number_id": number.ID, "target_message_id": targetID, "kind": c.kind, "actor": c.actor,
+		"body": nullable(c.body), "occurred_at": c.occurredAt, "created_at": now,
+	})
+	if err != nil || inserted > 0 {
+		return err
+	}
+
+	_, err = db.Table("whatsapp_pending_changes").
+		WhereEq("whatsapp_number_id", number.ID).
+		WhereEq("target_message_id", targetID).
+		WhereEq("kind", c.kind).
+		WhereEq("actor", c.actor).
+		WhereLt("occurred_at", c.occurredAt).
+		Update(ctx, db.Values{"body": nullable(c.body), "occurred_at": c.occurredAt, "created_at": now})
+
+	return err
+}
+
+// applyPendingChanges applies the changes that waited for a message of a number, oldest first, and forgets them.
+func applyPendingChanges(ctx context.Context, number *models.WhatsappNumber, messageID string) error {
+	if messageID == "" {
+		return nil
+	}
+
+	pending := func() *db.Query {
+		return db.Table("whatsapp_pending_changes").
+			WhereEq("whatsapp_number_id", number.ID).
+			WhereEq("target_message_id", messageID)
+	}
+	rows, err := model.Query[models.WhatsappPendingChange]().
+		WhereEq("whatsapp_number_id", number.ID).
+		WhereEq("target_message_id", messageID).
+		WhereGe("created_at", date.Now(ctx).Add(-pendingChangeLifetime)).
+		OrderBy("occurred_at").
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	changes := make([]change, 0, len(rows))
+	for _, row := range rows {
+		c := change{kind: row.Kind, actor: row.Actor, occurredAt: row.OccurredAt}
+		if row.Body != nil {
+			c.body = *row.Body
+		}
+		changes = append(changes, c)
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+
+	target, err := findTarget(ctx, number, messageID)
 	if db.IsNotFound(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-
-	switch m.Kind {
-	case wasla.KindReaction:
-		reactions := map[string]string{}
-		if target.Reactions != nil {
-			maps.Copy(reactions, target.Reactions.V)
-		}
-		who := m.Sender
-		if m.FromMe || who == "" {
-			who = "me"
-		}
-		if m.Text == "" {
-			delete(reactions, who)
-		} else {
-			reactions[who] = m.Text
-		}
-
-		return model.Update(ctx, &target, db.Values{"reactions": db.NewJSON(reactions)})
-	case wasla.KindEdit:
-		edited := timestamp(ctx, m.Timestamp)
-		if m.EditedAt != nil {
-			edited = m.EditedAt.UTC()
-		}
-
-		return model.Update(ctx, &target, db.Values{"body": m.Text, "edited_at": edited})
-	case wasla.KindRevoke:
-		return model.Update(ctx, &target, db.Values{"body": "", "deleted_at": timestamp(ctx, m.Timestamp)})
+	if err := applyChanges(ctx, &target, changes); err != nil {
+		return err
 	}
+
+	_, err = pending().Delete(ctx)
+
+	return err
+}
+
+// applyChanges applies reactions, edits and deletes to a message, in the order given. Each sender's reaction only
+// moves forward in time, as does the text of an edit; a deleted message stays deleted, whatever edits come.
+func applyChanges(ctx context.Context, target *models.WhatsappMessage, changes []change) error {
+	reactions := map[string]string{}
+	if target.Reactions != nil {
+		maps.Copy(reactions, target.Reactions.V)
+	}
+	times := map[string]time.Time{}
+	if target.ReactionTimes != nil {
+		maps.Copy(times, target.ReactionTimes.V)
+	}
+	values := db.Values{}
+	// model.Update skips the values that the struct already has, so the struct only takes them once they're written.
+	body, editedAt, deletedAt := target.Body, target.EditedAt, target.DeletedAt
+
+	for _, c := range changes {
+		switch c.kind {
+		case wasla.KindReaction:
+			if last, ok := times[c.actor]; ok && c.occurredAt.Before(last) {
+				continue
+			}
+			times[c.actor] = c.occurredAt
+			if c.body == "" {
+				delete(reactions, c.actor)
+			} else {
+				reactions[c.actor] = c.body
+			}
+			values["reactions"] = db.NewJSON(reactions)
+			values["reaction_times"] = db.NewJSON(times)
+		case wasla.KindEdit:
+			if deletedAt != nil || (editedAt != nil && c.occurredAt.Before(*editedAt)) {
+				continue
+			}
+			body, editedAt = c.body, new(c.occurredAt)
+			values["body"], values["edited_at"] = c.body, c.occurredAt
+		case wasla.KindRevoke:
+			if deletedAt != nil {
+				continue
+			}
+			body, deletedAt = "", new(c.occurredAt)
+			values["body"], values["deleted_at"] = "", c.occurredAt
+		}
+	}
+	if len(values) == 0 {
+		return nil
+	}
+
+	if err := model.Update(ctx, target, values); err != nil {
+		return err
+	}
+	target.Body, target.EditedAt, target.DeletedAt = body, editedAt, deletedAt
 
 	return nil
 }
 
 // storeHistory keeps a batch of the chats and messages that WhatsApp sends after linking; none of them counts as new.
-func storeHistory(ctx context.Context, number *models.WhatsappNumber, history wasla.HistorySync) error {
+func storeHistory(ctx context.Context, number *models.WhatsappNumber, history wasla.HistorySync, at time.Time) error {
 	for _, c := range history.Conversations {
 		if c.Chat == "" {
 			continue
@@ -477,7 +633,7 @@ func storeHistory(ctx context.Context, number *models.WhatsappNumber, history wa
 
 		for _, m := range c.Messages {
 			m.Chat = cmp.Or(m.Chat, c.Chat)
-			if err := storeMessage(ctx, number, m, false); err != nil {
+			if err := storeMessage(ctx, number, m, false, at); err != nil {
 				return err
 			}
 		}
@@ -562,11 +718,21 @@ func storeSent(ctx context.Context, number *models.WhatsappNumber, sent wasla.Se
 			values["error"] = nullable(limit(cmp.Or(sent.Error, "WhatsApp didn't take the message."), 255))
 		}
 	}
-	if len(values) == 0 {
-		return nil
+	if len(values) > 0 {
+		if err := model.Update(ctx, &message, values); err != nil {
+			return err
+		}
+	}
+	// Reactions, edits or deletes may have waited for WhatsApp's ID of the message.
+	return applyPendingChanges(ctx, number, cmp.Or(sent.WAMessageID, deref(message.MessageID)))
+}
+
+func deref(text *string) string {
+	if text == nil {
+		return ""
 	}
 
-	return model.Update(ctx, &message, values)
+	return *text
 }
 
 func findChat(ctx context.Context, number *models.WhatsappNumber, jid string, isGroup bool, name string) (models.WhatsappChat, error) {
