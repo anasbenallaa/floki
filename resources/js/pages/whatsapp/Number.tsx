@@ -77,7 +77,6 @@ export default function NumberPage({ number }: { number: Linking }) {
                 { label: 'Rename', icon: 'edit', onClick: () => setRenaming(true) },
                 { label: 'Delete', icon: 'delete', tone: 'critical', onClick: remove },
             ]}
-            primaryAction={isLinked ? { label: 'Open chats', href: `/whatsapp/chats/${number.id}` } : undefined}
         >
             <BlockStack gap="base">
                 {number.problem && (

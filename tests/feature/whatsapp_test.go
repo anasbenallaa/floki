@@ -164,9 +164,6 @@ func TestRepliesQuoteAMessageOfTheSameChat(t *testing.T) {
 	client.WithToken(key).
 		PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "x", "reply_to": "WA-ELSEWHERE"}).
 		AssertUnprocessable()
-	client.ActingAs(&user).
-		Post("/whatsapp/chats/"+itoa(number.ID)+"/"+itoa(chat.ID)+"/messages", formValues("text", "x", "reply_to", "WA-ELSEWHERE")).
-		AssertInvalid("reply_to")
 	fake.AssertSentCount(1)
 }
 
@@ -329,42 +326,18 @@ func TestNumbersAreUnlinkedBeforeTheyAreDeleted(t *testing.T) {
 	client.AssertModelMissing(&owner)
 }
 
-func TestOpeningAChatReadsItAndLoadsOlderMessagesOnScroll(t *testing.T) {
+// The Chats page is gone: WhatsApp and every old chats URL open Numbers instead.
+func TestOldChatsUrlsOpenNumbers(t *testing.T) {
 	client := whatsappApp(t)
 	user := client.Create(factories.User)
 	_, number := linkedNumber(client, &user)
-	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number), func(c *models.WhatsappChat) {
-		c.UnreadCount = 4
-	})
-	start := client.Now().Add(-time.Hour)
-	for i := range 45 {
-		client.Create(factories.WhatsappMessage.For("whatsapp_number", &number).For("whatsapp_chat", &chat), func(m *models.WhatsappMessage) {
-			m.Body = "Message " + strconv.Itoa(i)
-			m.SentAt = start.Add(time.Duration(i) * time.Minute)
-		})
-	}
+	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number))
 	browser := client.ActingAs(&user)
 
-	browser.Get(client.Route("whatsapp-chats.show", "number", number.ID, "chat", chat.ID)).
-		AssertInertia("whatsapp/Chats").
-		AssertProp("chat.id", chat.ID).
-		AssertProp("chats.0.unread_count", 0).
-		AssertProp("messages.data.0.body", "Message 44").
-		AssertProp("messages.data.39.body", "Message 5").
-		AssertPropMissing("messages.data.40")
-	client.AssertDatabaseHas("whatsapp_chats", db.Values{"id": chat.ID, "unread_count": 0})
-
-	messages := "/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID) + "/messages"
-	var cursor string
-	browser.GetJSON(messages).
-		AssertOK().
-		AssertJSONCount("data", 40).
-		AssertJSONPathWhere("next_cursor", func(next string) bool { cursor = next; return next != "" })
-	browser.GetJSON(messages+"?cursor="+url.QueryEscape(cursor)).
-		AssertJSONCount("data", 5).
-		AssertJSONPath("data.4.body", "Message 0").
-		AssertJSONPath("next_cursor", nil)
-
-	browser.Get("/whatsapp/chats").AssertRedirect("/whatsapp/chats/" + itoa(number.ID))
+	browser.Get("/whatsapp").AssertRedirect("/whatsapp/clients")
+	browser.Get("/whatsapp/chats").AssertRedirect("/whatsapp/clients")
+	browser.Get("/whatsapp/chats/" + itoa(number.ID)).AssertRedirect("/whatsapp/clients")
+	browser.Get("/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID)).AssertRedirect("/whatsapp/clients")
+	browser.Get("/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID) + "/messages").AssertRedirect("/whatsapp/clients")
 	browser.Get("/whatsapp/clients").AssertInertia("whatsapp/Clients").AssertProp("clients.0.numbers.0.id", number.ID)
 }
