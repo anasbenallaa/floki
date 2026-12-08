@@ -47,7 +47,12 @@ export default function Clients({ clients, isConnected }: Props) {
                 )}
                 <Banner tone="info">
                     WhatsApp only sends the past chats of a number when it's linked. Numbers that were linked before, in
-                    Wasla or elsewhere, have to scan the QR code again to bring their chats here.
+                    Wasla or elsewhere, have to scan the QR code again to bring their chats here. If nothing arrives or
+                    nothing sends,{' '}
+                    <a className="underline" href="/whatsapp/diagnostics">
+                        run the diagnostics
+                    </a>
+                    .
                 </Banner>
                 {clients.length === 0 ? (
                     <Card>

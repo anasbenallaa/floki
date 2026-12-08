@@ -3,8 +3,10 @@ package whatsappnumbers
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -39,6 +41,8 @@ type Linking struct {
 	PairCode *string `json:"pair_code"`
 	// Problem is why Wasla couldn't be asked about the number just now.
 	Problem *string `json:"problem"`
+	// LastEventAt is when Wasla last posted anything about the number to Floki (a webhook), and null if it never has.
+	LastEventAt *time.Time `json:"last_event_at"`
 }
 
 func Store(r *web.Request) *web.Response {
@@ -98,7 +102,13 @@ func linking(ctx context.Context, number models.WhatsappNumber) (Linking, error)
 		return Linking{}, err
 	}
 
+	lastEvent, err := db.Table("wasla_webhook_events").WhereEq("session", number.SessionID).Max[*time.Time](ctx, "received_at")
+	if err != nil {
+		return Linking{}, err
+	}
+
 	return Linking{
+		LastEventAt:    lastEvent,
 		WhatsappNumber: number,
 		ClientName:     client.Name,
 		QR:             number.QR,
@@ -163,8 +173,16 @@ func Problem(err error) string {
 		return "Floki isn't connected to Wasla yet: set WASLA_SECRET (and WASLA_URL if Wasla isn't at http://wasla:8000)."
 	}
 	if declined, ok := errors.AsType[*wasla.Error](err); ok {
-		return "Wasla said: " + declined.Message
+		problem := "Wasla answered " + strconv.Itoa(declined.Status) + ": " + declined.Error() + "."
+		if hint := declined.Hint(); hint != "" {
+			problem += " Most likely " + hint + "."
+		}
+
+		return problem + " Details: /whatsapp/diagnostics."
+	}
+	if unreachable, ok := errors.AsType[*wasla.Unreachable](err); ok {
+		return unreachable.Error() + ". Check that Wasla runs and shares a Docker network with Floki, and that WASLA_URL is its address there. Details: /whatsapp/diagnostics."
 	}
 
-	return "Wasla isn't answering. Check that it runs, and that WASLA_URL is its address on the server's network."
+	return "Wasla isn't answering: " + err.Error() + ". Details: /whatsapp/diagnostics."
 }

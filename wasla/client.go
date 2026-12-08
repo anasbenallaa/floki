@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -21,11 +22,30 @@ var ErrNotConfigured = errors.New("wasla: WASLA_URL and WASLA_SECRET are not set
 type Error struct {
 	Status  int
 	Message string
+	// Reason is why Wasla refused a signature ("signature: timestamp outside the tolerance"), when it says.
+	Reason string
 }
 
 func (e *Error) Error() string {
+	if e.Reason != "" {
+		return fmt.Sprintf("%s (%s)", e.Message, e.Reason)
+	}
+
 	return e.Message
 }
+
+// Unreachable is a request that never got an answer from Wasla: its address doesn't resolve, nothing listens there,
+// or it didn't answer in time.
+type Unreachable struct {
+	URL string
+	Err error
+}
+
+func (e *Unreachable) Error() string {
+	return fmt.Sprintf("Wasla isn't answering at %s: %v", e.URL, e.Err)
+}
+
+func (e *Unreachable) Unwrap() error { return e.Err }
 
 // DefaultURL is Wasla's address on the private Docker network, when WASLA_URL doesn't say otherwise.
 const DefaultURL = "http://wasla:8000"
@@ -204,6 +224,14 @@ func (c *Client) Send(ctx context.Context, session string, message Outgoing) (Se
 	return sent, err
 }
 
+// Sessions returns every session that Wasla has, which is how Floki sees that a number it knows isn't known to Wasla.
+func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
+	var found []Session
+	err := c.send(ctx, http.MethodGet, "/sessions", nil, &found)
+
+	return found, err
+}
+
 // Message returns a message that Floki asked Wasla to send, by Wasla's ID.
 func (c *Client) Message(ctx context.Context, session, id string) (Sent, error) {
 	var sent Sent
@@ -245,10 +273,16 @@ func (c *Client) send(ctx context.Context, method, path string, payload, into an
 
 	res, err := request.Send(ctx, method, path)
 	if err != nil {
-		return err
+		slog.WarnContext(ctx, "wasla: request failed", "method", method, "url", c.url+path, "error", err)
+
+		return &Unreachable{URL: c.url, Err: err}
 	}
 	if !res.Successful() {
-		return refusal(res)
+		declined := refusal(res)
+		slog.WarnContext(ctx, "wasla: request refused", "method", method, "url", c.url+path, "status", res.Status,
+			"error", declined.Error(), "hint", hint(declined))
+
+		return declined
 	}
 	if into == nil || len(res.Body) == 0 {
 		return nil
@@ -262,16 +296,17 @@ func unwrap(body []byte, into any) error {
 	var wrapped struct {
 		Data json.RawMessage `json:"data"`
 	}
-	if err := json.Unmarshal(body, &wrapped); err == nil && len(wrapped.Data) > 0 && wrapped.Data[0] == '{' {
+	if err := json.Unmarshal(body, &wrapped); err == nil && len(wrapped.Data) > 0 && (wrapped.Data[0] == '{' || wrapped.Data[0] == '[') {
 		body = wrapped.Data
 	}
 
 	return json.Unmarshal(body, into)
 }
 
-func refusal(res *httpclient.Response) error {
+func refusal(res *httpclient.Response) *Error {
 	var answer struct {
 		Message string              `json:"message"`
+		Reason  string              `json:"reason"`
 		Errors  map[string][]string `json:"errors"`
 	}
 	_ = json.Unmarshal(res.Body, &answer)
@@ -287,5 +322,30 @@ func refusal(res *httpclient.Response) error {
 		message = fmt.Sprintf("Wasla answered with an error (%d).", res.Status)
 	}
 
-	return &Error{Status: res.Status, Message: message}
+	return &Error{Status: res.Status, Message: message, Reason: answer.Reason}
 }
+
+// Hint says what usually causes an answer of Wasla that Floki can't use, for the logs and the diagnostics page.
+func hint(declined *Error) string {
+	switch {
+	case declined.Status == http.StatusUnauthorized && strings.Contains(declined.Reason, "timestamp"):
+		return "the clocks of Floki's and Wasla's servers differ by more than 5 minutes: check `date -u` in both containers"
+	case declined.Status == http.StatusUnauthorized && strings.Contains(declined.Reason, "does not match"):
+		return "WASLA_SECRET isn't the same in Floki and in Wasla (or has stray spaces or quotes)"
+	case declined.Status == http.StatusUnauthorized && strings.Contains(declined.Reason, "no secret"):
+		return "Wasla has no WASLA_SECRET"
+	case declined.Status == http.StatusUnauthorized:
+		return "Wasla rejected the signature"
+	case declined.Status == http.StatusNotFound:
+		return "Wasla has no such route or session: WASLA_URL may point at something that isn't Wasla's headless API (an old Wasla, or another app)"
+	case declined.Status == http.StatusBadRequest:
+		return "the request was refused before Wasla's API saw it: WASLA_URL may point at another app"
+	case declined.Status == http.StatusServiceUnavailable:
+		return "Wasla's gateway process isn't up yet: read Wasla's logs"
+	}
+
+	return ""
+}
+
+// Hint is what usually causes this refusal.
+func (e *Error) Hint() string { return hint(e) }

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"net/http"
 	"strings"
@@ -190,7 +191,10 @@ func sendError(err error) string {
 			return "This number isn't linked to WhatsApp. Scan its QR code again."
 		}
 
-		return declined.Message
+		return declined.Error()
+	}
+	if unreachable, ok := errors.AsType[*wasla.Unreachable](err); ok {
+		return unreachable.Error()
 	}
 
 	return "Wasla isn't answering."
@@ -296,6 +300,9 @@ func applyStatus(ctx context.Context, number *models.WhatsappNumber, c wasla.Ses
 func HandleEvent(ctx context.Context, event wasla.Event) error {
 	number, err := model.Query[models.WhatsappNumber]().WhereEq("session_id", event.Session).First(ctx)
 	if db.IsNotFound(err) {
+		slog.WarnContext(ctx, "wasla event for a session that no number has: ignored", "event", event.Type,
+			"event_id", event.ID, "session", event.Session)
+
 		return nil
 	}
 	if err != nil {

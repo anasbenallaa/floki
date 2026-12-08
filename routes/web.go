@@ -68,6 +68,7 @@ import (
 	"app/handlers/whatsappapikeys"
 	"app/handlers/whatsappchats"
 	"app/handlers/whatsappclients"
+	"app/handlers/whatsappdiagnostics"
 	"app/handlers/whatsappmessages"
 	"app/handlers/whatsappnumbers"
 	"app/handlers/whatsapppairings"
@@ -227,6 +228,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/whatsapp/numbers/{number}/pairing", whatsapppairings.Store).
 			Middleware(middleware.ThrottlePerMinute(20).WithBucket("whatsapp-numbers"))
 		route.Delete("/whatsapp/numbers/{number}/pairing", whatsapppairings.Destroy)
+		route.Get("/whatsapp/diagnostics", whatsappdiagnostics.Show).Name("whatsapp-diagnostics.show").
+			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Get("/whatsapp/api-keys", whatsappapikeys.Index).Name("whatsapp-api-keys.index")
 		route.Post("/whatsapp/api-keys", whatsappapikeys.Store)
 		route.Delete("/whatsapp/api-keys/{key}", whatsappapikeys.Destroy)
