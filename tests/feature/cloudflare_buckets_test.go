@@ -177,22 +177,25 @@ func TestMetricsShowWhatCloudflareRecordedAboutABucket(t *testing.T) {
 			}},
 		)).
 		Respond(cloudflareAPI+"/accounts?*", cloudflareAccounts()).
+		Respond("https://"+acmeAccount+".r2.cloudflarestorage.com/backups?*", httpclienttest.Text(photosFolder)).
 		PreventStrayRequests()
 	client.TravelTo(time.Date(2026, 12, 7, 10, 30, 0, 0, time.UTC))
 	user := client.Create(factories.User)
 	token := nexudevToken(client, &user)
-	path := cloudflareBucketURL(token.ID, acmeAccount, "backups") + "/metrics"
+	path := cloudflareBucketURL(token.ID, acmeAccount, "backups")
+	period := "?period=day"
 
-	client.ActingAs(&user).Get(path).
+	client.ActingAs(&user).Get(path+period).
 		AssertInertia("vault/Locked").
 		AssertProp("heading", "backups")
 	cloudflare.AssertNothingSent()
 
-	unlockedBrowser(client, &user, path).Get(path).
-		AssertInertia("buckets/Metrics").
+	unlockedBrowser(client, &user, path).Get(path+period).
+		AssertInertia("buckets/Show").
 		AssertProp("storage.hasMetrics", true).
 		AssertProp("bucket", "backups").
 		AssertProp("period", "day").
+		AssertProp("listing.data.0.name", "photos/2026").
 		AssertDeferred("metrics", "buckets").
 		LoadDeferredGroups("default").
 		AssertProp("metrics.partLength", 3600).
@@ -229,18 +232,20 @@ func TestMetricsShowWhatCloudflareRecordedAboutABucket(t *testing.T) {
 	})
 }
 
-func TestMetricsOfAMonthAreByDay(t *testing.T) {
+func TestMetricsAreOfAMonthByDayUnlessAskedOtherwise(t *testing.T) {
 	client := tests.New(t)
 	cloudflare := httpclienttest.New(client).
 		Respond(cloudflareAPI+"/graphql", r2Usage([]any{stored("2026-12-01", 5000, 40)}, []any{}, []any{})).
 		Respond(cloudflareAPI+"/accounts?*", cloudflareAccounts()).
+		Respond("https://"+acmeAccount+".eu.r2.cloudflarestorage.com/archive?*", httpclienttest.Text(emptyFolder)).
 		PreventStrayRequests()
 	client.TravelTo(time.Date(2026, 12, 7, 10, 30, 0, 0, time.UTC))
 	user := client.Create(factories.User)
 	token := nexudevToken(client, &user)
-	path := fmt.Sprintf("/buckets/cloudflare-%d-%s-eu/archive/metrics", token.ID, acmeAccount)
+	path := fmt.Sprintf("/buckets/cloudflare-%d-%s-eu/archive", token.ID, acmeAccount)
 
-	unlockedBrowser(client, &user, path).Get(path+"?period=month").
+	// A month is what a bucket shows until the user picks another period.
+	unlockedBrowser(client, &user, path).Get(path).
 		AssertProp("period", "month").
 		LoadDeferredProps().
 		AssertProp("metrics.partLength", 86400).
@@ -265,10 +270,11 @@ func TestMetricsSayWhyCloudflareGaveNone(t *testing.T) {
 			"data": nil, "errors": []any{map[string]any{"message": "not authorized for that account"}},
 		})).
 		Respond(cloudflareAPI+"/accounts?*", cloudflareAccounts()).
+		Respond("https://"+acmeAccount+".r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
 		PreventStrayRequests()
 	user := client.Create(factories.User)
 	token := nexudevToken(client, &user)
-	path := cloudflareBucketURL(token.ID, acmeAccount, "backups") + "/metrics"
+	path := cloudflareBucketURL(token.ID, acmeAccount, "backups")
 
 	unlockedBrowser(client, &user, path).Get(path+"?period=week").
 		AssertProp("period", "week").
@@ -282,14 +288,29 @@ func TestMetricsSayWhyCloudflareGaveNone(t *testing.T) {
 
 func TestTheBucketsOfStorageKeysHaveNoMetrics(t *testing.T) {
 	client := tests.New(t)
-	cloudflare := httpclienttest.New(client).PreventStrayRequests()
+	cloudflare := httpclienttest.New(client).
+		Respond("https://account.r2.cloudflarestorage.com/backups?*", httpclienttest.Text(emptyFolder)).
+		PreventStrayRequests()
 	user := client.Create(factories.User)
 	key := bucketKey(client, &user)
-	path := fmt.Sprintf("/buckets/%d/backups/metrics", key.ID)
+	path := fmt.Sprintf("/buckets/%d/backups", key.ID)
 
 	unlockedBrowser(client, &user, path).Get(path).
-		AssertInertia("buckets/Metrics").
+		AssertInertia("buckets/Show").
 		AssertProp("storage.hasMetrics", false).
 		AssertProp("metrics", nil)
-	cloudflare.AssertNothingSent()
+	cloudflare.AssertNotSent(func(req *httpclienttest.Request) bool {
+		return strings.HasPrefix(req.URL, cloudflareAPI)
+	})
+}
+
+func TestTheOldAddressOfTheMetricsOpensTheBucket(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).PreventStrayRequests()
+	user := client.Create(factories.User)
+	token := nexudevToken(client, &user)
+	path := cloudflareBucketURL(token.ID, acmeAccount, "backups")
+
+	client.ActingAs(&user).Get(path + "/metrics").AssertRedirect(path)
+	client.ActingAs(&user).Get(path + "/metrics?period=week").AssertRedirect(path + "?period=week")
 }

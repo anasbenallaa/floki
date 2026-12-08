@@ -1,22 +1,25 @@
-import { InfiniteScroll, Link } from '@inertiajs/react';
-import { Banner, Button, Card, EmptyState, Spinner } from '@xco-agency/corex-ui';
+import { InfiniteScroll, Link, router } from '@inertiajs/react';
+import { Banner, Button, Card, EmptyState, Segment, Spinner } from '@xco-agency/corex-ui';
 import { type MouseEvent, type ReactNode, useState } from 'react';
 
-import { BucketTabs } from '@/components/buckets/bucket-tabs';
 import { Breadcrumbs } from '@/components/buckets/breadcrumbs';
 import { type Deleting, DeleteItem } from '@/components/buckets/delete-item';
 import { FilePreview } from '@/components/buckets/file-preview';
+import { MetricsPanel } from '@/components/buckets/metrics-panel';
 import { NewFolder } from '@/components/buckets/new-folder';
 import { UploadFiles } from '@/components/buckets/upload-files';
 import { Page } from '@/components/page';
 import {
     type BucketFile,
+    type BucketMetrics,
     bucketURL,
     extensionOf,
+    folderVisit,
     formatModified,
     formatSize,
     itemURL,
     type Listing,
+    type MetricsPeriod,
     type OpenedStorage,
     previewKind,
 } from '@/lib/buckets';
@@ -29,25 +32,57 @@ interface Props {
     listing: Listing;
     /** Why the storage couldn't list the folder. */
     problem: string;
+    /** How far back the metrics go. */
+    period: MetricsPeriod;
+    /** Loads after the page, and is null for storage that has no metrics. */
+    metrics?: BucketMetrics | null;
 }
 
-export default function Bucket({ storage, bucket, folder, listing, problem }: Props) {
+const periods: { value: MetricsPeriod; label: string }[] = [
+    { value: 'day', label: '24 hours' },
+    { value: 'week', label: '7 days' },
+    { value: 'month', label: '30 days' },
+];
+
+export default function Bucket({ storage, bucket, folder, listing, problem, period, metrics }: Props) {
+    const [changing, setChanging] = useState(false);
     const [dialog, setDialog] = useState<'upload' | 'folder'>();
     const [deleting, setDeleting] = useState<Deleting>();
     const [previewing, setPreviewing] = useState<BucketFile>();
     const base = `/buckets/${storage.ref}/${encodeURIComponent(bucket)}`;
 
+    function show(period: MetricsPeriod) {
+        router.get(
+            bucketURL(storage.ref, bucket, folder, period),
+            {},
+            {
+                only: ['period', 'metrics'],
+                preserveState: true,
+                preserveScroll: true,
+                onStart: () => setChanging(true),
+                onFinish: () => setChanging(false),
+            },
+        );
+    }
+
     return (
         <Page
             heading="Buckets"
-            accessory={<Breadcrumbs storage={storage.ref} bucket={bucket} folder={folder} />}
+            accessory={<Breadcrumbs storage={storage.ref} bucket={bucket} folder={folder} period={period} />}
             inlineSize="large"
             primaryAction={{ label: 'Upload', phoneIcon: 'upload', onClick: () => setDialog('upload') }}
             secondaryActions={[{ label: 'New folder', icon: 'folder-add', onClick: () => setDialog('folder') }]}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
-                {storage.hasMetrics && <BucketTabs storage={storage.ref} bucket={bucket} current="files" />}
+                {storage.hasMetrics && (
+                    <>
+                        <div className="flex justify-end">
+                            <Segment options={periods} value={period} onChange={show} accessibilityLabel="Period" />
+                        </div>
+                        <MetricsPanel period={period} metrics={metrics} changing={changing} />
+                    </>
+                )}
                 {problem && (
                     <Banner tone="critical" heading="The folder couldn't be listed">
                         {problem}
@@ -75,7 +110,8 @@ export default function Bucket({ storage, bucket, folder, listing, problem }: Pr
                                             key={entry.path}
                                             name={entry.name}
                                             icon={<FolderIcon />}
-                                            href={bucketURL(storage.ref, bucket, entry.path)}
+                                            href={bucketURL(storage.ref, bucket, entry.path, period)}
+                                            visit={folderVisit}
                                             onDelete={() =>
                                                 setDeleting({
                                                     kind: 'folder',
@@ -158,11 +194,13 @@ interface TileProps {
     href: string;
     /** Files open in a preview, unless a key that opens links elsewhere is held. */
     onOpen?: () => void;
+    /** What a folder loads, when it keeps the rest of the page. */
+    visit?: typeof folderVisit;
     onDelete: () => void;
 }
 
 /** A folder or file as a big icon with its name below, like the icon view of a file manager. */
-function Tile({ name, title = name, icon, href, onOpen, onDelete }: TileProps) {
+function Tile({ name, title = name, icon, href, onOpen, visit, onDelete }: TileProps) {
     const className =
         'focus-ring flex h-full flex-col items-center gap-1.5 rounded-xl px-1.5 pt-2 pb-1.5 text-center hover:bg-neutral-100';
     const contents = (
@@ -186,7 +224,7 @@ function Tile({ name, title = name, icon, href, onOpen, onDelete }: TileProps) {
                     {contents}
                 </a>
             ) : (
-                <Link href={href} title={title} className={className}>
+                <Link href={href} {...visit} title={title} className={className}>
                     {contents}
                 </Link>
             )}

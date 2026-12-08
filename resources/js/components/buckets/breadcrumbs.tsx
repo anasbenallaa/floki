@@ -1,10 +1,20 @@
 import { Link } from '@inertiajs/react';
 import { Icon } from '@xco-agency/corex-ui';
 
-import { bucketURL, crumbs } from '@/lib/buckets';
+import { bucketURL, crumbs, folderVisit, type MetricsPeriod } from '@/lib/buckets';
 
 /** The bucket and the folders that lead to the open one, after the heading. */
-export function Breadcrumbs({ storage, bucket, folder }: { storage: string; bucket: string; folder: string }) {
+export function Breadcrumbs({
+    storage,
+    bucket,
+    folder,
+    period,
+}: {
+    storage: string;
+    bucket: string;
+    folder: string;
+    period?: MetricsPeriod;
+}) {
     const path = [{ name: bucket, path: '' }, ...crumbs(folder)];
 
     return (
@@ -28,7 +38,8 @@ export function Breadcrumbs({ storage, bucket, folder }: { storage: string; buck
                                 </span>
                             ) : (
                                 <Link
-                                    href={bucketURL(storage, bucket, crumb.path)}
+                                    href={bucketURL(storage, bucket, crumb.path, period)}
+                                    {...folderVisit}
                                     className="focus-ring truncate rounded-md px-1 hover:text-neutral-950"
                                 >
                                     {crumb.name}

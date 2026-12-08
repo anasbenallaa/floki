@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -33,6 +34,8 @@ type ListFolder struct {
 	Folder string `json:"folder"`
 	// After is where the last page of a long folder ended.
 	After string `json:"after"`
+	// Period is how far back the metrics of the bucket go.
+	Period string `json:"period"`
 }
 
 // folderPage is a page of a folder for the page's infinite scroll, which asks for the next one with after.
@@ -146,7 +149,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("buckets/Show", inertia.Props{
+	props := inertia.Props{
 		"storage": storage,
 		"bucket":  bucket,
 		"folder":  folder,
@@ -154,7 +157,10 @@ func Show(r *web.Request) *web.Response {
 		// A page that fails while the user scrolls says why too.
 		"problem": inertia.Always(problem),
 		"buckets": Sidebar(r),
-	})
+	}
+	maps.Copy(props, metricsProps(storage, bucket, query.Period))
+
+	return inertia.Render("buckets/Show", props)
 }
 
 // Sidebar lists the buckets of every storage key and Cloudflare token once the page is shown, as listing them asks
