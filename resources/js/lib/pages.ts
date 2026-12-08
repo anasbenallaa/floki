@@ -161,6 +161,7 @@ export const mainSections: MainSection[] = [
                 keywords: [
                     'wasla',
                     'messages',
+                    'chats',
                     'conversations',
                     'numbers',
                     'qr',
