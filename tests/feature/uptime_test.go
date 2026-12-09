@@ -175,3 +175,24 @@ func TestUptimeSaysHowToConnectUptimeKuma(t *testing.T) {
 	client.ActingAs(&user).Get("/uptime").AssertInertia("uptime/Connect")
 	kuma.AssertNothingSent()
 }
+
+// Uptime Kuma leaves a monitor out of /metrics when it has a tag that was created after Uptime Kuma started.
+// Floki shows every monitor that /metrics has, whatever its tags, so a missing monitor has to be fixed in Uptime Kuma
+// by restarting it (see docs/uptime.md).
+func TestUptimeShowsTheMonitorsOfEveryTag(t *testing.T) {
+	client := tests.New(t, withUptimeKuma())
+	httpclienttest.New(client).Respond("*", httpclienttest.Text(`# TYPE monitor_status gauge
+monitor_status{NEXUDEV="",monitor_id="1",monitor_name="ND Server",monitor_type="port",monitor_url="https://",monitor_hostname="187.124.216.201",monitor_port="22"} 1
+monitor_status{DENTAL="",NEXUDEV="",monitor_id="5",monitor_name="DI Server",monitor_type="port",monitor_url="https://",monitor_hostname="31.70.138.24",monitor_port="22"} 1
+monitor_status{monitor_id="6",monitor_name="No tag",monitor_type="port",monitor_url="https://",monitor_hostname="10.0.0.6",monitor_port="22"} 1
+`))
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Get("/uptime").LoadDeferredProps().
+		AssertProp("uptime.monitors.0.name", "DI Server").
+		AssertProp("uptime.monitors.0.tags", []string{"DENTAL", "NEXUDEV"}).
+		AssertProp("uptime.monitors.1.name", "ND Server").
+		AssertProp("uptime.monitors.1.tags", []string{"NEXUDEV"}).
+		AssertProp("uptime.monitors.2.name", "No tag").
+		AssertProp("uptime.monitors.2.tags", []string{})
+}

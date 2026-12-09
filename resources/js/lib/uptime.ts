@@ -152,5 +152,5 @@ export function groupByTag(monitors: Monitor[]): TagGroup[] {
 
 /** Names the monitors without a tag only when there are others to tell them from. */
 export function tagHeading({ tag }: TagGroup, groups: TagGroup[]) {
-    return tag || (groups.length > 1 ? 'Untagged' : undefined);
+    return tag || (groups.length > 1 ? 'Other' : undefined);
 }
