@@ -54,4 +54,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_170006_create_wasla_webhook_events_table", Run: createWaslaWebhookEventsTable},
 	{Name: "2026_12_08_180000_create_whatsapp_pending_changes_table", Run: createWhatsappPendingChangesTable},
 	{Name: "2026_12_08_180001_add_change_times_to_whatsapp_messages_table", Run: addChangeTimesToWhatsappMessagesTable},
+	{Name: "2026_12_08_220000_add_failure_reason_and_read_at_to_whatsapp_messages_table", Run: addFailureReasonAndReadAtToWhatsappMessagesTable},
 }

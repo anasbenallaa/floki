@@ -50,8 +50,15 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
 		),
-		Wasla: wasla.New(env.String("WASLA_URL", wasla.DefaultURL), env.String("WASLA_SECRET", "")),
+		Wasla: newWasla(env),
 	}
+}
+
+func newWasla(env *config.Env) *wasla.Client {
+	client := wasla.New(env.String("WASLA_URL", wasla.DefaultURL), env.String("WASLA_SECRET", ""))
+	client.Limits = wasla.LimitsFromEnv(func(name string) string { return env.String(name, "") })
+
+	return client
 }
 
 func From(ctx context.Context) *Services {

@@ -127,29 +127,45 @@ type WhatsappMessage struct {
 	SentAt           time.Time              `json:"sent_at"`
 	Status           string                 `json:"status"`
 	Error            *string                `json:"error"`
-	QuotedMessageID  *string                `json:"quoted_message_id"`
-	QuotedSender     *string                `json:"-"`
-	QuotedPreview    *string                `json:"quoted_preview"`
+	// FailureReason is Wasla's reason for a message that failed (session_logged_out, invalid_recipient...).
+	FailureReason   *string `json:"failure_reason"`
+	QuotedMessageID *string `json:"quoted_message_id"`
+	QuotedSender    *string `json:"-"`
+	QuotedPreview   *string `json:"quoted_preview"`
 	// Reactions are the emojis on the message, by the JID of who reacted.
 	Reactions *db.JSON[map[string]string] `json:"reactions"`
 	// ReactionTimes is when each sender last reacted, or took their reaction back.
 	ReactionTimes *db.JSON[map[string]time.Time] `json:"-"`
 	EditedAt      *time.Time                     `json:"edited_at"`
 	DeletedAt     *time.Time                     `json:"deleted_at"`
-	Raw           *string                        `json:"-"`
-	CreatedAt     time.Time                      `json:"-"`
-	UpdatedAt     time.Time                      `json:"-"`
+	// ReadAt is when Floki told WhatsApp that the owner read a message that came in.
+	ReadAt    *time.Time `json:"read_at"`
+	Raw       *string    `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
 
 	WhatsappNumber *WhatsappNumber `json:"-" model:"belongs_to"`
 	WhatsappChat   *WhatsappChat   `json:"-" model:"belongs_to"`
 }
 
-// MessageMedia describes a photo, video, voice note or document of a message; Floki doesn't have the file.
+// MessageMedia describes a photo, video, voice note, document or sticker of a message. Floki doesn't keep the file:
+// one that came in streams from Wasla while it's Downloadable, and one that Floki sent went to Wasla and WhatsApp.
 type MessageMedia struct {
 	Mimetype string `json:"mimetype,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 	Seconds  int    `json:"seconds,omitempty"`
 	FileName string `json:"file_name,omitempty"`
+	SHA256   string `json:"sha256,omitempty"`
+	PTT      bool   `json:"ptt,omitempty"`
+	// Downloadable says that Wasla kept what it needs to fetch the file, which DownloadPath (a path of Wasla's API)
+	// streams.
+	Downloadable bool   `json:"downloadable,omitempty"`
+	DownloadPath string `json:"download_path,omitempty"`
+}
+
+// IsDownloadable is whether Wasla can stream the file of the message.
+func (m WhatsappMessage) IsDownloadable() bool {
+	return m.Media != nil && m.Media.V.Downloadable && m.MessageID != nil
 }
 
 // WhatsappAPIKey lets a system of a client send messages from the client's numbers.

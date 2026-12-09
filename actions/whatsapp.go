@@ -78,10 +78,12 @@ func ChatJID(to string) (string, bool) {
 	return strings.TrimPrefix(digits, "00") + "@s.whatsapp.net", true
 }
 
-// Outgoing is a text message to send from a number.
+// Outgoing is a message to send from a number: a text, or a file with an optional caption in Text.
 type Outgoing struct {
 	ChatJID string
 	Text    string
+	// Media is the file to send. Its caption is Text.
+	Media *Attachment
 	// ReplyTo is WhatsApp's ID of the message of the chat to quote.
 	ReplyTo string
 	// ClientID is the client whose API key sent the message, if one did.
@@ -124,11 +126,16 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 		Ref:              &ref,
 		Direction:        models.MessageOut,
 		Body:             out.Text,
-		Kind:             "text",
+		Kind:             wasla.KindText,
 		SentAt:           now,
 		Status:           models.MessagePending,
 	}
 	request := wasla.Outgoing{To: out.ChatJID, Text: out.Text, Reference: ref}
+	if out.Media != nil {
+		message.Kind = out.Media.Type
+		message.Media = &db.JSON[models.MessageMedia]{V: out.Media.record()}
+		request.Text, request.Media = "", out.Media.request(out.Text)
+	}
 	if quoted != nil {
 		message.QuotedMessageID = quoted.MessageID
 		message.QuotedSender = quoted.SenderJID
@@ -152,12 +159,17 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 	sent, sendErr := services.From(ctx).Wasla.Send(ctx, number.SessionID, request)
 	values := db.Values{"status": sentStatus(sent.Status)}
 	if sendErr != nil {
-		values = db.Values{"status": models.MessageFailed, "error": limit(sendError(sendErr), 255)}
+		_, code, _ := Classify(sendErr)
+		values = db.Values{"status": models.MessageFailed, "error": limit(sendError(sendErr), 255), "failure_reason": nullable(code)}
 	} else {
 		values["wasla_id"] = nullable(sent.ID)
 		values["message_id"] = nullable(sent.WAMessageID)
 		if sent.Status == models.MessageFailed {
 			values["error"] = nullable(limit(cmp.Or(sent.Error, "WhatsApp didn't take the message."), 255))
+			values["failure_reason"] = nullable(sent.Reason)
+		}
+		if message.Media != nil {
+			values["media"] = db.NewJSON(mergeSentMedia(message.Media.V, sent))
 		}
 	}
 	if err := model.Update(ctx, &message, values); err != nil {
@@ -188,7 +200,9 @@ func sendError(err error) string {
 	}
 	if declined, ok := errors.AsType[*wasla.Error](err); ok {
 		if declined.Status == http.StatusConflict {
-			return "This number isn't linked to WhatsApp. Scan its QR code again."
+			_, _, message := Classify(err)
+
+			return message
 		}
 
 		return declined.Error()
@@ -403,7 +417,7 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 		message["status"] = models.MessageSent
 	}
 	if m.Media != nil {
-		message["media"] = db.NewJSON(models.MessageMedia(*m.Media))
+		message["media"] = db.NewJSON(mediaOf(*m.Media))
 	}
 	if m.Quoted != nil && m.Quoted.ID != "" {
 		message["quoted_message_id"] = m.Quoted.ID
@@ -419,7 +433,7 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 		return err
 	}
 	if inserted == 0 {
-		return nil
+		return keepDownload(ctx, number, m)
 	}
 
 	stored := models.WhatsappMessage{
@@ -723,7 +737,11 @@ func storeSent(ctx context.Context, number *models.WhatsappNumber, sent wasla.Se
 		values["status"] = status
 		if status == models.MessageFailed {
 			values["error"] = nullable(limit(cmp.Or(sent.Error, "WhatsApp didn't take the message."), 255))
+			values["failure_reason"] = nullable(sent.Reason)
 		}
+	}
+	if message.Media != nil && sent.Media != nil {
+		values["media"] = db.NewJSON(mergeSentMedia(message.Media.V, sent))
 	}
 	if len(values) > 0 {
 		if err := model.Update(ctx, &message, values); err != nil {

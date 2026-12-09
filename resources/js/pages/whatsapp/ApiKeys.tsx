@@ -122,6 +122,48 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
                         </pre>
                     </BlockStack>
                 </Card>
+                <Card heading="Sending a file">
+                    <BlockStack gap="small">
+                        <Text color="subdued">
+                            Send a photo, video, audio, document or sticker as multipart/form-data with the file in
+                            file. Its type follows from its content (add type to say it, and ptt=true for a voice note
+                            in Ogg/Opus), and caption is its text. Photos go as JPEG or PNG up to 16 MB, videos as MP4
+                            up to 64 MB, audio up to 16 MB, documents up to 100 MB and stickers as WebP up to 500 KB.
+                        </Text>
+                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
+                            {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
+  -H "Authorization: Bearer flk_…" \\
+  -F to="+212 600 000000" -F caption="Your invoice" -F file=@invoice.pdf`}
+                        </pre>
+                        <Text color="subdued">
+                            Or as JSON, with the file as base64 in media.data (or media.url, for a host that Wasla
+                            allows):
+                        </Text>
+                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
+                            {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
+  -H "Authorization: Bearer flk_…" -H "Content-Type: application/json" \\
+  -d '{"to": "+212 600 000000", "media": {"mimetype": "application/pdf", "file_name": "invoice.pdf",
+       "caption": "Your invoice", "data": "'"$(base64 -w0 invoice.pdf)"'"}}'`}
+                        </pre>
+                    </BlockStack>
+                </Card>
+                <Card heading="Reading chats and files">
+                    <BlockStack gap="small">
+                        <Text color="subdued">
+                            Mark a chat read on WhatsApp (blue ticks), either some messages by their WhatsApp ID in
+                            message_ids or, without them, everything that came in and wasn't marked yet. Download the
+                            file of a message that came in by its WhatsApp ID (or Floki's ID). Floki doesn't keep files:
+                            it streams them from Wasla.
+                        </Text>
+                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
+                            {`curl -X POST ${window.location.origin}/api/whatsapp/chats/212600000000@s.whatsapp.net/read \\
+  -H "Authorization: Bearer flk_…"
+
+curl -OJ ${window.location.origin}/api/whatsapp/messages/3EB0…/media \\
+  -H "Authorization: Bearer flk_…"`}
+                        </pre>
+                    </BlockStack>
+                </Card>
             </BlockStack>
             <NewApiKey open={adding} onClose={() => setAdding(false)} clients={clients} />
             <Modal
