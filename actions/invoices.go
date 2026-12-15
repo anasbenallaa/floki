@@ -59,20 +59,60 @@ func (d InvoiceDetails) fill(invoice *models.Invoice) {
 	}
 }
 
-// fillIncome gives income what its invoice says.
+// fillIncome gives income what its invoice says. An invoice in euros gives no dirhams: they count once RecordReceipt says
+// what the bank credited, on the day it did, so until then the income follows the invoice's day.
 func fillIncome(income *models.Income, invoice models.Invoice) {
 	summary := invoice.Summary()
 
 	income.ClientID = invoice.ClientID
 	income.ClientName = invoice.ClientName
-	income.Amount = invoice.Total()
-	income.ReceivedOn = invoice.IssuedOn
 	income.Note = &summary
+
+	if invoice.CurrencyCode() == models.MAD {
+		income.Amount = invoice.Total()
+		income.ReceivedOn = invoice.IssuedOn
+
+		return
+	}
+
+	total := invoice.Total()
+	income.ForeignCurrency = invoice.Currency
+	income.ForeignAmount = &total
+
+	if income.ConvertedOn == nil {
+		income.Amount = 0
+		income.ReceivedOn = invoice.IssuedOn
+	}
+}
+
+// currencyOf is the one that a client is paid in, which is only set for euros as dirhams are what every invoice
+// without a currency is in.
+func currencyOf(ctx context.Context, clientID *int64) (*string, error) {
+	if clientID == nil {
+		return nil, nil
+	}
+
+	client, err := model.Query[models.Client]().WhereEq("id", *clientID).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if currency := client.Currency(); currency != models.MAD {
+		return &currency, nil
+	}
+
+	return nil, nil
 }
 
 // AddProforma saves an invoice that isn't paid yet.
 func AddProforma(ctx context.Context, organization *models.Organization, details InvoiceDetails, invoice *models.Invoice) error {
 	details.fill(invoice)
+
+	currency, err := currencyOf(ctx, details.ClientID)
+	if err != nil {
+		return err
+	}
+	invoice.Currency = currency
 
 	return model.CreateRelated(ctx, organization, "invoices", invoice)
 }
@@ -80,13 +120,22 @@ func AddProforma(ctx context.Context, organization *models.Organization, details
 // AddIncome saves an invoice that was paid already, with its income. It gets the next number of its year unless it has
 // one.
 func AddIncome(ctx context.Context, organization *models.Organization, details InvoiceDetails, invoice *models.Invoice) error {
-	if err := RejectDeclaredQuarter(ctx, organization.ID, "issued_on", details.IssuedOn); err != nil {
+	currency, err := currencyOf(ctx, details.ClientID)
+	if err != nil {
 		return err
+	}
+
+	// Income in euros isn't in the quarter of its invoice until the bank credits it, which is checked then...
+	if currency == nil {
+		if err := RejectDeclaredQuarter(ctx, organization.ID, "issued_on", details.IssuedOn); err != nil {
+			return err
+		}
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		details.fill(invoice)
 		invoice.OrganizationID = organization.ID
+		invoice.Currency = currency
 
 		if invoice.Number == "" {
 			number, err := nextInvoiceNumber(ctx, organization.ID, invoice.IssuedOn.Year)
@@ -108,8 +157,10 @@ func AddIncome(ctx context.Context, organization *models.Organization, details I
 // ConfirmInvoice makes a proforma into an invoice, as the client paid it. It gets the next number of the year it was
 // paid in, and its total is income of that day.
 func ConfirmInvoice(ctx context.Context, invoice *models.Invoice, paidOn date.Date) error {
-	if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "paid_on", paidOn); err != nil {
-		return err
+	if invoice.CurrencyCode() == models.MAD {
+		if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "paid_on", paidOn); err != nil {
+			return err
+		}
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
@@ -145,10 +196,25 @@ func addIncomeOf(ctx context.Context, invoice *models.Invoice) error {
 
 // UpdateInvoice changes its income along with it, which needs to be loaded.
 func UpdateInvoice(ctx context.Context, invoice *models.Invoice, details InvoiceDetails) error {
-	if invoice.Income != nil {
-		if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "issued_on", invoice.Income.ReceivedOn, details.IssuedOn); err != nil {
+	if income := invoice.Income; income != nil && !income.IsPending() {
+		// Income in euros counts on the day that the bank credited it, whatever the day of its invoice is...
+		days := []date.Date{income.ReceivedOn, details.IssuedOn}
+		if income.IsForeign() {
+			days = days[:1]
+		}
+
+		if err := RejectDeclaredQuarter(ctx, invoice.OrganizationID, "issued_on", days...); err != nil {
 			return err
 		}
+	}
+
+	// A proforma follows its client, but a paid invoice keeps the currency that its income has.
+	if invoice.Income == nil {
+		currency, err := currencyOf(ctx, details.ClientID)
+		if err != nil {
+			return err
+		}
+		invoice.Currency = currency
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {

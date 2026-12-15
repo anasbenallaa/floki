@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { ComboboxField } from '@/components/combobox-field';
 import { DetailsFields } from '@/components/invoices/details-fields';
 import { LinesField } from '@/components/invoices/lines-field';
+import { currencyOfInvoice } from '@/lib/income';
 import {
     designOf,
     type InvoiceChoices,
@@ -29,6 +30,7 @@ export function InvoiceFields({ form, choices, invoice }: Props) {
     const isPaid = invoice && !invoice.proforma;
     const find = useMemo(() => findIn(designOptions(organization)), [organization]);
     const design = designOf(form.data, organization);
+    const country = clients.find(({ id }) => String(id) === form.data.client)?.country;
 
     return (
         <div className="flex flex-col gap-4">
@@ -45,6 +47,7 @@ export function InvoiceFields({ form, choices, invoice }: Props) {
             </Card>
             <Card heading="Lines">
                 <LinesField
+                    currency={currencyOfInvoice(invoice, country)}
                     lines={form.data.lines}
                     onChange={(lines) => form.setData('lines', lines)}
                     errors={form.errors}

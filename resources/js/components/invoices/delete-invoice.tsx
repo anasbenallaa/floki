@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { formatDate } from '@/lib/dates';
-import { incomeCurrency } from '@/lib/income';
+import { currencyOfInvoice } from '@/lib/income';
 import type { IssuedInvoice } from '@/lib/invoices/issued';
 import { formatMoney } from '@/lib/money';
 
@@ -28,7 +28,7 @@ export function DeleteInvoice({ invoice, open, onClose }: Props) {
             message={
                 proforma
                     ? `Proforma ${number} for ${customer.name} is deleted. This can't be undone.`
-                    : `The ${formatMoney(total, incomeCurrency)} from ${customer.name} on ${formatDate(issued_on)} is deleted from your income too. This can't be undone.`
+                    : `The ${formatMoney(total, currencyOfInvoice(invoice))} from ${customer.name} on ${formatDate(issued_on)} is deleted from your income too. This can't be undone.`
             }
         />
     );

@@ -44,9 +44,14 @@ func TestUsersCanAddClientsFromDifferentCountries(t *testing.T) {
 			map[string]string{"ein": "12-3456789"},
 		},
 		"a company in Europe": {
+			"company", "DE",
+			map[string]string{"vat_number": "de 123456789", "registration_number": "HRB 123 456"},
+			map[string]string{"vat_number": "DE123456789", "registration_number": "HRB 123 456"},
+		},
+		"a company in France": {
 			"company", "FR",
-			map[string]string{"vat_number": "fr 12 345678901", "registration_number": "123 456 789 00012"},
-			map[string]string{"vat_number": "FR12345678901", "registration_number": "123 456 789 00012"},
+			map[string]string{"vat_number": "fr 47 947790051", "registration_number": "947 790 051 00033"},
+			map[string]string{"vat_number": "FR47947790051", "registration_number": "94779005100033"},
 		},
 		"a company elsewhere": {
 			"company", "CA",

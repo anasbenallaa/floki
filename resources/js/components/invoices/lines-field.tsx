@@ -15,10 +15,12 @@ interface Props {
     errors: Partial<Record<string, string>>;
     /** For the price of the first line. */
     priceRef?: Ref<HTMLElement>;
+    /** Dirhams, unless the client pays in euros. */
+    currency?: string;
 }
 
 /** The services on an invoice, which add up to its total. */
-export function LinesField({ lines, onChange, errors, priceRef }: Props) {
+export function LinesField({ lines, onChange, errors, priceRef, currency = incomeCurrency }: Props) {
     const change = (key: string, changes: Partial<LineData>) =>
         onChange(lines.map((line) => (line.key === key ? { ...line, ...changes } : line)));
 
@@ -32,7 +34,7 @@ export function LinesField({ lines, onChange, errors, priceRef }: Props) {
                         <div className="-my-1 flex items-center gap-2">
                             <h3 className="flex-1 font-semibold">Line {index + 1}</h3>
                             <span className="text-neutral-600 tabular-nums">
-                                {formatMoney(amountOf(line), incomeCurrency)}
+                                {formatMoney(amountOf(line), currency)}
                             </span>
                             <Button
                                 variant="tertiary"
@@ -63,7 +65,7 @@ export function LinesField({ lines, onChange, errors, priceRef }: Props) {
                             <AmountField
                                 ref={index === 0 ? priceRef : undefined}
                                 label="Unit price"
-                                currency={incomeCurrency}
+                                currency={currency}
                                 value={line.price}
                                 onChange={(price) => change(line.key, { price })}
                                 error={errorOf('price')}
@@ -77,7 +79,7 @@ export function LinesField({ lines, onChange, errors, priceRef }: Props) {
                 <Button icon="plus" disabled={lines.length >= maxLines} onClick={() => onChange([...lines, newLine()])}>
                     Add line
                 </Button>
-                <span className="font-semibold tabular-nums">Total {formatMoney(totalOf(lines), incomeCurrency)}</span>
+                <span className="font-semibold tabular-nums">Total {formatMoney(totalOf(lines), currency)}</span>
             </div>
             <InlineError message={errors.lines} />
         </div>

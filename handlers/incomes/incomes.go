@@ -144,8 +144,11 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := actions.RejectDeclaredQuarter(r, income.OrganizationID, "received_on", income.ReceivedOn); err != nil {
-		return web.Fail(err)
+	// Income in euros that the bank didn't credit yet is in no quarter...
+	if !income.IsPending() {
+		if err := actions.RejectDeclaredQuarter(r, income.OrganizationID, "received_on", income.ReceivedOn); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	if err := model.Delete(r, &income); err != nil {

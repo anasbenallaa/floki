@@ -3,6 +3,7 @@ import { Banner, Card, ProgressBar } from '@xco-agency/corex-ui';
 
 import { MonthCard } from '@/components/income/month-card';
 import { PaymentCard } from '@/components/income/payment-card';
+import { WaitingCard } from '@/components/income/waiting-card';
 import { QuarterCards } from '@/components/income/quarter-cards';
 import { formatDate, today } from '@/lib/dates';
 import { type Books, type Income, incomeCurrency, monthlyRevenue, monthOf, monthsOf, statusOf } from '@/lib/income';
@@ -13,10 +14,11 @@ interface Props {
     year: number;
     onAdd: (day: string) => void;
     onEdit: (income: Income) => void;
+    onReceipt: (income: Income) => void;
 }
 
 /** What the activity in Morocco brings in, and what has to be paid for it every quarter. */
-export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
+export function SelfEmployedIncome({ books, year, onAdd, onEdit, onReceipt }: Props) {
     const { quarters, entries, clientsAboveLimit } = books;
     const quarter = quarters[books.quarter - 1];
     const hasStarted = quarter.starts_on <= today();
@@ -43,6 +45,7 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
             <div className="@container">
                 <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
                     <div className="@container flex flex-col gap-4">
+                        {books.waiting.length > 0 && <WaitingCard incomes={books.waiting} onReceipt={onReceipt} />}
                         <QuarterCards
                             cards={quarters.map((quarter) => ({
                                 badge: statusOf(quarter),
@@ -65,6 +68,7 @@ export function SelfEmployedIncome({ books, year, onAdd, onEdit }: Props) {
                                     locked={quarter.declaration != null}
                                     onAdd={onAdd}
                                     onEdit={onEdit}
+                                    onReceipt={onReceipt}
                                 />
                             ))
                         ) : (

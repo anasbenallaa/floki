@@ -31,6 +31,8 @@ type Invoice struct {
 	Number          string                 `json:"number"`
 	IssuedOn        date.Date              `json:"issued_on"`
 	Lines           db.JSON[[]InvoiceLine] `json:"lines"`
+	// Currency is only for an invoice in euros, as the ones without are in dirhams.
+	Currency *string `json:"currency"`
 	// SavedCustomer is only for a client who was deleted since.
 	SavedCustomer *db.JSON[Customer] `json:"-"`
 	CreatedAt     time.Time          `json:"created_at"`
@@ -40,6 +42,20 @@ type Invoice struct {
 	Income        *Income        `json:"-" model:"belongs_to"`
 	Client        *Client        `json:"-" model:"belongs_to"`
 	InvoiceDesign *InvoiceDesign `json:"-" model:"belongs_to"`
+}
+
+const (
+	MAD = "MAD"
+	EUR = "EUR"
+)
+
+// CurrencyCode is MAD unless the invoice is in euros.
+func (i Invoice) CurrencyCode() string {
+	if i.Currency == nil {
+		return MAD
+	}
+
+	return *i.Currency
 }
 
 // InvoiceLine is a service on an invoice.

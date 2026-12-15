@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 
 import { formatDate, today } from '@/lib/dates';
-import { incomeCurrency, quarterOf } from '@/lib/income';
+import { currencyOfInvoice, incomeCurrency, quarterOf } from '@/lib/income';
 import type { IssuedInvoice } from '@/lib/invoices/issued';
 import { descriptionOf } from '@/lib/invoices/list';
 import type { InvoiceOrganization } from '@/lib/invoices/variables';
@@ -38,10 +38,15 @@ const printable = (text: string) => text.replace(/−/g, '-').replace(unprintabl
 
 const money = (cents: number) => printable(formatMoney(cents, incomeCurrency));
 
-/** The invoices that were paid in a year, by the day that they were issued. */
+/** The invoices in dirhams that were paid in a year, by the day that they were issued. Euros aren't added to them. */
 export function paidIn(invoices: IssuedInvoice[], year: string) {
     return invoices
-        .filter((invoice) => !invoice.proforma && invoice.issued_on.startsWith(`${year}-`))
+        .filter(
+            (invoice) =>
+                !invoice.proforma &&
+                currencyOfInvoice(invoice) === incomeCurrency &&
+                invoice.issued_on.startsWith(`${year}-`),
+        )
         .sort(
             (a, b) =>
                 a.issued_on.localeCompare(b.issued_on) || a.number.localeCompare(b.number, 'en', { numeric: true }),

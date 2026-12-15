@@ -28,9 +28,11 @@ export function DeleteIncome({ income, onClose }: Props) {
             onConfirm={submit}
             message={
                 income &&
-                (income.invoice
-                    ? `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore, and its invoice ${income.invoice.number} is deleted too. This can't be undone.`
-                    : `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore. This can't be undone.`)
+                (income.foreign_amount !== null
+                    ? `The ${formatMoney(income.foreign_amount, income.foreign_currency ?? 'EUR')} from ${income.name} on ${formatDate(income.received_on)} won't count anymore, and its invoice ${income.invoice?.number} is deleted too. This can't be undone.`
+                    : income.invoice
+                      ? `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore, and its invoice ${income.invoice.number} is deleted too. This can't be undone.`
+                      : `The ${formatMoney(income.amount, incomeCurrency)} from ${income.name} on ${formatDate(income.received_on)} won't count anymore. This can't be undone.`)
             }
         />
     );

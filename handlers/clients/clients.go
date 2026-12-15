@@ -51,6 +51,24 @@ func (f *SaveClient) Rules() validation.Rules {
 	)
 }
 
+// missingIdentifier asks for the number that every client of the country and type has, like the SIREN or SIRET of a
+// company in France. It fails the field of the number, so the form shows it there.
+func (f *SaveClient) missingIdentifier() error {
+	for _, identifier := range models.ClientIdentifiers(f.Type, f.Country) {
+		if !identifier.Required {
+			continue
+		}
+
+		if text := f.Identifiers[identifier.Key]; text == nil || strings.TrimSpace(*text) == "" {
+			message := "The " + identifier.Label + " is needed for a client like this."
+
+			return &web.InputError{Fields: validation.Errors{{Field: "identifiers." + identifier.Key, Messages: []string{message}}}}
+		}
+	}
+
+	return nil
+}
+
 func (f *SaveClient) validateIdentifier(_ context.Context, field validation.Field) error {
 	identifiers := models.ClientIdentifiers(f.Type, f.Country)
 	i := slices.IndexFunc(identifiers, func(identifier models.ClientIdentifier) bool {
@@ -118,6 +136,9 @@ func Create(r *web.Request) *web.Response {
 
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[SaveClient]()
+	if err == nil {
+		err = form.missingIdentifier()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -152,6 +173,9 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	form, err := r.Validate[SaveClient]()
+	if err == nil {
+		err = form.missingIdentifier()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -17,7 +17,16 @@ export interface Income {
     received_on: string;
     /** What its invoice is for. */
     note: string | null;
-    invoice: { id: number; number: string; lines: InvoiceLine[] } | null;
+    /** Only for income in euros, where the amount is in dirhams that the bank credited, and none before. */
+    foreign_currency: string | null;
+    /** In cents of the foreign currency. */
+    foreign_amount: number | null;
+    converted_on: string | null;
+    /** In euros, and not credited by the bank yet. */
+    pending: boolean;
+    /** The dirhams for one euro, once the bank credited it. */
+    rate: number | null;
+    invoice: { id: number; number: string; lines: InvoiceLine[]; issued_on: string; currency: string | null } | null;
 }
 
 /** What three months bring in and cost, in cents. */
@@ -59,6 +68,7 @@ export const paperUrl = (year: number, quarter: number, { slug }: Paper) =>
 export interface IncomeClient {
     id: number;
     name: string;
+    country: string;
 }
 
 interface YearBefore {
@@ -80,9 +90,25 @@ export interface Books {
     revenueLimit: number;
     clientLimit: number;
     clientsAboveLimit: string[];
+    /** Income in euros that the bank didn't credit yet, of any year. It isn't in the quarters. */
+    waiting: Income[];
 }
 
 export const incomeCurrency = currencies['self-employed'];
+
+/** Clients in France pay in euros, and all others in dirhams. */
+export const currencyOfCountry = (country?: string) => (country === 'FR' ? 'EUR' : incomeCurrency);
+
+/** What an invoice is in: a paid one keeps its currency, while a proforma follows its client. */
+export function currencyOfInvoice(invoice?: { proforma: boolean; currency?: string | null }, country?: string) {
+    if (invoice && !invoice.proforma) return invoice.currency ?? incomeCurrency;
+
+    return currencyOfCountry(country);
+}
+
+/** The rate that the bank gave, like 10.6250. */
+export const formatRate = (rate: number) =>
+    rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 /** The months of a quarter, where January is 0. */
 export function monthsOf({ number }: Quarter) {

@@ -37,6 +37,7 @@ import (
 	"app/handlers/emailaccounts"
 	"app/handlers/expenses"
 	"app/handlers/filings"
+	"app/handlers/incomereceipts"
 	"app/handlers/incomes"
 	"app/handlers/invoiceconfirmations"
 	"app/handlers/invoicedesigns"
@@ -137,6 +138,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/income", incomes.Store)
 		route.Patch("/income/{income}", incomes.Update)
 		route.Delete("/income/{income}", incomes.Destroy)
+		route.Put("/income/{income}/receipt", incomereceipts.Update)
 		route.Get("/income/{organization}", incomes.Redirect)
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
 		route.Put("/income/declarations/{year}/{quarter}", declarations.Update).

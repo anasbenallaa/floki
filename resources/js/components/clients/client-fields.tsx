@@ -9,6 +9,13 @@ interface Props {
     regions: ClientRegion[];
 }
 
+/** A SIRET starts with the SIREN of the company, which invoices to it have to say. */
+function sirenOf(key: string, text: string) {
+    const digits = text.replace(/\s/g, '');
+
+    return key === 'registration_number' && /^\d{14}$/.test(digits) ? `SIREN: ${digits.slice(0, 9)}` : undefined;
+}
+
 /** Asks for what clients of the chosen type and country have. */
 export function ClientFields({ form, regions }: Props) {
     const { type, country, identifiers } = form.data;
@@ -58,7 +65,7 @@ export function ClientFields({ form, regions }: Props) {
             </Card>
             <Card heading="Identification">
                 <div className="grid gap-4 sm:grid-cols-2">
-                    {identifiersOf(form.data, regions).map(({ key, label, example }) => (
+                    {identifiersOf(form.data, regions).map(({ key, label, example, required }) => (
                         <div key={key} className="sm:last:odd:col-span-2">
                             <TextField
                                 label={label}
@@ -67,6 +74,8 @@ export function ClientFields({ form, regions }: Props) {
                                 onChange={(number) => form.setData('identifiers', { ...identifiers, [key]: number })}
                                 error={form.errors[`identifiers.${key}`]}
                                 autoComplete="off"
+                                required={required}
+                                details={sirenOf(key, identifiers[key] ?? '')}
                             />
                         </div>
                     ))}
