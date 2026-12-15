@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { paper } from '@/lib/invoices/blocks';
 import { reverseChargeMention, withForeignMentions } from '@/lib/invoices/foreign';
 import { formatMoney, type Invoice } from '@/lib/invoices/invoice';
 import { createBlock, type Layout } from '@/lib/invoices/layout';
@@ -31,7 +32,7 @@ const invoiceIn = (currency: string): Invoice => ({
     customer: {
         name: 'V2M COURTAGE',
         identifier: 'SIREN 947790051',
-        address: '12 rue Nationale\n69400 VILLEFRANCHE-SUR-SAONE\nFrance',
+        address: '46 BOULEVARD GENERAL LECLERC\n69400 VILLEFRANCHE-SUR-SAONE\nFrance',
         email: '',
         vatNumber: 'FR47947790051',
         siret: '94779005100033',
@@ -95,14 +96,47 @@ describe('the mentions of an invoice in euros', () => {
 
         expect(filled).toContain('V2M COURTAGE');
         expect(filled).toContain('SIREN 947790051');
-        expect(filled).toContain('12 rue Nationale');
+        expect(filled).toContain('46 BOULEVARD GENERAL LECLERC');
         expect(filled).toContain('69400 VILLEFRANCHE-SUR-SAONE');
-        expect(filled).toContain('N° TVA intracommunautaire : FR47947790051');
+        expect(filled).toContain('N° TVA : FR47947790051');
+        expect(filled).not.toContain('intracommunautaire');
         expect(filled).toContain('94779005100033');
         expect(filled).toContain('Autoliquidation');
         expect(reverseChargeMention).toContain('art. 91-II-3°');
         // The mention comes before the signature...
         expect(layout.body.at(-1)?.type).toBe('signature');
+    });
+
+    it('writes the details small, with the number of the customer, as they are secondary', () => {
+        const before = designed();
+        const layout = withForeignMentions(before, invoiceIn('EUR'));
+        const identifiers = layout.body.find(({ settings }) =>
+            String(settings.text).includes('{{customer.identifier}}'),
+        )!;
+        const name = layout.body.find(({ settings }) => settings.text === '{{customer.name}}')!;
+
+        expect(identifiers.settings.size).toBe(11);
+        expect(identifiers.settings.size).toBeLessThan(Number(name.settings.size));
+        expect(identifiers.settings.headingSize).toBe(11);
+        expect(String(identifiers.settings.text)).toContain('{{customer.vat_number}}');
+        // They are one block, so they are close together, and the name of the customer stays as it was...
+        expect(layout.body.filter(({ type }) => type === 'text')).toHaveLength(3);
+        expect(name).toEqual(before.body[0]);
+    });
+
+    it('takes the size of the details from the design, which is small unless it says otherwise', () => {
+        const bigger = designed();
+        bigger.settings = { ...bigger.settings, detailsSize: 15 };
+        const identifiersOf = (layout: Layout) =>
+            layout.body.find(({ settings }) => String(settings.text).includes('{{customer.identifier}}'))!.settings;
+
+        expect(identifiersOf(withForeignMentions(designed(), invoiceIn('EUR'))).size).toBe(11);
+        expect(identifiersOf(withForeignMentions(bigger, invoiceIn('EUR'))).size).toBe(15);
+        expect(identifiersOf(withForeignMentions(bigger, invoiceIn('EUR'))).headingSize).toBe(15);
+        // A design that was saved before the setting has the default one...
+        expect(paper.defaults.detailsSize).toBe(11);
+        // Invoices in dirhams don't use it...
+        expect(withForeignMentions(bigger, invoiceIn('MAD'))).toBe(bigger);
     });
 
     it('adds nothing twice', () => {

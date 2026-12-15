@@ -19,11 +19,18 @@ const mentionHeading = 'Mentions légales :';
 
 /** The details of the customer that a company in France has to find on its invoices. */
 const customerDetails = [
-    { variable: 'customer.address', heading: 'Adresse :' },
-    { variable: 'customer.identifier', heading: 'Identifiants :' },
-    { variable: 'customer.vat_number', heading: 'N° TVA intracommunautaire :' },
-    { variable: 'customer.siret', heading: 'SIRET :' },
+    { variable: 'customer.address', label: 'Adresse :' },
+    { variable: 'customer.identifier', label: 'Identifiants :' },
+    { variable: 'customer.vat_number', label: 'N° TVA :' },
+    { variable: 'customer.siret', label: 'SIRET :' },
 ] as const;
+
+/** Under the name of the customer, they're secondary: small, close together, and the size is a setting of the design. */
+const smallDetails = (layout: Layout) => {
+    const size = Number(layout.settings.detailsSize) || 11;
+
+    return { size, headingSize: size, lineHeight: 125, sameLine: true, icon: '' };
+};
 
 const isInEuros = ({ currency }: Invoice) => currency === 'EUR';
 
@@ -54,25 +61,38 @@ export function withForeignMentions(layout: Layout, invoice: Invoice): Layout {
 
     let result = layout;
 
-    // They follow the block that has the number of the customer, in the same style, or else the customer's name...
+    // They follow the block that has the number of the customer, which they join, or else the customer's name...
+    const identifier = find(
+        result,
+        (block) => block.type === 'text' && textOf(block).includes('{{customer.identifier}}'),
+    );
     const anchor =
-        find(result, (block) => block.type === 'text' && textOf(block).includes('{{customer.identifier}}')) ??
-        find(result, (block) => block.type === 'text' && textOf(block).includes('{{customer.name}}'));
+        identifier ?? find(result, (block) => block.type === 'text' && textOf(block).includes('{{customer.name}}'));
 
     const missing = customerDetails.filter(({ variable }) => !says(result, `{{${variable}}}`));
-    const details = missing.map(({ variable, heading }) =>
-        createBlock('text', {
-            ...(anchor?.block.settings ?? { size: 14 }),
-            heading,
-            text: `{{${variable}}}`,
-            sameLine: true,
-            icon: '',
-        }),
+    // The number of the customer is in its own block already, and is only made smaller...
+    const lines = missing.map(({ variable, label }) =>
+        variable === 'customer.identifier' ? `{{${variable}}}` : `${label} {{${variable}}}`,
     );
 
-    if (details.length > 0) {
+    if (identifier) {
+        const { part, index, block } = identifier;
+        const joined = {
+            ...block,
+            settings: { ...block.settings, ...smallDetails(layout), text: [textOf(block), ...lines].join('\n') },
+        };
+
+        result = { ...result, [part]: result[part].toSpliced(index, 1, joined) };
+    } else if (lines.length > 0) {
+        const details = createBlock('text', {
+            ...anchor?.block.settings,
+            ...smallDetails(layout),
+            heading: '',
+            text: lines.join('\n'),
+        });
         const at = anchor ? { part: anchor.part, index: anchor.index + 1 } : { part: 'body' as Part, index: 0 };
-        result = { ...result, [at.part]: result[at.part].toSpliced(at.index, 0, ...details) };
+
+        result = { ...result, [at.part]: result[at.part].toSpliced(at.index, 0, details) };
     }
 
     if (!says(result, 'Autoliquidation')) {
