@@ -24,6 +24,8 @@ export interface ClientIdentifier {
     key: string;
     label: string;
     example: string;
+    /** The one that clients like this have to give, like the SIREN of a company in France. */
+    required: boolean;
 }
 
 /** Countries whose clients have the same identifiers. The last region is for every other country. */

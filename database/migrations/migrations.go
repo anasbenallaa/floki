@@ -55,4 +55,6 @@ var All = []db.Migration{
 	{Name: "2026_12_08_180000_create_whatsapp_pending_changes_table", Run: createWhatsappPendingChangesTable},
 	{Name: "2026_12_08_180001_add_change_times_to_whatsapp_messages_table", Run: addChangeTimesToWhatsappMessagesTable},
 	{Name: "2026_12_08_220000_add_failure_reason_and_read_at_to_whatsapp_messages_table", Run: addFailureReasonAndReadAtToWhatsappMessagesTable},
+	{Name: "2026_12_15_120000_add_foreign_amount_to_incomes_table", Run: addForeignAmountToIncomesTable},
+	{Name: "2026_12_15_120001_add_currency_to_invoices_table", Run: addCurrencyToInvoicesTable},
 }

@@ -138,7 +138,7 @@ func Edit(r *web.Request) *web.Response {
 	}
 
 	page := described(invoice)
-	if invoice.Income != nil {
+	if invoice.Income != nil && !invoice.Income.IsPending() {
 		locked, err := actions.IsDeclaredQuarter(r, invoice.OrganizationID, invoice.Income.ReceivedOn)
 		if err != nil {
 			return web.Fail(err)
@@ -192,8 +192,10 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if invoice.Income != nil {
-		if err := actions.RejectDeclaredQuarter(r, invoice.OrganizationID, "issued_on", invoice.Income.ReceivedOn); err != nil {
-			return web.Fail(err)
+		if !invoice.Income.IsPending() {
+			if err := actions.RejectDeclaredQuarter(r, invoice.OrganizationID, "issued_on", invoice.Income.ReceivedOn); err != nil {
+				return web.Fail(err)
+			}
 		}
 
 		err = model.Delete(r, invoice.Income)

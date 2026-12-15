@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { DeleteIncome } from '@/components/income/delete-income';
 import { IncomeDialog } from '@/components/income/income-dialog';
 import { IncomeStats } from '@/components/income/income-stats';
+import { ReceiptDialog } from '@/components/income/receipt-dialog';
 import { SelfEmployedIncome } from '@/components/income/self-employed-income';
 import { Page } from '@/components/page';
 import { DeleteTransaction } from '@/components/transactions/delete-transaction';
@@ -51,6 +52,7 @@ function useDialog<Item>() {
 function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Props & { books: Books }) {
     const dialog = useDialog<Income>();
     const [deleting, setDeleting] = useState<Income>();
+    const receipt = useDialog<Income>();
     const { starts_on, ends_on } = books.quarters[books.quarter - 1];
 
     return (
@@ -74,7 +76,13 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
                         <IncomeStats books={books} year={year} />
                     </div>
                 </div>
-                <SelfEmployedIncome books={books} year={year} onAdd={dialog.show} onEdit={dialog.show} />
+                <SelfEmployedIncome
+                    books={books}
+                    year={year}
+                    onAdd={dialog.show}
+                    onEdit={dialog.show}
+                    onReceipt={receipt.show}
+                />
             </div>
             <IncomeDialog
                 key={dialog.key}
@@ -86,6 +94,12 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
                     dialog.close();
                     setDeleting(income);
                 }}
+            />
+            <ReceiptDialog
+                key={receipt.key}
+                income={typeof receipt.of === 'string' ? undefined : receipt.of}
+                open={receipt.open}
+                onClose={receipt.close}
             />
             <DeleteIncome income={deleting} onClose={() => setDeleting(undefined)} />
         </Page>

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { DownloadInvoice } from '@/components/invoices/download-invoice';
 import { formatDate } from '@/lib/dates';
-import { incomeCurrency, quarterOf } from '@/lib/income';
+import { currencyOfInvoice, quarterOf } from '@/lib/income';
 import type { IssuedInvoice } from '@/lib/invoices/issued';
 import { descriptionOf, type InvoiceColumn, statusOf, yearOf } from '@/lib/invoices/list';
 import type { InvoiceOrganization } from '@/lib/invoices/variables';
@@ -37,7 +37,7 @@ export function InvoiceTable({ invoices, organization, columns, sort, onSort, on
                 { id: 'download', title: 'Download', hidden: true, width: '52px', sticky: 'right' },
             ]}
             itemCount={invoices.length}
-            footerContent={`${count}, ${formatMoney(sum(invoices.map(({ total }) => total)), incomeCurrency)}`}
+            footerContent={`${count}, ${totalsOf(invoices)}`}
             emptyState={
                 <EmptyState
                     heading="No invoices found"
@@ -87,5 +87,19 @@ const cells: Record<InvoiceColumn, (invoice: IssuedInvoice) => ReactNode> = {
             {descriptionOf(invoice)}
         </div>
     ),
-    amount: ({ total }) => formatMoney(total, incomeCurrency),
+    amount: (invoice) => formatMoney(invoice.total, currencyOfInvoice(invoice)),
 };
+
+/** The total of each currency, as euros aren't added to dirhams. */
+function totalsOf(invoices: IssuedInvoice[]) {
+    const currencies = [...new Set(invoices.map((invoice) => currencyOfInvoice(invoice)))];
+
+    return currencies
+        .map((currency) =>
+            formatMoney(
+                sum(invoices.filter((invoice) => currencyOfInvoice(invoice) === currency).map(({ total }) => total)),
+                currency,
+            ),
+        )
+        .join(' + ');
+}

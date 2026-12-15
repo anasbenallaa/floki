@@ -1,4 +1,5 @@
 import { today } from '@/lib/dates';
+import { currencyOfInvoice } from '@/lib/income';
 import { type IncomeData, incomeData, incomeInput, nameIn, newIncomeData } from '@/lib/income-form';
 import { currencies, type Format, type Invoice, type OrganizationType, titleOf } from '@/lib/invoices/invoice';
 import { completeLayout, type Layout } from '@/lib/invoices/layout';
@@ -31,6 +32,8 @@ export interface IssuedInvoice {
     proforma: boolean;
     /** In cents. */
     total: number;
+    /** Nothing for dirhams. */
+    currency: string | null;
     /** Its income is in a declared quarter, so it can't be changed. */
     locked?: boolean;
 }
@@ -105,7 +108,10 @@ export function paperInvoice(
         date,
         // Invoices are made once they're paid...
         dueDate: date,
-        currency: currencies[organization.type],
+        currency:
+            organization.type === 'self-employed'
+                ? currencyOfInvoice(invoice, customer?.country)
+                : currencies[organization.type],
         customer: {
             name: customer?.name ?? nameIn(data.client) ?? '',
             identifier: customer?.identifier ?? '',

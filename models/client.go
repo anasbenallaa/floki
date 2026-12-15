@@ -76,6 +76,15 @@ type Client struct {
 	Incomes []Income `json:"-" model:"has_many"`
 }
 
+// Currency is the one that the client pays in: euros for a client in France, and dirhams for all others.
+func (c Client) Currency() string {
+	if c.Country == "FR" {
+		return EUR
+	}
+
+	return MAD
+}
+
 // Customer has what an invoice says about the client.
 func (c Client) Customer() Customer {
 	customer := Customer{
@@ -88,6 +97,16 @@ func (c Client) Customer() Customer {
 	for _, identifier := range ClientIdentifiers(c.Type, c.Country) {
 		if number, ok := c.Identifiers.V[identifier.Key]; ok && !identifier.isAccount() {
 			customer.Identifier = identifier.onInvoice(number)
+
+			if identifier.Key == sirenOrSiret.Key {
+				// An invoice to a company in France has the SIREN, even when it was given the SIRET. A number from
+				// before that isn't one is left out...
+				if siren := SIREN(number); siren != "" {
+					customer.Identifier = "SIREN " + siren
+				} else {
+					continue
+				}
+			}
 
 			break
 		}

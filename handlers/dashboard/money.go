@@ -83,6 +83,11 @@ func findIncome(ctx context.Context) (income, error) {
 	paid := map[string]int64{}
 
 	for _, entry := range incomes {
+		// Income in euros isn't revenue until the bank credits it...
+		if entry.IsPending() {
+			continue
+		}
+
 		month := entry.ReceivedOn.Month - 1
 
 		if entry.ReceivedOn.Year == today.Year {

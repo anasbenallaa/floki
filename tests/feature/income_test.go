@@ -104,7 +104,7 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 		AssertProp("books.entries.1.name", "Sara").
 		AssertProp("books.entries.1.received_on", "2026-05-20").
 		AssertProp("books.entries.1.note", "Website").
-		AssertProp("books.clients", []any{map[string]any{"id": acme.ID, "name": "Acme"}})
+		AssertProp("books.clients", []any{map[string]any{"id": acme.ID, "name": "Acme", "country": "MA"}})
 
 	invoice := createInvoice(client, &organization, "2026009")
 	path := fmt.Sprintf("/income/%d", *invoice.IncomeID)

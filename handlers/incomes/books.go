@@ -21,11 +21,13 @@ type books struct {
 	// Before has the last year to compare this one with, if it had any income.
 	Before *yearBefore `json:"before"`
 	// Clients are the saved ones, to choose from.
-	Clients      []client `json:"clients"`
-	RevenueLimit int64    `json:"revenueLimit"`
-	ClientLimit  int64    `json:"clientLimit"`
+	Clients      []bookClient `json:"clients"`
+	RevenueLimit int64        `json:"revenueLimit"`
+	ClientLimit  int64        `json:"clientLimit"`
 	// ClientsAboveLimit may withhold a tax, which the quarters don't have.
 	ClientsAboveLimit []string `json:"clientsAboveLimit"`
+	// Waiting is the income in euros that the bank didn't credit yet, of any year. None of it is in the quarters.
+	Waiting []entry `json:"waiting"`
 }
 
 type yearBefore struct {
@@ -41,11 +43,31 @@ type entry struct {
 	Name    string          `json:"name"`
 	Tax     int64           `json:"tax"`
 	Invoice *models.Invoice `json:"invoice"`
+	Pending bool            `json:"pending"`
+	// Rate is the dirhams for one euro, for income in euros that the bank credited.
+	Rate *float64 `json:"rate"`
+}
+
+func entryOf(income models.Income) entry {
+	return entry{
+		Income:  income,
+		Name:    income.Name(),
+		Tax:     models.TaxOn(income.Amount),
+		Invoice: income.Invoice,
+		Pending: income.IsPending(),
+		Rate:    income.Rate(),
+	}
 }
 
 type client struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+}
+
+// bookClient also has the country, as clients in France are paid in euros.
+type bookClient struct {
+	client
+	Country string `json:"country"`
 }
 
 func readBooks(r *web.Request, year int) (b books, err error) {
@@ -71,8 +93,8 @@ func readBooks(r *web.Request, year int) (b books, err error) {
 
 	b.Clients, err = model.Related[models.Client](models.CurrentUser(r), "clients").
 		OrderByRaw("lower(name)").OrderBy("id").
-		Select("id", "name").
-		Get[client](r)
+		Select("id", "name", "country").
+		Get[bookClient](r)
 	if err != nil {
 		return b, err
 	}
@@ -93,7 +115,21 @@ func readBooks(r *web.Request, year int) (b books, err error) {
 	b.ClientsAboveLimit = clientsAboveLimit(incomes)
 	b.Entries = make([]entry, len(incomes))
 	for i, income := range incomes {
-		b.Entries[i] = entry{Income: income, Name: income.Name(), Tax: models.TaxOn(income.Amount), Invoice: income.Invoice}
+		b.Entries[i] = entryOf(income)
+	}
+
+	waiting, err := model.Related[models.Income](&organization, "incomes").
+		With("client", "invoice").
+		WhereNotNull("foreign_amount").WhereNull("converted_on").
+		OrderBy("received_on").OrderBy("id").
+		Get(r)
+	if err != nil {
+		return b, err
+	}
+
+	b.Waiting = make([]entry, len(waiting))
+	for i, income := range waiting {
+		b.Waiting[i] = entryOf(income)
 	}
 
 	return b, nil
