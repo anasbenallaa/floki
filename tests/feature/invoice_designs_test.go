@@ -211,3 +211,16 @@ func uploadInvoiceImage(t *testing.T, browser *laraveltest.Client, design string
 
 	return image.Path
 }
+
+func TestADesignKeepsTheSizeOfTheClientDetailsInEuros(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	design := client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", &user)))
+	browser := client.ActingAs(&user)
+
+	layout := map[string]any{"settings": map[string]any{"detailsSize": 14}, "header": []any{}, "body": []any{}, "footer": []any{}}
+	path := fmt.Sprintf("/settings/invoices/%d", design.ID)
+
+	browser.PatchJSON(path, map[string]any{"layout": layout}).AssertProp("design.layout.settings.detailsSize", 14)
+	browser.Get(path).AssertProp("design.layout.settings.detailsSize", 14)
+}

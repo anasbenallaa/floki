@@ -472,6 +472,7 @@ export const paper = {
         locale: 'en-US',
         dates: 'long',
         currency: '',
+        detailsSize: 11,
     },
     groups: [
         {
@@ -535,6 +536,15 @@ export const paper = {
                         { label: 'Times', value: 'times' },
                         { label: 'Mono', value: 'mono' },
                     ],
+                },
+                // The address, SIREN, VAT number and SIRET that an invoice in euros adds under the customer.
+                {
+                    key: 'detailsSize',
+                    label: 'Client details in euros',
+                    type: 'range',
+                    min: 8,
+                    max: 20,
+                    unit: 'px',
                 },
             ],
         },
