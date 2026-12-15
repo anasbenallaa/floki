@@ -58,6 +58,85 @@ const designed = (): Layout => {
 const textOf = (layout: Layout) =>
     layout.body.filter(({ type }) => type === 'text').map(({ settings }) => `${settings.heading} ${settings.text}`);
 
+describe('the signature and the stamp of an invoice in euros', () => {
+    const placed = (): Layout => {
+        const layout = designed();
+        const signature = layout.body.find(({ type }) => type === 'signature')!;
+
+        signature.settings = {
+            ...signature.settings,
+            placed: true,
+            posX: 72,
+            posY: 75,
+            width: '3',
+            caption: 'Signature',
+        };
+        layout.body.push(createBlock('stamp', { height: 110, placed: true, posX: 70, posY: 77.5, rotate: -8 }));
+
+        return layout;
+    };
+
+    it('leaves a design with a signature and a stamp placed alone for an invoice in dirhams', () => {
+        const layout = placed();
+
+        expect(withForeignMentions(layout, invoiceIn('MAD'))).toBe(layout);
+    });
+
+    it('puts them in the flow, after the mention, which they share a row with, as the invoice has more above them', () => {
+        const { body } = withForeignMentions(placed(), invoiceIn('EUR'));
+        const rows = body.filter(({ type }) => type !== 'spacer');
+        const types = rows.map(({ type }) => type);
+        const mention = body.find(({ settings }) => settings.text === reverseChargeMention)!;
+        const signature = body.find(({ type }) => type === 'signature')!;
+        const stamp = body.find(({ type }) => type === 'stamp')!;
+
+        expect(types.slice(-3)).toEqual(['text', 'signature', 'stamp']);
+        expect(rows.at(-3)).toBe(mention);
+        expect(signature.settings).toMatchObject({ placed: false, atEnd: true, width: '3' });
+        expect(Number(mention.settings.width) + Number(signature.settings.width)).toBe(12);
+        expect(mention.settings.size).toBe(11);
+        // The stamp is as far from the signature as it was on the paper: 2.5% of the height up, 2% of the width left...
+        expect(stamp.settings).toMatchObject({ placed: false, x: Math.round((-2 * 794) / 100), y: 28, rotate: -8 });
+    });
+
+    it('leaves room above a stamp that lay higher than the signature', () => {
+        const layout = placed();
+        const stamp = layout.body.find(({ type }) => type === 'stamp')!;
+
+        stamp.settings = { ...stamp.settings, posY: 65 };
+
+        const { body } = withForeignMentions(layout, invoiceIn('EUR'));
+        const mention = body.findIndex(({ settings }) => settings.text === reverseChargeMention);
+
+        expect(body[mention - 1].type).toBe('spacer');
+        expect(Number(body[mention - 1].settings.height)).toBeGreaterThan(0);
+    });
+
+    it('keeps a signature in the flow where it is, in the row of the mention when it sits at the right', () => {
+        const layout = designed();
+        const signature = layout.body.at(-1)!;
+
+        signature.settings = { ...signature.settings, atEnd: true, width: '4' };
+
+        const { body } = withForeignMentions(layout, invoiceIn('EUR'));
+
+        expect(body.at(-1)).toBe(signature);
+        expect(body.at(-2)?.settings).toMatchObject({ text: reverseChargeMention, width: '8' });
+    });
+
+    it('settles a stamp that is placed, with a signature that is not, after the signature', () => {
+        const layout = designed();
+
+        layout.body.unshift(createBlock('stamp', { height: 96, placed: true, posX: 50, posY: 50 }));
+
+        const { body } = withForeignMentions(layout, invoiceIn('EUR'));
+
+        expect(body.at(-1)?.type).toBe('stamp');
+        expect(body.at(-1)?.settings.placed).toBe(false);
+        expect(body.at(-2)?.type).toBe('signature');
+    });
+});
+
 describe('euros in words', () => {
     it('spells them in French', () => {
         expect(amountInWords(60, 'EUR', 'fr-FR')).toBe('soixante euros');
