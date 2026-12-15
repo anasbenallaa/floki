@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { paper } from '@/lib/invoices/blocks';
-import { reverseChargeMention, withForeignMentions } from '@/lib/invoices/foreign';
+import { reverseChargeMention, withForeignCustomer, withForeignMentions } from '@/lib/invoices/foreign';
 import { formatMoney, type Invoice } from '@/lib/invoices/invoice';
 import { createBlock, type Layout } from '@/lib/invoices/layout';
 import { stylesFor } from '@/lib/invoices/presets';
@@ -137,6 +137,37 @@ describe('the signature and the stamp of an invoice in euros', () => {
     });
 });
 
+describe('the customer of an invoice in euros', () => {
+    it('has the SIRET as its identifier, and the SIREN when there is none', () => {
+        const invoice = invoiceIn('EUR');
+        const withoutSiret = { ...invoice, customer: { ...invoice.customer, siret: '' } };
+
+        expect(withForeignCustomer(invoice).customer.identifier).toBe('SIRET 94779005100033');
+        expect(withForeignCustomer(withoutSiret).customer.identifier).toBe('SIREN 947790051');
+    });
+
+    it('has an address of two lines: the street, then the postal code, the city and the country', () => {
+        const invoice = invoiceIn('EUR');
+        const long = {
+            ...invoice,
+            customer: { ...invoice.customer, address: '12 rue Nationale\nBâtiment B\n69400 VILLEFRANCHE\nFrance' },
+        };
+
+        expect(withForeignCustomer(invoice).customer.address).toBe(
+            '46 BOULEVARD GENERAL LECLERC\n69400 VILLEFRANCHE-SUR-SAONE, France',
+        );
+        expect(withForeignCustomer(long).customer.address).toBe(
+            '12 rue Nationale, Bâtiment B\n69400 VILLEFRANCHE, France',
+        );
+    });
+
+    it('leaves an invoice in dirhams alone', () => {
+        const invoice = invoiceIn('MAD');
+
+        expect(withForeignCustomer(invoice)).toBe(invoice);
+    });
+});
+
 describe('euros in words', () => {
     it('spells them in French', () => {
         expect(amountInWords(60, 'EUR', 'fr-FR')).toBe('soixante euros');
@@ -168,7 +199,7 @@ describe('the mentions of an invoice in euros', () => {
         expect(withForeignMentions(layout, invoiceIn('MAD'))).toBe(layout);
     });
 
-    it('adds the address, the VAT number, the SIRET and the mention about the VAT', () => {
+    it('adds the address, the VAT number and the mention about the VAT', () => {
         const invoice = invoiceIn('EUR');
         const layout = withForeignMentions(designed(), invoice);
         const filled = fillVariables(textOf(layout).join('\n'), variablesOf(organization, invoice, layout));
@@ -179,14 +210,15 @@ describe('the mentions of an invoice in euros', () => {
         expect(filled).toContain('69400 VILLEFRANCHE-SUR-SAONE');
         expect(filled).toContain('N° TVA : FR47947790051');
         expect(filled).not.toContain('intracommunautaire');
-        expect(filled).toContain('94779005100033');
+        // The SIRET is the identifier, and has no line of its own...
+        expect(filled).not.toContain('SIRET :');
         expect(filled).toContain('Autoliquidation');
         expect(reverseChargeMention).toContain('art. 91-II-3°');
         // The mention comes before the signature...
         expect(layout.body.at(-1)?.type).toBe('signature');
     });
 
-    it('writes the details small, with the number of the customer, as they are secondary', () => {
+    it('writes the details as big as the name of the customer, with the number of the customer', () => {
         const before = designed();
         const layout = withForeignMentions(before, invoiceIn('EUR'));
         const identifiers = layout.body.find(({ settings }) =>
@@ -194,26 +226,38 @@ describe('the mentions of an invoice in euros', () => {
         )!;
         const name = layout.body.find(({ settings }) => settings.text === '{{customer.name}}')!;
 
-        expect(identifiers.settings.size).toBe(11);
-        expect(identifiers.settings.size).toBeLessThan(Number(name.settings.size));
-        expect(identifiers.settings.headingSize).toBe(11);
-        expect(String(identifiers.settings.text)).toContain('{{customer.vat_number}}');
-        // They are one block, so they are close together, and the name of the customer stays as it was...
-        expect(layout.body.filter(({ type }) => type === 'text')).toHaveLength(3);
+        expect(identifiers.settings.size).toBe(16);
+        expect(identifiers.settings.headingSize).toBe(16);
+        // The address and the VAT number follow as lines of their own, with the same look, and not the SIRET...
+        const texts = layout.body.filter(({ type }) => type === 'text');
+
+        expect(texts.slice(0, 4).map(({ settings }) => settings.text)).toEqual([
+            '{{customer.name}}',
+            '{{customer.identifier}}',
+            '{{customer.address}}',
+            '{{customer.vat_number}}',
+        ]);
+        expect(texts.slice(1, 4).map(({ settings }) => [settings.size, settings.headingSize])).toEqual([
+            [16, 16],
+            [16, 16],
+            [16, 16],
+        ]);
+        expect(texts.slice(2, 4).map(({ settings }) => settings.heading)).toEqual(['Adresse :', 'N° TVA :']);
+        // The name of the customer stays as it was...
         expect(name).toEqual(before.body[0]);
     });
 
-    it('takes the size of the details from the design, which is small unless it says otherwise', () => {
+    it('takes the size of the details from the design, which is the size of the name unless it says otherwise', () => {
         const bigger = designed();
         bigger.settings = { ...bigger.settings, detailsSize: 15 };
         const identifiersOf = (layout: Layout) =>
             layout.body.find(({ settings }) => String(settings.text).includes('{{customer.identifier}}'))!.settings;
 
-        expect(identifiersOf(withForeignMentions(designed(), invoiceIn('EUR'))).size).toBe(11);
+        expect(identifiersOf(withForeignMentions(designed(), invoiceIn('EUR'))).size).toBe(16);
         expect(identifiersOf(withForeignMentions(bigger, invoiceIn('EUR'))).size).toBe(15);
         expect(identifiersOf(withForeignMentions(bigger, invoiceIn('EUR'))).headingSize).toBe(15);
         // A design that was saved before the setting has the default one...
-        expect(paper.defaults.detailsSize).toBe(11);
+        expect(paper.defaults.detailsSize).toBe(16);
         // Invoices in dirhams don't use it...
         expect(withForeignMentions(bigger, invoiceIn('MAD'))).toBe(bigger);
     });
