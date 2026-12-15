@@ -20,20 +20,50 @@ const mentionHeading = 'Mentions légales :';
 
 /** The details of the customer that a company in France has to find on its invoices. */
 const customerDetails = [
-    { variable: 'customer.address', label: 'Adresse :' },
     { variable: 'customer.identifier', label: 'Identifiants :' },
+    { variable: 'customer.address', label: 'Adresse :' },
     { variable: 'customer.vat_number', label: 'N° TVA :' },
-    { variable: 'customer.siret', label: 'SIRET :' },
 ] as const;
 
-/** Under the name of the customer, they're secondary: small, close together, and the size is a setting of the design. */
-const smallDetails = (layout: Layout) => {
-    const size = Number(layout.settings.detailsSize) || 11;
+/**
+ * They look like the name of the customer, which the size of the design is for. The heading is as much bigger than the
+ * text as it is for the name, whose block says how.
+ */
+const detailsOf = (layout: Layout) => {
+    const size = Number(layout.settings.detailsSize) || 16;
+    const name = find(layout, (block) => block.type === 'text' && textOf(block).includes('{{customer.name}}'));
+    const bigger = name ? Number(name.block.settings.headingSize) - Number(name.block.settings.size) : 0;
 
-    return { size, headingSize: size, lineHeight: 125, sameLine: true, icon: '' };
+    return { size, headingSize: size + Math.max(0, bigger || 0), lineHeight: 125, sameLine: true, icon: '' };
 };
 
 const isInEuros = ({ currency }: Invoice) => currency === 'EUR';
+
+/**
+ * What an invoice in euros says of its customer: the SIRET is the identifier, as it names the establishment (the SIREN
+ * stays when there's none), and the address has two lines: the street, then the postal code and the city, and the
+ * country.
+ */
+export function withForeignCustomer(invoice: Invoice): Invoice {
+    if (!isInEuros(invoice)) return invoice;
+
+    const { siret, identifier, address } = invoice.customer;
+    const lines = address
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    // The country is the last line, which the invoice adds to the address...
+    const [country, city, ...street] = lines.length >= 3 ? lines.toReversed() : [];
+
+    return {
+        ...invoice,
+        customer: {
+            ...invoice.customer,
+            identifier: siret ? `SIRET ${siret}` : identifier,
+            address: country ? [street.toReversed().join(', '), `${city}, ${country}`].join('\n') : address,
+        },
+    };
+}
 
 const textOf = ({ settings }: Block) => String(settings.text ?? '');
 
@@ -166,29 +196,32 @@ export function withForeignMentions(layout: Layout, invoice: Invoice): Layout {
         identifier ?? find(result, (block) => block.type === 'text' && textOf(block).includes('{{customer.name}}'));
 
     const missing = customerDetails.filter(({ variable }) => !says(result, `{{${variable}}}`));
-    // The number of the customer is in its own block already, and is only made smaller...
-    const lines = missing.map(({ variable, label }) =>
-        variable === 'customer.identifier' ? `{{${variable}}}` : `${label} {{${variable}}}`,
-    );
 
+    // The number of the customer is in its own block already, which only gets the size of the details...
     if (identifier) {
         const { part, index, block } = identifier;
-        const joined = {
-            ...block,
-            settings: { ...block.settings, ...smallDetails(layout), text: [textOf(block), ...lines].join('\n') },
-        };
+        const sized = { ...block, settings: { ...block.settings, ...detailsOf(layout) } };
 
-        result = { ...result, [part]: result[part].toSpliced(index, 1, joined) };
-    } else if (lines.length > 0) {
-        const details = createBlock('text', {
-            ...anchor?.block.settings,
-            ...smallDetails(layout),
-            heading: '',
-            text: lines.join('\n'),
-        });
-        const at = anchor ? { part: anchor.part, index: anchor.index + 1 } : { part: 'body' as Part, index: 0 };
+        result = { ...result, [part]: result[part].toSpliced(index, 1, sized) };
+    }
 
-        result = { ...result, [at.part]: result[at.part].toSpliced(at.index, 0, details) };
+    // Each of them is a line of its own, like the one of the number, which is how the name of the customer looks...
+    if (missing.length > 0) {
+        const details = missing.map(({ variable, label }) =>
+            createBlock('text', {
+                ...(identifier ?? anchor)?.block.settings,
+                ...detailsOf(layout),
+                heading: label,
+                text: `{{${variable}}}`,
+                width: '12',
+                atEnd: false,
+                align: 'left',
+            }),
+        );
+        const after = find(result, ({ id }) => id === (identifier ?? anchor)?.block.id);
+        const at = after ? { part: after.part, index: after.index + 1 } : { part: 'body' as Part, index: 0 };
+
+        result = { ...result, [at.part]: result[at.part].toSpliced(at.index, 0, ...details) };
     }
 
     result = { ...result, body: [...result.body, ...before] };
