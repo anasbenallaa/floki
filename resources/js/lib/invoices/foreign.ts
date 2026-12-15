@@ -1,3 +1,4 @@
+import { isPlaced, paperSizes } from '@/lib/invoices/blocks';
 import type { Invoice } from '@/lib/invoices/invoice';
 import { type Block, createBlock, type Layout, type Part, parts } from '@/lib/invoices/layout';
 
@@ -52,6 +53,100 @@ function find(layout: Layout, test: (block: Block) => boolean) {
     }
 }
 
+const isVisible = (type: Block['type']) => (block: Block) => !block.hidden && block.type === type;
+
+/** What lies free between the last row of the body and the footer, where a stamp may overhang the signature. */
+const freeBelow = 32;
+
+/** What a signature takes of the paper: the text, the line and the room to sign. */
+function heightOfSignature({ settings }: Block) {
+    const text = String(settings.caption ?? '').trim() ? Number(settings.size) * 1.5 : 0;
+
+    return text + 17 + Number(settings.height);
+}
+
+interface Signing {
+    layout: Layout;
+    /** Room for a stamp that lies above the signature, which goes before the row of the signature. */
+    before: Block[];
+    /** The signature and the stamp, which share a row with the mention, at the end of the body. */
+    signing: Block[];
+    /** What is left of the 12 columns of the row for the mention. */
+    columns: number;
+}
+
+/**
+ * A signature and a stamp that are placed freely stay where they are on the paper, whatever the blocks around them
+ * do, and an invoice in euros has more above them (the details of the customer, the mention about the VAT), which then
+ * run into them. So they take their place in the flow instead: the signature at the right, in the row of the mention,
+ * and the stamp over it as it was over the signature, with the room that it needs.
+ */
+function settleSignature(layout: Layout): Signing {
+    const signature = find(layout, isVisible('signature'));
+    const stamp = find(layout, isVisible('stamp'));
+    if (!signature) return { layout, before: [], signing: [], columns: 12 };
+
+    // A signature that sits in the flow at the right shares its row with the mention before it, as it has the room...
+    const { atEnd, width: cells } = signature.block.settings;
+    const shared = signature.part === 'body' && atEnd === true && Number(cells) <= 6 ? 12 - Number(cells) : 12;
+    const unchanged = { layout, before: [], signing: [], columns: shared };
+
+    const signatureFree = isPlaced(signature.block.settings);
+    const stampFree = stamp !== undefined && isPlaced(stamp.block.settings);
+
+    if (!signatureFree && !stampFree) return unchanged;
+
+    const taken = [signatureFree && signature.block.id, stampFree && stamp.block.id];
+    const without = (part: Part) => layout[part].filter(({ id }) => !taken.includes(id));
+    const base: Layout = { ...layout, header: without('header'), body: without('body'), footer: without('footer') };
+
+    const { width, height } = paperSizes[String(layout.settings.size)] ?? paperSizes.a4;
+    const columns = Math.min(Math.max(Number(signature.block.settings.width) || 4, 1), 6);
+    const cellWidth = ((width - 2 * Number(layout.settings.margin)) * columns) / 12;
+    const signatureHeight = heightOfSignature(signature.block);
+    const rowGap = Number(layout.settings.rowGap) || 0;
+
+    const settledSignature = signatureFree
+        ? {
+              ...signature.block,
+              settings: { ...signature.block.settings, placed: false, atEnd: true, width: String(columns) },
+          }
+        : signature.block;
+
+    const joined: Block[] = [];
+    const before: Block[] = [];
+
+    if (stampFree) {
+        const { posX, posY, height: size } = stamp.block.settings as Record<string, number>;
+        const spot = signature.block.settings as Record<string, number>;
+        // As far from the signature as it was on the paper, or in the middle of it when that one wasn't placed...
+        const x = signatureFree ? ((posX - spot.posX) * width) / 100 : (cellWidth - size) / 2;
+        const y = signatureFree ? ((posY - spot.posY) * height) / 100 : (signatureHeight - size) / 2;
+        const over = Math.ceil(-y - rowGap);
+        // The last row of the body has some room before the footer, which the stamp may use...
+        const under = Math.ceil(y + size - signatureHeight - freeBelow);
+
+        joined.push({
+            ...stamp.block,
+            settings: { ...stamp.block.settings, placed: false, x: Math.round(x), y: Math.round(y) },
+        });
+        // The stamp lies over the blocks around the signature, so they leave it room...
+        if (under > 0) joined.push(createBlock('spacer', { height: under }));
+        if (over > 0) before.push(createBlock('spacer', { height: over }));
+    }
+
+    if (!signatureFree) {
+        const at = find(base, ({ id }) => id === signature.block.id)!;
+
+        return {
+            ...unchanged,
+            layout: { ...base, [at.part]: base[at.part].toSpliced(at.index + 1, 0, ...joined) },
+        };
+    }
+
+    return { layout: base, before, signing: [settledSignature, ...joined], columns: 12 - columns };
+}
+
 /**
  * Adds what is missing from a design for an invoice in euros: the address, the identifiers and the VAT number of the
  * customer, and the mention about the VAT. The design stays as the user made it, and invoices in dirhams don't change.
@@ -59,7 +154,8 @@ function find(layout: Layout, test: (block: Block) => boolean) {
 export function withForeignMentions(layout: Layout, invoice: Invoice): Layout {
     if (!isInEuros(invoice)) return layout;
 
-    let result = layout;
+    const { layout: settled, before, signing, columns } = settleSignature(layout);
+    let result = settled;
 
     // They follow the block that has the number of the customer, which they join, or else the customer's name...
     const identifier = find(
@@ -95,6 +191,8 @@ export function withForeignMentions(layout: Layout, invoice: Invoice): Layout {
         result = { ...result, [at.part]: result[at.part].toSpliced(at.index, 0, details) };
     }
 
+    result = { ...result, body: [...result.body, ...before] };
+
     if (!says(result, 'Autoliquidation')) {
         const signature = find(result, (block) => block.type === 'signature');
         const index = signature?.part === 'body' ? signature.index : result.body.length;
@@ -107,12 +205,14 @@ export function withForeignMentions(layout: Layout, invoice: Invoice): Layout {
                 heading: mentionHeading,
                 headingWeight: '700',
                 text: reverseChargeMention,
-                size: 12,
-                lineHeight: 140,
+                size: 11,
+                lineHeight: 130,
                 sameLine: true,
+                width: String(columns),
             }),
         );
     }
 
-    return result;
+    // The signature sits next to the mention, or alone below the rest...
+    return { ...result, body: [...result.body, ...signing] };
 }
