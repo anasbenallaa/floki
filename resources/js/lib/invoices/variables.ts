@@ -71,6 +71,8 @@ export function variablesOf(
                 { key: 'customer.identifier', label: 'Customer ICE or identity card', value: customer.identifier },
                 { key: 'customer.address', label: 'Customer address', value: customer.address },
                 { key: 'customer.email', label: 'Customer email', value: customer.email },
+                { key: 'customer.vat_number', label: 'Customer VAT number', value: customer.vatNumber },
+                { key: 'customer.siret', label: 'Customer SIRET', value: customer.siret },
             ],
         },
     ];

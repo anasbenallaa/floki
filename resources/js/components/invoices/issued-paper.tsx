@@ -1,3 +1,4 @@
+import { withForeignMentions } from '@/lib/invoices/foreign';
 import { InvoicePaper } from '@/components/invoices/invoice-paper';
 import type { Invoice } from '@/lib/invoices/invoice';
 import type { Layout } from '@/lib/invoices/layout';
@@ -11,7 +12,9 @@ interface Props {
 }
 
 /** An invoice as customers get it, without what is still to fill in. */
-export function IssuedPaper({ layout, organization, invoice }: Props) {
+export function IssuedPaper({ layout: designed, organization, invoice }: Props) {
+    const layout = withForeignMentions(designed, invoice);
+
     return (
         <InvoicePaper
             layout={layout}

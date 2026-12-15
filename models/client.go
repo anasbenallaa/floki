@@ -94,6 +94,13 @@ func (c Client) Customer() Customer {
 		Email:   text(c.Email),
 	}
 
+	if c.Type == Company {
+		customer.VATNumber = c.Identifiers.V[vat.Key]
+		if number := c.Identifiers.V[sirenOrSiret.Key]; c.Country == "FR" && len(number) == 14 {
+			customer.SIRET = number
+		}
+	}
+
 	for _, identifier := range ClientIdentifiers(c.Type, c.Country) {
 		if number, ok := c.Identifiers.V[identifier.Key]; ok && !identifier.isAccount() {
 			customer.Identifier = identifier.onInvoice(number)

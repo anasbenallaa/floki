@@ -17,6 +17,8 @@ export interface Customer {
     address: string;
     country: string;
     email: string;
+    vat_number: string;
+    siret: string;
 }
 
 /** An invoice that was given out. It's a proforma until it's paid, and then it has its income. */
@@ -117,6 +119,8 @@ export function paperInvoice(
             identifier: customer?.identifier ?? '',
             address: customer ? addressOf(customer, organization.type, format) : '',
             email: customer?.email ?? '',
+            vatNumber: customer?.vat_number ?? '',
+            siret: customer?.siret ?? '',
         },
         items: data.lines.map(({ description, quantity, price }) => ({
             description,

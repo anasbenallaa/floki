@@ -79,6 +79,10 @@ const currencies: Record<string, [[string, string], [string, string]]> = {
         ['dollar', 'dollars'],
         ['cent', 'cents'],
     ],
+    EUR: [
+        ['euro', 'euros'],
+        ['centime', 'centimes'],
+    ],
 };
 
 /** Writes out an amount, like "deux mille cinq cents dirhams". */

@@ -390,7 +390,8 @@ func TestInvoicesHaveTheDetailsOfTheirClient(t *testing.T) {
 		})
 		customer := map[string]any{
 			"name": "Acme", "identifier": test.identifier, "address": test.address,
-			"country": test.client.Country, "email": "acme@example.com",
+			"country": test.client.Country, "email": "acme@example.com", "siret": "",
+			"vat_number": test.client.Identifiers.V["vat_number"],
 		}
 		browser.PostJSON("/income", incomeInput(map[string]any{"client_id": saved.ID}))
 		browser.PostJSON("/invoices", invoiceInput(map[string]any{"client_id": saved.ID, "number": fmt.Sprintf("PF%d", saved.ID)}))
