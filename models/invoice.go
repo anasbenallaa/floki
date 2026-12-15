@@ -124,6 +124,10 @@ type Customer struct {
 	Address string `json:"address"`
 	Country string `json:"country"`
 	Email   string `json:"email"`
+	// VATNumber is the intra-EU one of a client in Europe, and SIRET is the 14 digits that a company in France may
+	// have given, which start with its SIREN.
+	VATNumber string `json:"vat_number"`
+	SIRET     string `json:"siret"`
 }
 
 // Name is who the invoice is for, and needs the client to be loaded.

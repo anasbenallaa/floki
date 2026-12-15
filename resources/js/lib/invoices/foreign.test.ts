@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+
+import { reverseChargeMention, withForeignMentions } from '@/lib/invoices/foreign';
+import { formatMoney, type Invoice } from '@/lib/invoices/invoice';
+import { createBlock, type Layout } from '@/lib/invoices/layout';
+import { stylesFor } from '@/lib/invoices/presets';
+import { fillVariables, type InvoiceOrganization, variablesOf } from '@/lib/invoices/variables';
+import { amountInWords } from '@/lib/invoices/words';
+
+const organization: InvoiceOrganization = {
+    type: 'self-employed',
+    label: 'Anas Benalla',
+    logo_path: null,
+    signature_path: null,
+    stamp_path: null,
+    details: [
+        { key: 'name', label: 'Name', value: 'Anas Benalla' },
+        { key: 'ice', label: 'ICE', value: '003156927000072' },
+        { key: 'fiscal_id', label: 'IF', value: '52677543' },
+        { key: 'patente', label: 'Patente', value: '17806092' },
+    ],
+    designs: [],
+};
+
+const invoiceIn = (currency: string): Invoice => ({
+    number: '2026047',
+    proforma: false,
+    date: new Date('2026-12-15T00:00'),
+    dueDate: new Date('2026-12-15T00:00'),
+    currency,
+    customer: {
+        name: 'V2M COURTAGE',
+        identifier: 'SIREN 947790051',
+        address: '12 rue Nationale\n69400 VILLEFRANCHE-SUR-SAONE\nFrance',
+        email: '',
+        vatNumber: 'FR47947790051',
+        siret: '94779005100033',
+    },
+    items: [{ description: 'Renouvellement serveur', quantity: 1, price: 60 }],
+    taxRate: 0,
+});
+
+const designed = (): Layout => {
+    const layout = stylesFor('self-employed')[0].create('self-employed');
+
+    // The design of the owner asks for the name and the identifiers, and nothing else of the customer...
+    return {
+        ...layout,
+        body: [
+            createBlock('text', { heading: 'Client :', text: '{{customer.name}}' }),
+            createBlock('text', { heading: 'Identifiants :', text: '{{customer.identifier}}' }),
+            createBlock('signature', {}),
+        ],
+    };
+};
+
+const textOf = (layout: Layout) =>
+    layout.body.filter(({ type }) => type === 'text').map(({ settings }) => `${settings.heading} ${settings.text}`);
+
+describe('euros in words', () => {
+    it('spells them in French', () => {
+        expect(amountInWords(60, 'EUR', 'fr-FR')).toBe('soixante euros');
+        expect(amountInWords(1, 'EUR', 'fr-FR')).toBe('un euro');
+        expect(amountInWords(1250.5, 'EUR', 'fr-FR')).toBe('mille deux cent cinquante euros et cinquante centimes');
+    });
+
+    it('still spells dirhams', () => {
+        expect(amountInWords(1250, 'MAD', 'fr-FR')).toBe('mille deux cent cinquante dirhams');
+    });
+});
+
+describe('money in euros', () => {
+    const format = { locale: 'fr-FR', dates: 'numbers', currency: 'Dhs' } as const;
+
+    it('is in euros even when the design writes Dhs', () => {
+        expect(formatMoney(60, invoiceIn('EUR'), format)).toBe('60,00\u00a0€');
+    });
+
+    it('stays in dirhams for the other invoices', () => {
+        expect(formatMoney(1250, invoiceIn('MAD'), format)).toBe('1\u00a0250,00\u00a0Dhs');
+    });
+});
+
+describe('the mentions of an invoice in euros', () => {
+    it('leaves a design alone for an invoice in dirhams', () => {
+        const layout = designed();
+
+        expect(withForeignMentions(layout, invoiceIn('MAD'))).toBe(layout);
+    });
+
+    it('adds the address, the VAT number, the SIRET and the mention about the VAT', () => {
+        const invoice = invoiceIn('EUR');
+        const layout = withForeignMentions(designed(), invoice);
+        const filled = fillVariables(textOf(layout).join('\n'), variablesOf(organization, invoice, layout));
+
+        expect(filled).toContain('V2M COURTAGE');
+        expect(filled).toContain('SIREN 947790051');
+        expect(filled).toContain('12 rue Nationale');
+        expect(filled).toContain('69400 VILLEFRANCHE-SUR-SAONE');
+        expect(filled).toContain('N° TVA intracommunautaire : FR47947790051');
+        expect(filled).toContain('94779005100033');
+        expect(filled).toContain('Autoliquidation');
+        expect(reverseChargeMention).toContain('art. 91-II-3°');
+        // The mention comes before the signature...
+        expect(layout.body.at(-1)?.type).toBe('signature');
+    });
+
+    it('adds nothing twice', () => {
+        const invoice = invoiceIn('EUR');
+        const once = withForeignMentions(designed(), invoice);
+
+        expect(withForeignMentions(once, invoice).body).toHaveLength(once.body.length);
+    });
+
+    it('says the total in euros', () => {
+        const invoice = invoiceIn('EUR');
+        const layout = withForeignMentions(designed(), invoice);
+        const filled = fillVariables(
+            '{{invoice.total_in_words}} {{invoice.total}}',
+            variablesOf(organization, invoice, layout),
+        );
+
+        expect(filled).toBe('soixante euros 60,00\u00a0€');
+    });
+});
