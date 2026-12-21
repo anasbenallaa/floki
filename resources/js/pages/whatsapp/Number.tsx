@@ -15,10 +15,8 @@ interface Linking extends WhatsappNumber {
     qr_expires_at: string | null;
     /** The code to type on the phone, when the number is linked with its phone number instead of the QR code. */
     pair_code: string | null;
-    /** Why Wasla couldn't be asked about the number just now. */
+    /** Why the WhatsApp engine couldn't refresh the number just now. */
     problem: string | null;
-    /** When Wasla last posted anything about this number to Floki, or null if it never has. */
-    last_event_at: string | null;
 }
 
 const seconds = 1000;
@@ -80,18 +78,8 @@ export default function NumberPage({ number }: { number: Linking }) {
         >
             <BlockStack gap="base">
                 {number.problem && (
-                    <Banner tone="critical" heading="Floki can't reach Wasla">
+                    <Banner tone="critical" heading="WhatsApp engine issue">
                         {number.problem}
-                    </Banner>
-                )}
-                {!number.problem && !number.last_event_at && number.status !== 'pending' && (
-                    <Banner tone="warning" heading="Wasla hasn't sent anything to Floki about this number">
-                        Chats and delivery updates reach Floki as webhooks from Wasla, and none has arrived. Check that
-                        Wasla's FLOKI_WEBHOOK_URL reaches Floki, and that WASLA_SECRET is the same in both.{' '}
-                        <a className="underline" href="/whatsapp/diagnostics">
-                            Run the diagnostics
-                        </a>
-                        .
                     </Banner>
                 )}
                 {number.error && !isLinked && <Banner tone="warning">WhatsApp said: {number.error}</Banner>}

@@ -22,14 +22,10 @@ import (
 	"app/actions"
 	"app/models"
 	"app/services"
-	"app/wasla"
+	"app/whatsapp"
 )
 
-// SendMessage is a text, or a file with an optional caption. A file comes as the multipart field file, or as base64
-// data or a URL in media (JSON); the multipart fields that describe it are type, mimetype, file_name, caption, ptt and
-// sha256, which media carries itself.
 type SendMessage struct {
-	// Number is the session ID or the phone of one of the client's numbers, which a client with one number may leave out.
 	Number  string `json:"number"`
 	To      string `json:"to"`
 	Text    string `json:"text"`
@@ -45,7 +41,6 @@ type SendMessage struct {
 	SHA256   string      `json:"sha256"`
 }
 
-// Media is the file of a JSON request. Its type, when it's left out, is the one that its mimetype belongs to.
 type Media struct {
 	Type     string `json:"type"`
 	Data     string `json:"data"`
@@ -91,12 +86,12 @@ func Store(r *web.Request) *web.Response {
 	switch {
 	case form.hasFile() && form.Text != "":
 		return problem(&actions.MediaProblem{
-			Status: http.StatusUnprocessableEntity, Code: wasla.CodeInvalidMedia, Field: "text",
+			Status: http.StatusUnprocessableEntity, Code: whatsapp.CodeInvalidMedia, Field: "text",
 			Message: "Send text or a file, not both: the text of a file is its caption.",
 		})
 	case form.File != nil && form.Media != nil:
 		return problem(&actions.MediaProblem{
-			Status: http.StatusUnprocessableEntity, Code: wasla.CodeInvalidMedia, Field: "media",
+			Status: http.StatusUnprocessableEntity, Code: whatsapp.CodeInvalidMedia, Field: "media",
 			Message: "Send the file as the multipart field file or as media, not both.",
 		})
 	case !form.hasFile() && form.Text == "":
@@ -123,7 +118,7 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		attachment, bad := actions.NewAttachment(services.From(r).Wasla.Limits, input)
+		attachment, bad := actions.NewAttachment(services.From(r).WhatsApp.Limits, input)
 		if bad != nil {
 			return problem(bad)
 		}
@@ -146,13 +141,14 @@ func Store(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"message": text, "error": code, "data": resource(number, chat, message)}).WithStatus(status)
 	}
 	if err != nil {
-		return web.JSON(map[string]any{"data": resource(number, chat, message)}).WithStatus(http.StatusBadGateway)
+		status, code, text := actions.Classify(err)
+
+		return web.JSON(map[string]any{"message": text, "error": code, "data": resource(number, chat, message)}).WithStatus(status)
 	}
 
 	return web.JSON(map[string]any{"data": resource(number, chat, message)}).WithStatus(http.StatusAccepted)
 }
 
-// attachment is what the request says about its file, with the file itself when it was uploaded.
 func (f *SendMessage) attachment() (actions.AttachmentInput, error) {
 	if f.Media != nil {
 		m := f.Media
@@ -182,8 +178,6 @@ func (f *SendMessage) attachment() (actions.AttachmentInput, error) {
 	}, nil
 }
 
-// uploadedMimetype is the content type of an uploaded file by its bytes, or by its name when the bytes only say that
-// it's text, an archive or unknown, as a spreadsheet or a Word file are.
 func uploadedMimetype(file *web.Upload) string {
 	detected := file.ContentType()
 	switch detected {
@@ -196,7 +190,6 @@ func uploadedMimetype(file *web.Upload) string {
 	return detected
 }
 
-// problem answers an attachment that Floki refuses, like Wasla answers it.
 func problem(bad *actions.MediaProblem) *web.Response {
 	body := map[string]any{"message": bad.Message, "error": bad.Code}
 	if bad.Field != "" {
@@ -206,7 +199,6 @@ func problem(bad *actions.MediaProblem) *web.Response {
 	return web.JSON(body).WithStatus(bad.Status)
 }
 
-// Authenticate finds the API key of a request, sent as a Bearer token or as X-Api-Key.
 func Authenticate(r *web.Request) (models.WhatsappAPIKey, error) {
 	token := r.BearerToken()
 	if token == "" {
@@ -226,7 +218,6 @@ func Authenticate(r *web.Request) (models.WhatsappAPIKey, error) {
 	return key, nil
 }
 
-// FindNumber finds a number among the ones of the key's client, and only there.
 func FindNumber(r *web.Request, key models.WhatsappAPIKey, number string) (models.WhatsappNumber, error) {
 	client, err := model.Find[models.WhatsappClient](r, key.WhatsappClientID)
 	if err != nil {
@@ -287,7 +278,6 @@ func resource(number models.WhatsappNumber, chat string, message models.Whatsapp
 	return resource
 }
 
-// Refuse answers with a message and no more.
 func Refuse(status int, message string) *web.Response {
 	return web.JSON(map[string]string{"message": message}).WithStatus(status)
 }

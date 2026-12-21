@@ -136,7 +136,7 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
   -F to="+212 600 000000" -F caption="Your invoice" -F file=@invoice.pdf`}
                         </pre>
                         <Text color="subdued">
-                            Or as JSON, with the file as base64 in media.data (or media.url, for a host that Wasla
+                            Or as JSON, with the file as base64 in media.data (or media.url, for a public URL that Floki
                             allows):
                         </Text>
                         <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
@@ -153,7 +153,7 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
                             Mark a chat read on WhatsApp (blue ticks), either some messages by their WhatsApp ID in
                             message_ids or, without them, everything that came in and wasn't marked yet. Download the
                             file of a message that came in by its WhatsApp ID (or Floki's ID). Floki doesn't keep files:
-                            it streams them from Wasla.
+                            it decrypts and streams them from WhatsApp on demand.
                         </Text>
                         <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
                             {`curl -X POST ${window.location.origin}/api/whatsapp/chats/212600000000@s.whatsapp.net/read \\

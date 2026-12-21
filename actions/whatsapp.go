@@ -8,9 +8,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
-	"net/http"
+	mathrand "math/rand/v2"
 	"strings"
 	"time"
 	"unicode"
@@ -22,13 +23,16 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/wasla"
+	"app/whatsapp"
 )
 
 // ErrUnknownReply is the answer to a reply to a message that the chat doesn't have.
 var ErrUnknownReply = errors.New("the message to reply to isn't in this chat")
 
-// NewSessionID names a new number for Wasla.
+// OutboundMaxAttempts is how many times Floki retries a queued outbound message before marking it failed.
+const OutboundMaxAttempts = 5
+
+// NewSessionID names a new WhatsApp number session.
 func NewSessionID() string {
 	return "floki-" + randomHex(12)
 }
@@ -78,6 +82,85 @@ func ChatJID(to string) (string, bool) {
 	return strings.TrimPrefix(digits, "00") + "@s.whatsapp.net", true
 }
 
+// EngineSink bridges asynchronous events from the embedded WhatsApp manager into Floki's database.
+type EngineSink struct{}
+
+func (EngineSink) Publish(ctx context.Context, event whatsapp.Event) {
+	if err := HandleEngineEvent(ctx, event); err != nil {
+		slog.Error("whatsapp event failed", "type", event.Type, "session", event.Session, "error", err)
+	}
+}
+
+// EnsureWhatsAppEngine wires the event sink and starts the embedded whatsmeow manager (idempotent once running).
+func EnsureWhatsAppEngine(ctx context.Context) error {
+	engine := services.From(ctx).WhatsApp
+	if manager, ok := engine.Gateway.(*whatsapp.Manager); ok {
+		manager.SetSink(EngineSink{})
+	}
+
+	return engine.Gateway.Start(ctx)
+}
+
+// ShutdownWhatsAppEngine cleanly disconnects all active WhatsApp sessions on server shutdown.
+func ShutdownWhatsAppEngine(ctx context.Context) error {
+	services.From(ctx).WhatsApp.Gateway.Close()
+
+	return nil
+}
+
+// PairNumber starts linking a number by QR code (or phone pairing code when phone is set) and stores the snapshot.
+func PairNumber(ctx context.Context, number *models.WhatsappNumber, phone string) error {
+	if err := EnsureWhatsAppEngine(ctx); err != nil {
+		return err
+	}
+
+	snap, err := services.From(ctx).WhatsApp.Gateway.Pair(ctx, number.SessionID, phone)
+	if err != nil {
+		if snap.ID != "" {
+			_ = applySnapshot(ctx, number, snap, date.Now(ctx))
+		}
+		return err
+	}
+
+	return applySnapshot(ctx, number, snap, date.Now(ctx))
+}
+
+// RefreshNumber syncs the live in-memory snapshot of a number into whatsapp_numbers.
+// Existing numbers that have no device keys in Floki yet (e.g. previously linked in Wasla) are handled gracefully.
+func RefreshNumber(ctx context.Context, number *models.WhatsappNumber) error {
+	snap, err := services.From(ctx).WhatsApp.Gateway.Snapshot(number.SessionID)
+	if errors.Is(err, whatsapp.ErrNotFound) {
+		if number.Status == models.NumberConnected || number.Status == models.NumberConnecting {
+			return model.Update(ctx, number, db.Values{
+				"status": models.NumberDisconnected,
+				"error":  "Number is not connected in Floki yet. Scan the QR code to link it.",
+			})
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	return applySnapshot(ctx, number, snap, date.Now(ctx))
+}
+
+// LogoutNumber unlinks a number from WhatsApp, deletes its device keys, and updates its status to logged_out.
+func LogoutNumber(ctx context.Context, number *models.WhatsappNumber) error {
+	if err := services.From(ctx).WhatsApp.Gateway.Logout(ctx, number.SessionID); err != nil {
+		return err
+	}
+
+	return model.Update(ctx, number, db.Values{
+		"status":    models.NumberLoggedOut,
+		"jid":       nil,
+		"qr":        nil,
+		"qr_image":  nil,
+		"pair_code": nil,
+		"error":     nil,
+	})
+}
+
 // Outgoing is a message to send from a number: a text, or a file with an optional caption in Text.
 type Outgoing struct {
 	ChatJID string
@@ -90,8 +173,36 @@ type Outgoing struct {
 	ClientID *int64
 }
 
-// SendMessage keeps a message from a number as pending, then asks Wasla to send it. When Wasla refuses it, the message
-// is kept as failed and the error says why.
+// ReserveSlot takes the number's next free sending time: no sooner than its minimum interval after the slot before it,
+// plus optional jitter. Locking the number row serializes concurrent sends per number without blocking other numbers.
+func ReserveSlot(ctx context.Context, numberID int64) (time.Time, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (time.Time, error) {
+		number, err := model.Query[models.WhatsappNumber]().WhereEq("id", numberID).LockForUpdate().First(ctx)
+		if err != nil {
+			return time.Time{}, err
+		}
+
+		engine := services.From(ctx).WhatsApp
+		now := date.Now(ctx).UTC()
+		slot := now
+		if number.NextSendAt != nil && number.NextSendAt.After(now) {
+			slot = *number.NextSendAt
+		}
+		if engine.Jitter > 0 {
+			slot = slot.Add(mathrand.N(engine.Jitter + 1))
+		}
+
+		next := slot.Add(number.MinInterval(engine.MinIntervalSeconds))
+		if err := model.Update(ctx, &number, db.Values{"next_send_at": next}); err != nil {
+			return time.Time{}, err
+		}
+
+		return slot, nil
+	})
+}
+
+// SendMessage validates and uploads any attachment (never storing raw bytes in DB), reserves a paced sending slot on
+// the number, and queues the message in whatsapp_messages for the outbound worker to send.
 func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoing) (models.WhatsappMessage, error) {
 	chat, _, err := model.FirstOrCreate[models.WhatsappChat](ctx,
 		db.Values{"whatsapp_number_id": number.ID, "chat_jid": out.ChatJID},
@@ -117,7 +228,7 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 		quoted = &found
 	}
 
-	now := date.Now(ctx)
+	now := date.Now(ctx).UTC()
 	ref := "flk-" + randomHex(12)
 	message := models.WhatsappMessage{
 		WhatsappNumberID: number.ID,
@@ -126,28 +237,56 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 		Ref:              &ref,
 		Direction:        models.MessageOut,
 		Body:             out.Text,
-		Kind:             wasla.KindText,
+		Kind:             whatsapp.KindText,
 		SentAt:           now,
 		Status:           models.MessagePending,
 	}
-	request := wasla.Outgoing{To: out.ChatJID, Text: out.Text, Reference: ref}
+	if quoted != nil {
+		message.QuotedMessageID = quoted.MessageID
+		if quoted.SenderJID != nil {
+			message.QuotedSender = quoted.SenderJID
+		} else if quoted.Direction == models.MessageOut && number.JID != nil {
+			message.QuotedSender = number.JID
+		}
+		message.QuotedPreview = new(preview(quoted.Body, quoted.Kind))
+	}
+
+	var encodedMedia *json.RawMessage
 	if out.Media != nil {
 		message.Kind = out.Media.Type
 		message.Media = &db.JSON[models.MessageMedia]{V: out.Media.record()}
-		request.Text, request.Media = "", out.Media.request(out.Text)
-	}
-	if quoted != nil {
-		message.QuotedMessageID = quoted.MessageID
-		message.QuotedSender = quoted.SenderJID
-		message.QuotedPreview = new(preview(quoted.Body, quoted.Kind))
-		request.ReplyTo = &wasla.Quote{ID: *quoted.MessageID, Text: quoted.Body}
-		// WhatsApp needs who wrote the quoted message: in groups the member, and for the number's own its JID.
-		if quoted.SenderJID != nil {
-			request.ReplyTo.Sender = *quoted.SenderJID
-		} else if quoted.Direction == models.MessageOut && number.JID != nil {
-			request.ReplyTo.Sender = *number.JID
+
+		uploaded, record, uploadErr := uploadAttachment(ctx, number, out.Media, out.Text)
+		if uploadErr != nil {
+			_, code, _ := Classify(uploadErr)
+			message.Status = models.MessageFailed
+			message.Error = new(limit(uploadErr.Error(), 255))
+			message.FailureReason = nullableString(code)
+			if err := model.Create(ctx, &message); err != nil {
+				return models.WhatsappMessage{}, err
+			}
+			_ = touchChat(ctx, chat, message, true)
+			return message, uploadErr
 		}
+		message.Media = &db.JSON[models.MessageMedia]{V: record}
+		raw, err := json.Marshal(uploaded)
+		if err != nil {
+			return models.WhatsappMessage{}, err
+		}
+		rawMsg := json.RawMessage(raw)
+		encodedMedia = &rawMsg
 	}
+
+	slot, err := ReserveSlot(ctx, number.ID)
+	if err != nil {
+		return models.WhatsappMessage{}, err
+	}
+
+	attempts := 0
+	message.Status = models.MessageQueued
+	message.ScheduledAt = &slot
+	message.Attempts = &attempts
+	message.OutgoingMedia = encodedMedia
 
 	if err := model.Create(ctx, &message); err != nil {
 		return models.WhatsappMessage{}, err
@@ -156,167 +295,141 @@ func SendMessage(ctx context.Context, number *models.WhatsappNumber, out Outgoin
 		return message, err
 	}
 
-	sent, sendErr := services.From(ctx).Wasla.Send(ctx, number.SessionID, request)
-	values := db.Values{"status": sentStatus(sent.Status)}
-	if sendErr != nil {
-		_, code, _ := Classify(sendErr)
-		values = db.Values{"status": models.MessageFailed, "error": limit(sendError(sendErr), 255), "failure_reason": nullable(code)}
-	} else {
-		values["wasla_id"] = nullable(sent.ID)
-		values["message_id"] = nullable(sent.WAMessageID)
-		if sent.Status == models.MessageFailed {
-			values["error"] = nullable(limit(cmp.Or(sent.Error, "WhatsApp didn't take the message."), 255))
-			values["failure_reason"] = nullable(sent.Reason)
-		}
-		if message.Media != nil {
-			values["media"] = db.NewJSON(mergeSentMedia(message.Media.V, sent))
-		}
-	}
-	if err := model.Update(ctx, &message, values); err != nil {
-		return message, err
-	}
-	if sent.WAMessageID != "" {
-		if err := applyPendingChanges(ctx, number, sent.WAMessageID); err != nil {
-			return message, err
-		}
-	}
-
-	return message, sendErr
+	return message, nil
 }
 
-// sentStatus is Floki's status of a message that Wasla is sending: Wasla's "sending" is still queued for Floki.
-func sentStatus(status string) string {
-	switch status {
-	case models.MessageSent, models.MessageDelivered, models.MessageRead, models.MessageFailed:
-		return status
+// ProcessOutboundWhatsAppMessages sends due queued outbound messages through the embedded WhatsApp engine.
+func ProcessOutboundWhatsAppMessages(ctx context.Context) error {
+	if err := EnsureWhatsAppEngine(ctx); err != nil {
+		return err
 	}
 
-	return models.MessageQueued
-}
-
-func sendError(err error) string {
-	if errors.Is(err, wasla.ErrNotConfigured) {
-		return "Floki isn't connected to Wasla: set WASLA_SECRET (and WASLA_URL)."
+	now := date.Now(ctx).UTC()
+	due, err := model.Query[models.WhatsappMessage]().
+		WhereEq("direction", models.MessageOut).
+		WhereEq("status", models.MessageQueued).
+		WhereGroup(func(q *model.Builder[models.WhatsappMessage]) *model.Builder[models.WhatsappMessage] {
+			return q.WhereNull("scheduled_at").OrWhereLe("scheduled_at", now)
+		}).
+		OrderBy("scheduled_at").
+		OrderBy("id").
+		Limit(20).
+		Get(ctx)
+	if err != nil {
+		return err
 	}
-	if declined, ok := errors.AsType[*wasla.Error](err); ok {
-		if declined.Status == http.StatusConflict {
-			_, _, message := Classify(err)
 
-			return message
+	for _, msg := range due {
+		if err := sendQueuedMessage(ctx, msg); err != nil {
+			slog.Warn("whatsapp outbound send failed", "message_id", msg.ID, "error", err)
 		}
-
-		return declined.Error()
-	}
-	if unreachable, ok := errors.AsType[*wasla.Unreachable](err); ok {
-		return unreachable.Error()
 	}
 
-	return "Wasla isn't answering."
+	return nil
 }
 
-// RefreshNumber asks Wasla how the pairing of a number is doing, and keeps what it says.
-func RefreshNumber(ctx context.Context, number *models.WhatsappNumber) error {
-	session, err := services.From(ctx).Wasla.Pairing(ctx, number.SessionID)
-	if declined, ok := errors.AsType[*wasla.Error](err); ok && declined.Status == http.StatusNotFound {
-		// Wasla forgot the session, as when its volume was lost: it has to be created and paired again.
-		return applySession(ctx, number, wasla.Session{Status: wasla.StatusLoggedOut, Error: "Wasla doesn't know this number anymore."})
+func sendQueuedMessage(ctx context.Context, message models.WhatsappMessage) error {
+	number, err := model.Find[models.WhatsappNumber](ctx, message.WhatsappNumberID)
+	if db.IsNotFound(err) {
+		return markOutboundFailed(ctx, &message, "session_gone", "WhatsApp number was deleted")
 	}
 	if err != nil {
 		return err
 	}
 
-	return applySession(ctx, number, session)
-}
-
-// PairNumber makes sure that Wasla has the number's session, then starts linking it: with a QR code to scan, or with
-// a code to type on the phone when phone is given.
-func PairNumber(ctx context.Context, number *models.WhatsappNumber, phone string) error {
-	client := services.From(ctx).Wasla
-	if _, err := client.CreateSession(ctx, number.SessionID, 0); err != nil {
-		return err
+	chat, err := model.Find[models.WhatsappChat](ctx, message.WhatsappChatID)
+	if db.IsNotFound(err) {
+		return markOutboundFailed(ctx, &message, "invalid_recipient", "WhatsApp chat was deleted")
 	}
-
-	session, err := client.Pair(ctx, number.SessionID, phone)
 	if err != nil {
 		return err
 	}
 
-	return applySession(ctx, number, session)
-}
-
-// applySession keeps what Wasla answered just now, which is newer than any event before it.
-func applySession(ctx context.Context, number *models.WhatsappNumber, session wasla.Session) error {
-	return applyStatus(ctx, number, wasla.SessionStatus{
-		Status:      session.Status,
-		JID:         session.JID,
-		Phone:       session.Phone,
-		PushName:    session.PushName,
-		Reason:      cmp.Or(session.Error, session.StatusReason),
-		QR:          session.QR,
-		QRImage:     session.QRImage,
-		QRExpiresAt: session.QRExpiresAt,
-		PairCode:    session.PairCode,
-	}, date.Now(ctx))
-}
-
-// NumberStatus is Floki's name of the status of a session.
-func NumberStatus(status string) string {
-	switch status {
-	case wasla.StatusQR:
-		return models.NumberPairing
-	case wasla.StatusNew, "":
-		return models.NumberPending
+	attempts := 1
+	if message.Attempts != nil {
+		attempts = *message.Attempts + 1
 	}
 
-	return status
-}
-
-// applyStatus keeps the status of a number as of a time, unless a newer one is known already: Wasla may deliver
-// status events late and out of order.
-func applyStatus(ctx context.Context, number *models.WhatsappNumber, c wasla.SessionStatus, at time.Time) error {
-	if number.StatusChangedAt != nil && at.Before(*number.StatusChangedAt) {
-		return nil
-	}
-
-	status := NumberStatus(c.Status)
-	values := db.Values{"status": status, "status_changed_at": at, "error": nullable(limit(c.Reason, 255))}
-	if c.Phone != "" {
-		values["phone"] = c.Phone
-	}
-	if c.JID != "" {
-		values["jid"] = c.JID
-	}
-	if c.PushName != "" {
-		values["display_name"] = c.PushName
-	}
-	if c.QRImage == "" && c.QR != "" {
-		c.QRImage = wasla.QRImage(c.QR)
-	}
-	if status == models.NumberPairing {
-		if c.QR != "" || c.QRImage != "" {
-			values["qr"], values["qr_image"], values["qr_expires_at"] = nullable(c.QR), nullable(c.QRImage), c.QRExpiresAt
+	out := whatsapp.Outgoing{To: chat.ChatJID, Text: message.Body}
+	if message.OutgoingMedia != nil && len(*message.OutgoingMedia) > 0 {
+		var media whatsapp.OutgoingMedia
+		if err := json.Unmarshal(*message.OutgoingMedia, &media); err != nil {
+			return markOutboundFailed(ctx, &message, "invalid_media", "stored media payload is invalid")
 		}
-		if c.PairCode != "" {
-			values["pair_code"] = c.PairCode
-		}
-	} else {
-		values["qr"], values["qr_image"], values["qr_expires_at"], values["pair_code"] = nil, nil, nil, nil
+		out.Text = ""
+		out.Media = &media
 	}
-	if status == models.NumberConnected {
-		values["last_seen_at"] = at
+	if message.QuotedMessageID != nil && *message.QuotedMessageID != "" {
+		out.ReplyTo = &whatsapp.ReplyTo{
+			ID:     *message.QuotedMessageID,
+			Sender: deref(message.QuotedSender),
+			Text:   deref(message.QuotedPreview),
+		}
 	}
 
-	return model.Update(ctx, number, values)
+	sent, err := services.From(ctx).WhatsApp.Gateway.Send(ctx, number.SessionID, out)
+	if err != nil {
+		switch {
+		case errors.Is(err, whatsapp.ErrInvalidPhone):
+			return markOutboundFailed(ctx, &message, "invalid_recipient", err.Error())
+		case errors.Is(err, whatsapp.ErrNotFound):
+			return markOutboundFailed(ctx, &message, "session_gone", err.Error())
+		case attempts >= OutboundMaxAttempts:
+			reason := "send_failed"
+			if number.Status == models.NumberLoggedOut || !number.IsLinked() {
+				reason = "session_logged_out"
+			}
+			return markOutboundFailed(ctx, &message, reason, err.Error())
+		default:
+			// Reschedule using a fresh paced slot (at least 30s backoff) so outages don't burst on reconnect.
+			slot, slotErr := ReserveSlot(ctx, number.ID)
+			backoff := date.Now(ctx).UTC().Add(30 * time.Second)
+			if slotErr != nil || slot.Before(backoff) {
+				slot = backoff
+			}
+			return model.Update(ctx, &message, db.Values{
+				"attempts":     attempts,
+				"scheduled_at": slot,
+				"error":        limit(err.Error(), 255),
+			})
+		}
+	}
+
+	sentAt := sent.Timestamp.UTC()
+	if sentAt.IsZero() {
+		sentAt = date.Now(ctx).UTC()
+	}
+	if err := model.Update(ctx, &message, db.Values{
+		"status":         models.MessageSent,
+		"message_id":     nullable(sent.MessageID),
+		"sent_at":        sentAt,
+		"attempts":       attempts,
+		"error":          nil,
+		"failure_reason": nil,
+		"outgoing_media": nil,
+	}); err != nil {
+		return err
+	}
+	if sent.MessageID != "" {
+		return applyPendingChanges(ctx, &number, sent.MessageID)
+	}
+
+	return nil
 }
 
-// HandleEvent keeps what a webhook of Wasla tells about one of the numbers. An event about a session that no number
-// has is left alone, as the number may have been deleted.
-func HandleEvent(ctx context.Context, event wasla.Event) error {
+func markOutboundFailed(ctx context.Context, message *models.WhatsappMessage, reason, errText string) error {
+	return model.Update(ctx, message, db.Values{
+		"status":         models.MessageFailed,
+		"failure_reason": nullable(reason),
+		"error":          nullable(limit(errText, 255)),
+		"outgoing_media": nil,
+	})
+}
+
+// HandleEngineEvent applies one asynchronous event from the embedded WhatsApp manager to Floki's database.
+func HandleEngineEvent(ctx context.Context, event whatsapp.Event) error {
 	number, err := model.Query[models.WhatsappNumber]().WhereEq("session_id", event.Session).First(ctx)
 	if db.IsNotFound(err) {
-		slog.WarnContext(ctx, "wasla event for a session that no number has: ignored", "event", event.Type,
-			"event_id", event.ID, "session", event.Session)
-
 		return nil
 	}
 	if err != nil {
@@ -325,67 +438,114 @@ func HandleEvent(ctx context.Context, event wasla.Event) error {
 
 	at := event.OccurredAt
 	if at.IsZero() {
-		at = date.Now(ctx)
+		at = date.Now(ctx).UTC()
 	}
 
 	switch event.Type {
-	case wasla.EventSessionStatus:
-		status, err := wasla.Decode[wasla.SessionStatus](event)
-		if err != nil || status.Status == "" {
-			return err
+	case whatsapp.EventSessionStatus:
+		status, ok := event.Data.(*whatsapp.StatusData)
+		if !ok || status == nil || status.Status == "" {
+			return nil
 		}
-
-		return applyStatus(ctx, &number, status, at)
-	case wasla.EventMessage:
-		message, err := wasla.Decode[wasla.Message](event)
-		if err != nil {
-			return err
+		return applyStatusData(ctx, &number, status, at)
+	case whatsapp.EventMessage:
+		msg, ok := event.Data.(*whatsapp.MessageData)
+		if !ok || msg == nil {
+			return nil
 		}
-
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			return storeMessage(ctx, &number, message, !message.History, at)
+			if err := RememberInboundMedia(ctx, number.SessionID, msg.Chat, []*whatsapp.MessageData{msg}); err != nil {
+				return err
+			}
+			return storeMessage(ctx, &number, *msg, !msg.History, at)
 		})
-	case wasla.EventHistorySync:
-		history, err := wasla.Decode[wasla.HistorySync](event)
-		if err != nil {
-			return err
+	case whatsapp.EventHistorySync:
+		history, ok := event.Data.(*whatsapp.HistoryData)
+		if !ok || history == nil {
+			return nil
 		}
-
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			return storeHistory(ctx, &number, history, at)
+			return storeHistory(ctx, &number, *history, at)
 		})
-	case wasla.EventReceipt:
-		receipt, err := wasla.Decode[wasla.Receipt](event)
-		if err != nil {
-			return err
+	case whatsapp.EventReceipt:
+		receipt, ok := event.Data.(*whatsapp.ReceiptData)
+		if !ok || receipt == nil {
+			return nil
 		}
-
-		return storeReceipt(ctx, &number, receipt)
-	case wasla.EventMessageSent, wasla.EventMessageFailed:
-		sent, err := wasla.Decode[wasla.Sent](event)
-		if err != nil {
-			return err
-		}
-		if event.Type == wasla.EventMessageFailed {
-			sent.Status = models.MessageFailed
-		}
-
-		return storeSent(ctx, &number, sent)
+		return storeReceipt(ctx, &number, *receipt)
 	}
 
 	return nil
 }
 
-// storeMessage keeps a message once, however often Wasla delivers it. A live message from someone else makes the
-// chat unread, and one that the owner sent from the phone reads it. A reaction, an edit or a delete changes the
-// message it's about instead.
-func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message, live bool, at time.Time) error {
+func applySnapshot(ctx context.Context, number *models.WhatsappNumber, snap whatsapp.Snapshot, at time.Time) error {
+	return applyStatusData(ctx, number, &whatsapp.StatusData{
+		Status:      snap.Status,
+		JID:         snap.JID,
+		Phone:       snap.Phone,
+		PushName:    snap.PushName,
+		Reason:      snap.Error,
+		QR:          snap.QR,
+		QRImage:     snap.QRImage,
+		QRExpiresAt: snap.QRExpiresAt,
+		PairCode:    snap.PairCode,
+	}, at)
+}
+
+func applyStatusData(ctx context.Context, number *models.WhatsappNumber, s *whatsapp.StatusData, at time.Time) error {
+	if number.StatusChangedAt != nil && at.Before(*number.StatusChangedAt) {
+		return nil
+	}
+
+	status := string(s.Status)
+	values := db.Values{
+		"status":            status,
+		"status_changed_at": at,
+		"last_seen_at":      date.Now(ctx).UTC(),
+	}
+	if s.JID != "" {
+		values["jid"] = s.JID
+	}
+	if s.Phone != "" {
+		values["phone"] = s.Phone
+	}
+	if s.PushName != "" {
+		values["display_name"] = limit(s.PushName, 255)
+	}
+	if status == models.NumberPairing {
+		values["qr"] = nullable(s.QR)
+		qrImg := s.QRImage
+		if qrImg == "" && s.QR != "" {
+			qrImg = whatsapp.QRImage(s.QR)
+		}
+		values["qr_image"] = nullable(qrImg)
+		values["qr_expires_at"] = s.QRExpiresAt
+		values["pair_code"] = nullable(s.PairCode)
+	} else {
+		values["qr"] = nil
+		values["qr_image"] = nil
+		values["qr_expires_at"] = nil
+		values["pair_code"] = nil
+	}
+	if status == models.NumberConnected {
+		values["error"] = nil
+	} else if s.Reason != "" {
+		values["error"] = limit(s.Reason, 255)
+	}
+	if status == models.NumberLoggedOut {
+		values["jid"] = nil
+	}
+
+	return model.Update(ctx, number, values)
+}
+
+func storeMessage(ctx context.Context, number *models.WhatsappNumber, m whatsapp.MessageData, live bool, at time.Time) error {
 	if m.ID == "" || m.Chat == "" {
 		return nil
 	}
 
 	switch m.Kind {
-	case wasla.KindReaction, wasla.KindEdit, wasla.KindRevoke:
+	case whatsapp.KindReaction, whatsapp.KindEdit, whatsapp.KindRevoke:
 		return changeMessage(ctx, number, m, changeTime(m, at))
 	}
 
@@ -395,7 +555,7 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	}
 
 	raw, _ := json.Marshal(m)
-	kind := cmp.Or(m.Kind, wasla.KindText)
+	kind := cmp.Or(m.Kind, whatsapp.KindText)
 	message := db.Values{
 		"whatsapp_number_id": number.ID,
 		"whatsapp_chat_id":   chat.ID,
@@ -422,7 +582,7 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	if m.Quoted != nil && m.Quoted.ID != "" {
 		message["quoted_message_id"] = m.Quoted.ID
 		message["quoted_sender"] = nullable(m.Quoted.Sender)
-		message["quoted_preview"] = nullable(preview(m.Quoted.Text, cmp.Or(m.Quoted.Kind, wasla.KindText)))
+		message["quoted_preview"] = nullable(preview(m.Quoted.Text, cmp.Or(m.Quoted.Kind, whatsapp.KindText)))
 	}
 
 	inserted, err := db.Table("whatsapp_messages").InsertOrIgnore(ctx, message)
@@ -443,12 +603,10 @@ func storeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	return touchChat(ctx, chat, stored, live)
 }
 
-// pendingChangeLifetime is how long Floki keeps a reaction, edit or delete that waits for its message.
 const pendingChangeLifetime = 7 * 24 * time.Hour
 
-// changeTime is when a reaction, edit or delete happened: the time WhatsApp gives it, or else when Wasla sent it.
-func changeTime(m wasla.Message, at time.Time) time.Time {
-	if m.Kind == wasla.KindEdit && m.EditedAt != nil {
+func changeTime(m whatsapp.MessageData, at time.Time) time.Time {
+	if m.Kind == whatsapp.KindEdit && m.EditedAt != nil {
 		return m.EditedAt.UTC()
 	}
 	if !m.Timestamp.IsZero() {
@@ -458,18 +616,16 @@ func changeTime(m wasla.Message, at time.Time) time.Time {
 	return at
 }
 
-// change is a reaction, an edit or a delete for everyone, about one message of a number.
 type change struct {
-	kind string
-	// actor is who reacted, "me" for the number itself.
+	kind       string
 	actor      string
 	body       string
 	occurredAt time.Time
 }
 
-func changeOf(m wasla.Message, at time.Time) change {
+func changeOf(m whatsapp.MessageData, at time.Time) change {
 	c := change{kind: m.Kind, body: m.Text, occurredAt: at}
-	if m.Kind == wasla.KindReaction {
+	if m.Kind == whatsapp.KindReaction {
 		c.actor = m.Sender
 		if m.FromMe || c.actor == "" {
 			c.actor = "me"
@@ -479,9 +635,7 @@ func changeOf(m wasla.Message, at time.Time) change {
 	return c
 }
 
-// changeMessage applies a reaction, an edit or a delete to the message of the number that it's about. When that
-// message hasn't arrived yet, it waits for it.
-func changeMessage(ctx context.Context, number *models.WhatsappNumber, m wasla.Message, at time.Time) error {
+func changeMessage(ctx context.Context, number *models.WhatsappNumber, m whatsapp.MessageData, at time.Time) error {
 	if m.TargetID == "" {
 		return nil
 	}
@@ -504,8 +658,6 @@ func findTarget(ctx context.Context, number *models.WhatsappNumber, messageID st
 		First(ctx)
 }
 
-// keepPendingChange keeps a change until its message arrives. For each sender's reactions, and for the edits and the
-// deletes, only the latest is kept.
 func keepPendingChange(ctx context.Context, number *models.WhatsappNumber, targetID string, c change) error {
 	now := date.Now(ctx)
 	if _, err := db.Table("whatsapp_pending_changes").WhereLt("created_at", now.Add(-pendingChangeLifetime)).Delete(ctx); err != nil {
@@ -531,7 +683,6 @@ func keepPendingChange(ctx context.Context, number *models.WhatsappNumber, targe
 	return err
 }
 
-// applyPendingChanges applies the changes that waited for a message of a number, oldest first, and forgets them.
 func applyPendingChanges(ctx context.Context, number *models.WhatsappNumber, messageID string) error {
 	if messageID == "" {
 		return nil
@@ -581,8 +732,6 @@ func applyPendingChanges(ctx context.Context, number *models.WhatsappNumber, mes
 	return err
 }
 
-// applyChanges applies reactions, edits and deletes to a message, in the order given. Each sender's reaction only
-// moves forward in time, as does the text of an edit; a deleted message stays deleted, whatever edits come.
 func applyChanges(ctx context.Context, target *models.WhatsappMessage, changes []change) error {
 	reactions := map[string]string{}
 	if target.Reactions != nil {
@@ -593,12 +742,11 @@ func applyChanges(ctx context.Context, target *models.WhatsappMessage, changes [
 		maps.Copy(times, target.ReactionTimes.V)
 	}
 	values := db.Values{}
-	// model.Update skips the values that the struct already has, so the struct only takes them once they're written.
 	body, editedAt, deletedAt := target.Body, target.EditedAt, target.DeletedAt
 
 	for _, c := range changes {
 		switch c.kind {
-		case wasla.KindReaction:
+		case whatsapp.KindReaction:
 			if last, ok := times[c.actor]; ok && c.occurredAt.Before(last) {
 				continue
 			}
@@ -610,13 +758,13 @@ func applyChanges(ctx context.Context, target *models.WhatsappMessage, changes [
 			}
 			values["reactions"] = db.NewJSON(reactions)
 			values["reaction_times"] = db.NewJSON(times)
-		case wasla.KindEdit:
+		case whatsapp.KindEdit:
 			if deletedAt != nil || (editedAt != nil && c.occurredAt.Before(*editedAt)) {
 				continue
 			}
 			body, editedAt = c.body, new(c.occurredAt)
 			values["body"], values["edited_at"] = c.body, c.occurredAt
-		case wasla.KindRevoke:
+		case whatsapp.KindRevoke:
 			if deletedAt != nil {
 				continue
 			}
@@ -636,24 +784,32 @@ func applyChanges(ctx context.Context, target *models.WhatsappMessage, changes [
 	return nil
 }
 
-// storeHistory keeps a batch of the chats and messages that WhatsApp sends after linking; none of them counts as new.
-func storeHistory(ctx context.Context, number *models.WhatsappNumber, history wasla.HistorySync, at time.Time) error {
+func storeHistory(ctx context.Context, number *models.WhatsappNumber, history whatsapp.HistoryData, at time.Time) error {
 	for _, c := range history.Conversations {
 		if c.Chat == "" {
 			continue
 		}
-		chat, err := findChat(ctx, number, c.Chat, false, c.Name)
+		chat, err := findChat(ctx, number, c.Chat, strings.HasSuffix(c.Chat, "@g.us"), c.Name)
 		if err != nil {
 			return err
 		}
-		if c.UnreadCount > 0 && chat.UnreadCount != c.UnreadCount {
-			if err := model.Update(ctx, &chat, db.Values{"unread_count": c.UnreadCount}); err != nil {
+		unread := int(c.UnreadCount)
+		if unread > 0 && chat.UnreadCount != unread {
+			if err := model.Update(ctx, &chat, db.Values{"unread_count": unread}); err != nil {
 				return err
 			}
 		}
 
+		ptrs := make([]*whatsapp.MessageData, len(c.Messages))
+		for i := range c.Messages {
+			c.Messages[i].Chat = cmp.Or(c.Messages[i].Chat, c.Chat)
+			ptrs[i] = &c.Messages[i]
+		}
+		if err := RememberInboundMedia(ctx, number.SessionID, c.Chat, ptrs); err != nil {
+			return err
+		}
+
 		for _, m := range c.Messages {
-			m.Chat = cmp.Or(m.Chat, c.Chat)
 			if err := storeMessage(ctx, number, m, false, at); err != nil {
 				return err
 			}
@@ -663,9 +819,8 @@ func storeHistory(ctx context.Context, number *models.WhatsappNumber, history wa
 	return nil
 }
 
-func storeReceipt(ctx context.Context, number *models.WhatsappNumber, receipt wasla.Receipt) error {
-	// The owner read the chat on the phone or another device.
-	if receipt.Status == wasla.ReceiptReadSelf {
+func storeReceipt(ctx context.Context, number *models.WhatsappNumber, receipt whatsapp.ReceiptData) error {
+	if receipt.Status == "read_self" {
 		if receipt.Chat == "" {
 			return nil
 		}
@@ -681,7 +836,7 @@ func storeReceipt(ctx context.Context, number *models.WhatsappNumber, receipt wa
 		return nil
 	}
 	status := receipt.Status
-	if status == wasla.ReceiptPlayed {
+	if status == "played" {
 		status = models.MessageRead
 	}
 
@@ -706,64 +861,14 @@ func storeReceipt(ctx context.Context, number *models.WhatsappNumber, receipt wa
 	return nil
 }
 
-// storeSent keeps what came of a message that Floki asked Wasla to send, found by Floki's reference or Wasla's ID.
-func storeSent(ctx context.Context, number *models.WhatsappNumber, sent wasla.Sent) error {
-	if sent.Reference == "" && sent.ID == "" {
-		return nil
-	}
-
-	query := model.Query[models.WhatsappMessage]().WhereEq("whatsapp_number_id", number.ID)
-	if sent.Reference != "" {
-		query = query.WhereEq("ref", sent.Reference)
-	} else {
-		query = query.WhereEq("wasla_id", sent.ID)
-	}
-	message, err := query.First(ctx)
-	if db.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-
-	values := db.Values{}
-	if sent.ID != "" && message.WaslaID == nil {
-		values["wasla_id"] = sent.ID
-	}
-	if sent.WAMessageID != "" && message.MessageID == nil {
-		values["message_id"] = sent.WAMessageID
-	}
-	if status := sentStatus(sent.Status); message.IsAhead(status) {
-		values["status"] = status
-		if status == models.MessageFailed {
-			values["error"] = nullable(limit(cmp.Or(sent.Error, "WhatsApp didn't take the message."), 255))
-			values["failure_reason"] = nullable(sent.Reason)
-		}
-	}
-	if message.Media != nil && sent.Media != nil {
-		values["media"] = db.NewJSON(mergeSentMedia(message.Media.V, sent))
-	}
-	if len(values) > 0 {
-		if err := model.Update(ctx, &message, values); err != nil {
-			return err
-		}
-	}
-	// Reactions, edits or deletes may have waited for WhatsApp's ID of the message.
-	return applyPendingChanges(ctx, number, cmp.Or(sent.WAMessageID, deref(message.MessageID)))
-}
-
-func deref(text *string) string {
-	if text == nil {
-		return ""
-	}
-
-	return *text
-}
-
 func findChat(ctx context.Context, number *models.WhatsappNumber, jid string, isGroup bool, name string) (models.WhatsappChat, error) {
+	values := db.Values{"is_group": isGroup || strings.HasSuffix(jid, "@g.us")}
+	if name != "" {
+		values["name"] = limit(name, 255)
+	}
 	chat, _, err := model.FirstOrCreate[models.WhatsappChat](ctx,
 		db.Values{"whatsapp_number_id": number.ID, "chat_jid": jid},
-		db.Values{"is_group": isGroup || strings.HasSuffix(jid, "@g.us"), "name": nullable(limit(name, 255))},
+		values,
 	)
 	if err != nil {
 		return chat, err
@@ -775,7 +880,6 @@ func findChat(ctx context.Context, number *models.WhatsappNumber, jid string, is
 	return chat, err
 }
 
-// touchChat shows a message as the last one of its chat, when nothing later came before it.
 func touchChat(ctx context.Context, chat models.WhatsappChat, message models.WhatsappMessage, live bool) error {
 	values := db.Values{}
 	if chat.LastMessageAt == nil || !message.SentAt.Before(*chat.LastMessageAt) {
@@ -794,8 +898,7 @@ func touchChat(ctx context.Context, chat models.WhatsappChat, message models.Wha
 	return model.Update(ctx, &chat, values)
 }
 
-// chatName is the name of a chat that a message tells: the person's who wrote it, outside groups.
-func chatName(m wasla.Message) string {
+func chatName(m whatsapp.MessageData) string {
 	if !m.IsGroup && !m.FromMe {
 		return m.PushName
 	}
@@ -803,10 +906,9 @@ func chatName(m wasla.Message) string {
 	return ""
 }
 
-// mediaLabels describe what Floki only knows the kind of, as Wasla doesn't download media.
 var mediaLabels = map[string]string{
-	wasla.KindImage: "📷 Photo", wasla.KindVideo: "🎥 Video", wasla.KindAudio: "🎤 Audio", wasla.KindDocument: "📄 Document",
-	wasla.KindSticker: "Sticker", wasla.KindLocation: "📍 Location", wasla.KindContact: "👤 Contact",
+	whatsapp.KindImage: "📷 Photo", whatsapp.KindVideo: "🎥 Video", whatsapp.KindAudio: "🎤 Audio", whatsapp.KindDocument: "📄 Document",
+	whatsapp.KindSticker: "Sticker", whatsapp.KindLocation: "📍 Location", whatsapp.KindContact: "👤 Contact",
 }
 
 func preview(body, kind string) string {
@@ -837,6 +939,14 @@ func nullable(text string) any {
 	return text
 }
 
+func nullableString(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
+}
+
 func timestamp(ctx context.Context, at time.Time) time.Time {
 	if at.IsZero() {
 		return date.Now(ctx)
@@ -844,3 +954,14 @@ func timestamp(ctx context.Context, at time.Time) time.Time {
 
 	return at.UTC()
 }
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+
+	return *s
+}
+
+// Keep fmt imported if needed for future errors.
+var _ = fmt.Sprintf

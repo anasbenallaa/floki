@@ -1,64 +1,67 @@
 package feature_test
 
 import (
-	"net/http"
-	"strings"
+	"errors"
 	"testing"
 
-	"go.laravel.com/httpclienttest"
-	"go.laravel.com/laraveltest"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/database/factories"
-	"app/tests"
-	"app/wasla"
+	"app/models"
+	"app/whatsapp"
 )
 
-func TestWaslaPostsWebhooksToFlokisContainerNameWhateverAppURLIs(t *testing.T) {
-	// In production the host check trusts APP_URL's host only, and Wasla posts to http://<container>:8000/webhooks/wasla...
-	client := tests.New(t, laraveltest.Env(map[string]string{
-		"WASLA_URL": waslaURL, "WASLA_SECRET": waslaSecret, "APP_ENV": "production", "APP_URL": "https://floki.example.com",
-	}))
+func TestTheDiagnosticsPageReportsEmbeddedEngineHealth(t *testing.T) {
+	client, gw := whatsappApp(t)
 	user := client.Create(factories.User)
 	_, number := linkedNumber(client, &user)
-
-	client.Get("/login").AssertStatus(http.StatusBadRequest)
-	postWebhook(t, client, incoming(number.SessionID, "WA-1", "212600000001@s.whatsapp.net", "Salam", client.Now())).AssertOK()
-	client.AssertDatabaseCount("whatsapp_messages", 1)
-}
-
-func TestTheDiagnosticsPageSaysWhatBreaksTheLinkWithWasla(t *testing.T) {
-	client := whatsappApp(t)
-	user := client.Create(factories.User)
-	_, number := linkedNumber(client, &user)
-
-	// Wasla answers, but doesn't take Floki's signature: the secrets differ, and the page names the reason.
-	httpclienttest.New(client).
-		Respond(waslaURL+"/up", httpclienttest.Status(http.StatusOK)).
-		Respond(waslaURL+"/api/v1/sessions", httpclienttest.JSON(map[string]any{
-			"message": "Invalid signature.", "reason": "signature: signature does not match",
-		}).WithStatus(http.StatusUnauthorized)).
-		PreventStrayRequests()
+	gw.setSnapshot(number.SessionID, whatsapp.Snapshot{
+		ID:     number.SessionID,
+		Status: whatsapp.StatusConnected,
+		Phone:  "212600000000",
+	})
 
 	client.ActingAs(&user).Get("/whatsapp/diagnostics").
 		AssertOK().
 		AssertInertia("whatsapp/Diagnostics").
+		AssertProp("checks.0.name", "Embedded WhatsApp engine").
+		AssertProp("checks.0.status", "ok").
+		AssertProp("checks.1.name", "Linked numbers").
 		AssertProp("checks.1.status", "ok").
-		AssertProp("checks.2.name", "Wasla accepts Floki's signature").
-		AssertProp("checks.2.status", "failed").
-		AssertProp("checks.2.detail", "Wasla answered 401: Invalid signature. (signature: signature does not match).").
-		AssertProp("checks.2.fix", "WASLA_SECRET isn't the same in Floki and in Wasla (or has stray spaces or quotes)").
-		AssertProp("numbers.0.session_id", number.SessionID)
+		AssertProp("checks.2.name", "Outbound queue").
+		AssertProp("checks.2.status", "ok").
+		AssertProp("numbers.0.session_id", number.SessionID).
+		AssertProp("numbers.0.engine_status", "connected")
 }
 
-func TestRefusedWebhooksAreRememberedWithTheirReason(t *testing.T) {
-	client := whatsappApp(t)
-	body := []byte(`{}`)
+func TestTheDiagnosticsPageReportsRestoreErrorsAndFailedSends(t *testing.T) {
+	client, gw := whatsappApp(t)
+	gw.restoreErr = errors.New("postgres unavailable")
+	user := client.Create(factories.User)
+	_, number := linkedNumber(client, &user)
 
-	withHeaders(client, wasla.Headers("another-secret", client.Now(), http.MethodPost, "/webhooks/wasla", body)).
-		PostBody("/webhooks/wasla", "application/json", body).AssertUnauthorized()
-
-	rejected, count := wasla.LastRejection()
-	if rejected == nil || count == 0 || !strings.Contains(rejected.Reason, "does not match") {
-		t.Fatalf("the refused webhook wasn't kept with its reason: %+v (%d)", rejected, count)
+	chat := models.WhatsappChat{WhatsappNumberID: number.ID, ChatJID: "212600000001@s.whatsapp.net"}
+	if err := model.Create(client.Context(), &chat); err != nil {
+		t.Fatal(err)
 	}
+	if err := model.Create(client.Context(), &models.WhatsappMessage{
+		WhatsappNumberID: number.ID,
+		WhatsappChatID:   chat.ID,
+		Direction:        models.MessageOut,
+		Body:             "Failed text",
+		Kind:             whatsapp.KindText,
+		SentAt:           client.Now(),
+		Status:           models.MessageFailed,
+		Error:            new("recipient invalid"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Table("whatsapp_numbers")
+
+	client.ActingAs(&user).Get("/whatsapp/diagnostics").
+		AssertOK().
+		AssertInertia("whatsapp/Diagnostics").
+		AssertProp("checks.0.status", "failed").
+		AssertProp("checks.2.status", "warning")
 }

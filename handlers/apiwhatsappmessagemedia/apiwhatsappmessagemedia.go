@@ -1,11 +1,11 @@
-// Package apiwhatsappmessagemedia gives the systems of a client the file of a message that came into one of its numbers,
-// which Floki doesn't keep: it streams from Wasla, which fetches it from WhatsApp as it goes.
+// Package apiwhatsappmessagemedia downloads and streams the decrypted file of a received WhatsApp message on demand.
 package apiwhatsappmessagemedia
 
 import (
 	"database/sql"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 
@@ -16,7 +16,7 @@ import (
 	"app/actions"
 	"app/handlers/apiwhatsappmessages"
 	"app/models"
-	"app/services"
+	"app/whatsapp"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -30,43 +30,33 @@ func Show(r *web.Request) *web.Response {
 	case errors.Is(err, errAmbiguous):
 		return refuse(http.StatusConflict, "ambiguous_message", "This message ID is in more than one of the client's numbers: add ?number=<session ID or phone>.")
 	case db.IsNotFound(err):
-		return refuse(http.StatusNotFound, "message_not_found", "This API key's client has no such message.")
+		return refuse(http.StatusNotFound, "message_not_found", "This client has no such message.")
 	case err != nil:
 		return web.Fail(err)
-	}
-	if !message.IsDownloadable() {
-		return refuse(http.StatusNotFound, "media_not_found", unavailable(message))
+	case !message.IsDownloadable():
+		return refuse(http.StatusNotFound, whatsapp.CodeMediaNotFound, unavailable(message))
+	case !number.IsLinked():
+		return refuse(http.StatusConflict, whatsapp.CodeNotLinked, "This number isn't linked to WhatsApp. Scan its QR code again.")
 	}
 
-	file, err := services.From(r).Wasla.DownloadMedia(r, number.SessionID, *message.MessageID)
+	data, contentType, fileName, err := actions.DownloadInboundMedia(r, &number, message)
 	switch {
-	case actions.IsWaslaError(err):
+	case actions.IsWhatsAppError(err):
 		status, code, text := actions.Classify(err)
-
 		return refuse(status, code, text)
 	case err != nil:
 		return web.Fail(err)
 	}
 
-	name := file.FileName
-	if name == "" && message.Media != nil {
-		name = message.Media.V.FileName
-	}
-	if name == "" {
-		name = *message.MessageID
-	}
-
-	response := web.StreamDownload(name, func(w io.Writer) error {
-		defer file.Close()
-		_, err := io.Copy(w, file.Body)
-
+	response := web.Stream(func(w io.Writer) error {
+		_, err := w.Write(data)
 		return err
-	}).WithHeader("X-Content-Type-Options", "nosniff")
-	if file.ContentType != "" {
-		response = response.WithHeader("Content-Type", file.ContentType)
-	}
-	if file.ContentLength >= 0 {
-		response = response.WithHeader("Content-Length", strconv.FormatInt(file.ContentLength, 10))
+	}).
+		WithHeader("Content-Type", contentType).
+		WithHeader("Content-Length", strconv.Itoa(len(data))).
+		WithHeader("X-Content-Type-Options", "nosniff")
+	if fileName != "" {
+		response = response.WithHeader("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fileName}))
 	}
 
 	return response
@@ -77,15 +67,14 @@ func unavailable(message models.WhatsappMessage) string {
 	case message.Media == nil:
 		return "This message has no file."
 	case message.Direction == models.MessageOut:
-		return "Floki sent this file to Wasla and doesn't keep it, and Wasla only keeps what a number receives."
+		return "Floki only keeps download keys for files that a number receives."
 	}
 
-	return "Wasla didn't keep what it needs to download this file: it came before Wasla could, or Wasla is a version without media."
+	return "Floki has no download keys for this file (it may be older than 90 days or received before media keys were stored)."
 }
 
 var errAmbiguous = errors.New("the message is in more than one number")
 
-// find finds a message of the numbers of the key's client, by its WhatsApp ID, or else by Floki's own ID.
 func find(r *web.Request, key models.WhatsappAPIKey, id, numberName string) (models.WhatsappMessage, models.WhatsappNumber, error) {
 	numbers, err := clientNumbers(r, key, numberName)
 	if err != nil {

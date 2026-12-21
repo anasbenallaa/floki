@@ -158,17 +158,7 @@ export const mainSections: MainSection[] = [
                 label: 'WhatsApp',
                 href: '/whatsapp',
                 icon: 'chat',
-                keywords: [
-                    'wasla',
-                    'messages',
-                    'chats',
-                    'conversations',
-                    'numbers',
-                    'qr',
-                    'api keys',
-                    'clients',
-                    'send',
-                ],
+                keywords: ['messages', 'chats', 'conversations', 'numbers', 'qr', 'api keys', 'clients', 'send'],
                 children: [
                     {
                         ...numbersView,
