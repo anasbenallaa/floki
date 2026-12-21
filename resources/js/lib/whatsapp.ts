@@ -1,5 +1,6 @@
 /** The pages of WhatsApp, which the sidebar opens in a second panel. */
 export const numbersView = { label: 'Numbers', href: '/whatsapp/clients', icon: 'mobile' as const };
+export const sendView = { label: 'Send message', href: '/whatsapp/send', icon: 'send' as const };
 export const apiKeysView = { label: 'API keys', href: '/whatsapp/api-keys', icon: 'key' as const };
 
 export type NumberStatus = 'pending' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out';
