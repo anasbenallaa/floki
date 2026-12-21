@@ -3,13 +3,15 @@ package services
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/models"
 	"app/uptimekuma"
-	"app/wasla"
+	"app/whatsapp"
 )
 
 type Services struct {
@@ -23,8 +25,8 @@ type Services struct {
 	// that are in the application.
 	ConsoleSeedDir string
 	UptimeKuma     *uptimekuma.Client
-	// Wasla is the internal WhatsApp connector, which only the private network of the server reaches.
-	Wasla *wasla.Client
+	// WhatsApp is Floki's embedded whatsmeow engine, limits and outbound pacing settings.
+	WhatsApp *whatsapp.Engine
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -50,15 +52,30 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
 		),
-		Wasla: newWasla(env),
+		WhatsApp: newWhatsApp(env),
 	}
 }
 
-func newWasla(env *config.Env) *wasla.Client {
-	client := wasla.New(env.String("WASLA_URL", wasla.DefaultURL), env.String("WASLA_SECRET", ""))
-	client.Limits = wasla.LimitsFromEnv(func(name string) string { return env.String(name, "") })
+func newWhatsApp(env *config.Env) *whatsapp.Engine {
+	limits := whatsapp.LimitsFromEnv(func(name string) string { return env.String(name, "") })
+	minInterval := env.Int("WA_MIN_INTERVAL_SECONDS", models.DefaultMinIntervalSeconds)
+	if minInterval < 0 {
+		minInterval = models.DefaultMinIntervalSeconds
+	}
+	manager := whatsapp.NewManager(whatsapp.Config{
+		Limits:             limits,
+		MinIntervalSeconds: minInterval,
+		Jitter:             2 * time.Second,
+		ProxyURL:           env.String("WA_PROXY_URL", ""),
+		LogLevel:           env.String("WA_LOG_LEVEL", "WARN"),
+	})
 
-	return client
+	return &whatsapp.Engine{
+		Gateway:            manager,
+		Limits:             limits,
+		MinIntervalSeconds: minInterval,
+		Jitter:             2 * time.Second,
+	}
 }
 
 func From(ctx context.Context) *Services {

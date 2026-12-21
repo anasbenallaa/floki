@@ -13,6 +13,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -20,22 +21,19 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/wasla"
+	"app/whatsapp"
 )
 
-// Attachment is a file that Floki passes on to Wasla, which uploads it to WhatsApp. Floki keeps no copy of the file:
-// Wasla answers only once the upload is done, so a failure comes back to the sender, who still has the file.
+// Attachment is a validated file to upload to WhatsApp before queueing. Raw bytes are never stored in Postgres.
 type Attachment struct {
 	Type     string
 	Mimetype string
 	FileName string
 	PTT      bool
-	// SHA256 is the file's, as 64 hex characters. For a file that Floki doesn't have (a URL) it's the sender's, if any.
-	SHA256 string
-	Size   int64
-	// Data is the file, or URL where Wasla fetches it from: exactly one is set.
-	Data []byte
-	URL  string
+	SHA256   string
+	Size     int64
+	Data     []byte
+	URL      string
 }
 
 // AttachmentInput is what the sender of an attachment says about it. Exactly one of Base64, Bytes and URL has the file.
@@ -51,8 +49,7 @@ type AttachmentInput struct {
 	URL      string
 }
 
-// MediaProblem is an attachment that Floki refuses, with the status and code that the API answers with, which are
-// Wasla's own for the same refusals.
+// MediaProblem is an attachment that Floki refuses, with the HTTP status and error code for the API.
 type MediaProblem struct {
 	Status  int
 	Code    string
@@ -66,10 +63,10 @@ func problem(status int, code, field, message string) *MediaProblem {
 	return &MediaProblem{Status: status, Code: code, Field: field, Message: message}
 }
 
-var hexSHA256 = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+var hexSHA256 = regexp.MustCompile("^[0-9a-fA-F]{64}$")
 
-// NewAttachment checks an attachment the way Wasla will, so that a file it would refuse never crosses the network.
-func NewAttachment(limits wasla.Limits, in AttachmentInput) (*Attachment, *MediaProblem) {
+// NewAttachment validates an outbound attachment against WhatsApp's type, MIME and size rules.
+func NewAttachment(limits whatsapp.Limits, in AttachmentInput) (*Attachment, *MediaProblem) {
 	given := 0
 	for _, has := range []bool{in.Base64 != "", in.Bytes != nil, in.URL != ""} {
 		if has {
@@ -77,37 +74,37 @@ func NewAttachment(limits wasla.Limits, in AttachmentInput) (*Attachment, *Media
 		}
 	}
 
-	mimetype := wasla.Mimetype(in.Mimetype)
-	kind := cmp.Or(strings.ToLower(strings.TrimSpace(in.Type)), wasla.MediaTypeOf(mimetype))
+	mimetype := whatsapp.Mimetype(in.Mimetype)
+	kind := cmp.Or(strings.ToLower(strings.TrimSpace(in.Type)), whatsapp.MediaTypeOf(mimetype))
 	fileName := path.Base(strings.ReplaceAll(strings.TrimSpace(in.FileName), `\`, "/"))
 	if fileName == "." || fileName == "/" {
 		fileName = ""
 	}
 
 	switch {
-	case !wasla.IsMediaType(kind):
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "type", "The type must be one of image, video, audio, document, sticker.")
+	case !whatsapp.IsMediaType(kind):
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "type", "The type must be one of image, video, audio, document, sticker.")
 	case given != 1:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "media", "Send exactly one of a file, data (base64) or url.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "media", "Send exactly one of a file, data (base64) or url.")
 	case mimetype == "":
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "mimetype", "The mimetype is required, such as image/jpeg.")
-	case !wasla.IsAccepted(kind, mimetype):
-		return nil, problem(http.StatusUnsupportedMediaType, wasla.CodeUnsupportedType, "mimetype",
-			"WhatsApp doesn't accept "+mimetype+" as "+article(kind)+"; use "+wasla.AcceptedMimetypes(kind)+".")
-	case kind == wasla.MediaDocument && fileName == "":
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "file_name", "The file_name is required for a document.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "mimetype", "The mimetype is required, such as image/jpeg.")
+	case !whatsapp.IsAccepted(kind, mimetype):
+		return nil, problem(http.StatusUnsupportedMediaType, whatsapp.CodeUnsupportedType, "mimetype",
+			"WhatsApp doesn't accept "+mimetype+" as "+article(kind)+"; use "+whatsapp.AcceptedMimetypes(kind)+".")
+	case kind == whatsapp.MediaDocument && fileName == "":
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "file_name", "The file_name is required for a document.")
 	case len(fileName) > 255:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "file_name", "The file_name must not be longer than 255 characters.")
-	case in.Caption != "" && kind != wasla.MediaImage && kind != wasla.MediaVideo && kind != wasla.MediaDocument:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "caption", "Only an image, a video or a document can have a caption.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "file_name", "The file_name must not be longer than 255 characters.")
+	case in.Caption != "" && kind != whatsapp.MediaImage && kind != whatsapp.MediaVideo && kind != whatsapp.MediaDocument:
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "caption", "Only an image, a video or a document can have a caption.")
 	case len([]rune(in.Caption)) > 4096:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "caption", "The caption must not be longer than 4096 characters.")
-	case in.PTT && kind != wasla.MediaAudio:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "ptt", "Only audio can be sent as a voice note (ptt).")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "caption", "The caption must not be longer than 4096 characters.")
+	case in.PTT && kind != whatsapp.MediaAudio:
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "ptt", "Only audio can be sent as a voice note (ptt).")
 	case in.PTT && mimetype != "audio/ogg":
-		return nil, problem(http.StatusUnsupportedMediaType, wasla.CodeUnsupportedType, "ptt", "A voice note (ptt) must be Ogg audio with the Opus codec (audio/ogg).")
+		return nil, problem(http.StatusUnsupportedMediaType, whatsapp.CodeUnsupportedType, "ptt", "A voice note (ptt) must be Ogg audio with the Opus codec (audio/ogg).")
 	case in.SHA256 != "" && !hexSHA256.MatchString(in.SHA256):
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "sha256", "The sha256 must be the file's SHA-256, as 64 hex characters.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "sha256", "The sha256 must be the file's SHA-256, as 64 hex characters.")
 	}
 
 	attachment := &Attachment{
@@ -119,7 +116,7 @@ func NewAttachment(limits wasla.Limits, in AttachmentInput) (*Attachment, *Media
 	case in.URL != "":
 		address, err := url.Parse(in.URL)
 		if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" || address.User != nil || len(in.URL) > 2048 {
-			return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "url", "The url must be an http or https URL without credentials, up to 2048 characters.")
+			return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "url", "The url must be an http or https URL without credentials, up to 2048 characters.")
 		}
 		attachment.URL = in.URL
 	case in.Base64 != "":
@@ -139,13 +136,13 @@ func NewAttachment(limits wasla.Limits, in AttachmentInput) (*Attachment, *Media
 	attachment.Size = int64(len(attachment.Data))
 	switch {
 	case attachment.Size == 0:
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "media", "The file is empty.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "media", "The file is empty.")
 	case attachment.Size > limit:
 		return nil, tooLarge(kind, limit)
 	}
 	sum := sha256Hex(attachment.Data)
 	if attachment.SHA256 != "" && attachment.SHA256 != sum {
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "sha256", "The file's SHA-256 is "+sum+", not the sha256 given.")
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "sha256", "The file's SHA-256 is "+sum+", not the sha256 given.")
 	}
 	attachment.SHA256 = sum
 
@@ -153,95 +150,95 @@ func NewAttachment(limits wasla.Limits, in AttachmentInput) (*Attachment, *Media
 }
 
 func tooLarge(kind string, limit int64) *MediaProblem {
-	return problem(http.StatusRequestEntityTooLarge, wasla.CodeMediaTooLarge, "media", "The file is larger than the "+byteSize(limit)+" limit for "+article(kind)+".")
+	return problem(http.StatusRequestEntityTooLarge, whatsapp.CodeMediaTooLarge, "media", "The file is larger than the "+byteSize(limit)+" limit for "+article(kind)+".")
 }
 
 func article(kind string) string {
-	if kind == wasla.MediaImage || kind == wasla.MediaAudio {
+	if kind == whatsapp.MediaImage || kind == whatsapp.MediaAudio {
 		return "an " + kind
 	}
 
 	return "a " + kind
 }
 
-// decodeBase64 reads file data in base64, in either alphabet, with or without padding or a "data:...;base64," prefix.
 func decodeBase64(data, kind string, limit int64) ([]byte, *MediaProblem) {
 	if strings.HasPrefix(data, "data:") {
 		if i := strings.Index(data, ","); i > 0 && strings.HasSuffix(data[:i], ";base64") {
 			data = data[i+1:]
 		}
 	}
-	data = strings.TrimRight(strings.Map(func(r rune) rune {
-		if r == ' ' || r == '\n' || r == '\r' || r == '\t' {
+	data = strings.Map(func(r rune) rune {
+		if r == ' ' || r == '\t' || r == '\r' || r == '\n' {
 			return -1
 		}
-
 		return r
-	}, data), "=")
-	if int64(base64.RawStdEncoding.DecodedLen(len(data))) > limit {
-		return nil, problem(http.StatusRequestEntityTooLarge, wasla.CodeMediaTooLarge, "data", "The file is larger than the "+byteSize(limit)+" limit for "+article(kind)+".")
+	}, data)
+	if data == "" {
+		return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "data", "The data field is empty.")
+	}
+	if int64(base64.StdEncoding.DecodedLen(len(data))) > limit+3 {
+		return nil, tooLarge(kind, limit)
 	}
 
-	encoding := base64.RawStdEncoding
-	if strings.ContainsAny(data, "-_") {
-		encoding = base64.RawURLEncoding
-	}
-	decoded, err := encoding.DecodeString(data)
-	if err != nil {
-		return nil, problem(http.StatusUnprocessableEntity, wasla.CodeInvalidMedia, "data", "The data must be the file's content, base64 encoded.")
-	}
-
-	return decoded, nil
-}
-
-// record is what the message keeps about the file.
-func (a *Attachment) record() models.MessageMedia {
-	return models.MessageMedia{Mimetype: a.Mimetype, Size: a.Size, FileName: a.FileName, SHA256: a.SHA256, PTT: a.PTT}
-}
-
-// request is the attachment for Wasla, with the caption that goes with it.
-func (a *Attachment) request(caption string) *wasla.OutgoingMedia {
-	media := &wasla.OutgoingMedia{
-		Type: a.Type, Mimetype: a.Mimetype, FileName: a.FileName, Caption: caption, PTT: a.PTT, SHA256: a.SHA256, URL: a.URL,
-	}
-	if a.Data != nil {
-		media.Data = base64.StdEncoding.EncodeToString(a.Data)
-	}
-
-	return media
-}
-
-// mergeSentMedia completes what the message keeps about its file with what Wasla says it sent: the real size and
-// checksum of a file that Floki only had a URL of, and the type that Wasla settled on.
-func mergeSentMedia(kept models.MessageMedia, sent wasla.Sent) models.MessageMedia {
-	if sent.Media != nil {
-		kept.Mimetype = cmp.Or(sent.Media.Mimetype, kept.Mimetype)
-		kept.SHA256 = cmp.Or(sent.Media.SHA256, kept.SHA256)
-		kept.FileName = cmp.Or(sent.Media.FileName, kept.FileName)
-		if sent.Media.Size > 0 {
-			kept.Size = sent.Media.Size
+	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if decoded, err := encoding.DecodeString(data); err == nil {
+			return decoded, nil
 		}
 	}
-	kept.Mimetype = cmp.Or(sent.Mimetype, kept.Mimetype)
-	kept.SHA256 = cmp.Or(sent.SHA256, kept.SHA256)
-	if sent.Size > 0 {
-		kept.Size = sent.Size
-	}
 
-	return kept
+	return nil, problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "data", "The data field isn't valid base64.")
 }
 
-// mediaOf is what a message that came in says about its file.
-func mediaOf(m wasla.Media) models.MessageMedia {
+func (a *Attachment) record() models.MessageMedia {
 	return models.MessageMedia{
-		Mimetype: m.Mimetype, Size: m.Size, Seconds: m.Seconds, FileName: m.FileName, SHA256: m.SHA256, PTT: m.PTT,
-		Downloadable: m.Downloadable, DownloadPath: m.DownloadPath,
+		Mimetype: a.Mimetype, Size: a.Size, FileName: a.FileName, SHA256: a.SHA256, PTT: a.PTT,
 	}
 }
 
-// keepDownload tells a message that Floki has already that its file can be downloaded, which a Wasla that stores the
-// keys of what it receives says in each delivery of it, as in a history sync that repeats what came live before.
-func keepDownload(ctx context.Context, number *models.WhatsappNumber, m wasla.Message) error {
+// uploadAttachment prepares the file (fetching URL if needed) and uploads it to WhatsApp before the message is queued.
+func uploadAttachment(ctx context.Context, number *models.WhatsappNumber, a *Attachment, caption string) (whatsapp.OutgoingMedia, models.MessageMedia, error) {
+	engine := services.From(ctx).WhatsApp
+	limit := engine.Limits.For(a.Type)
+
+	data := a.Data
+	if a.URL != "" {
+		var err error
+		data, err = whatsapp.FetchMediaURL(ctx, a.URL, limit)
+		if err != nil {
+			return whatsapp.OutgoingMedia{}, a.record(), problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "url", err.Error())
+		}
+	}
+
+	prepared, err := whatsapp.PrepareMedia(a.Type, data, a.Mimetype, a.SHA256, a.PTT, engine.Limits)
+	if err != nil {
+		return whatsapp.OutgoingMedia{}, a.record(), problem(http.StatusUnprocessableEntity, whatsapp.CodeInvalidMedia, "media", err.Error())
+	}
+
+	uploaded, err := engine.Gateway.Upload(ctx, number.SessionID, a.Type, prepared.Data)
+	if err != nil {
+		return whatsapp.OutgoingMedia{}, a.record(), err
+	}
+
+	out := whatsapp.OutgoingMedia{
+		Type: a.Type, MimeType: prepared.MimeType, FileName: a.FileName, Caption: caption, PTT: a.PTT,
+		Width: prepared.Width, Height: prepared.Height, Animated: prepared.Animated, Thumbnail: prepared.Thumbnail,
+		Upload: uploaded,
+	}
+	record := models.MessageMedia{
+		Mimetype: prepared.MimeType, Size: int64(len(prepared.Data)), FileName: a.FileName, SHA256: prepared.SHA256, PTT: a.PTT,
+	}
+
+	return out, record, nil
+}
+
+func mediaOf(m whatsapp.Media) models.MessageMedia {
+	return models.MessageMedia{
+		Mimetype: m.MimeType, Size: int64(m.Size), Seconds: int(m.Seconds), FileName: m.FileName,
+		SHA256: m.SHA256, PTT: m.PTT, Downloadable: m.Downloadable,
+	}
+}
+
+func keepDownload(ctx context.Context, number *models.WhatsappNumber, m whatsapp.MessageData) error {
 	if m.Media == nil || !m.Media.Downloadable {
 		return nil
 	}
@@ -258,27 +255,154 @@ func keepDownload(ctx context.Context, number *models.WhatsappNumber, m wasla.Me
 	if kept.Media != nil {
 		media = kept.Media.V
 	}
-	if media.Downloadable && media.DownloadPath == m.Media.DownloadPath {
+	if media.Downloadable {
 		return nil
 	}
-	media.Downloadable, media.DownloadPath = true, m.Media.DownloadPath
+	media.Downloadable = true
 	media.SHA256 = cmp.Or(media.SHA256, m.Media.SHA256)
 
 	return model.Update(ctx, &kept, db.Values{"media": db.NewJSON(media)})
 }
 
-// Problems that a request for Wasla's help can come back with.
+// RememberInboundMedia stores WhatsApp download keys for inbound attachments in whatsapp_inbound_media and marks them downloadable.
+func RememberInboundMedia(ctx context.Context, sessionID, chat string, messages []*whatsapp.MessageData) error {
+	var rows []db.Values
+	var stored []*whatsapp.MessageData
+	now := date.Now(ctx).UTC()
+	for _, msg := range messages {
+		if msg == nil || msg.Media == nil || msg.Media.Ref == nil || msg.ID == "" {
+			continue
+		}
+		ref := msg.Media.Ref
+		messageChat := cmp.Or(msg.Chat, chat)
+		var at any
+		if !msg.Timestamp.IsZero() {
+			at = msg.Timestamp.UTC()
+		}
+		rows = append(rows, db.Values{
+			"session_id":      sessionID,
+			"message_id":      msg.ID,
+			"chat":            messageChat,
+			"type":            ref.Type,
+			"mimetype":        nullable(ref.MimeType),
+			"file_name":       nullable(msg.Media.FileName),
+			"size":            int64(ref.FileLength),
+			"direct_path":     ref.DirectPath,
+			"media_key":       base64.StdEncoding.EncodeToString(ref.MediaKey),
+			"file_sha256":     encodeKey(ref.FileSHA256),
+			"file_enc_sha256": encodeKey(ref.FileEncSHA256),
+			"message_at":      at,
+			"created_at":      now,
+			"updated_at":      now,
+		})
+		stored = append(stored, msg)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+
+	unique := map[string]int{}
+	deduped := rows[:0]
+	for _, row := range rows {
+		id := row["message_id"].(string)
+		if i, ok := unique[id]; ok {
+			deduped[i] = row
+			continue
+		}
+		unique[id] = len(deduped)
+		deduped = append(deduped, row)
+	}
+
+	if _, err := db.Table("whatsapp_inbound_media").Upsert(ctx, deduped, []string{"session_id", "message_id"}, []string{
+		"chat", "type", "mimetype", "file_name", "size", "direct_path", "media_key", "file_sha256", "file_enc_sha256",
+		"message_at", "updated_at",
+	}); err != nil {
+		return fmt.Errorf("store inbound media keys: %w", err)
+	}
+
+	for _, msg := range stored {
+		msg.Media.Downloadable = true
+	}
+
+	return nil
+}
+
+// DownloadInboundMedia fetches and decrypts a received attachment from WhatsApp using its stored keys.
+func DownloadInboundMedia(ctx context.Context, number *models.WhatsappNumber, message models.WhatsappMessage) ([]byte, string, string, error) {
+	if message.MessageID == nil || *message.MessageID == "" {
+		return nil, "", "", whatsapp.ErrMediaNotFound
+	}
+
+	row, err := model.Query[models.WhatsappInboundMedia]().
+		WhereEq("session_id", number.SessionID).
+		WhereEq("message_id", *message.MessageID).
+		First(ctx)
+	if db.IsNotFound(err) {
+		return nil, "", "", whatsapp.ErrMediaNotFound
+	}
+	if err != nil {
+		return nil, "", "", err
+	}
+
+	key, err := base64.StdEncoding.DecodeString(row.MediaKey)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("decode media key: %w", err)
+	}
+	ref := whatsapp.MediaRef{
+		Type:          row.Type,
+		MimeType:      deref(row.MimeType),
+		DirectPath:    row.DirectPath,
+		MediaKey:      key,
+		FileSHA256:    decodeKey(row.FileSHA256),
+		FileEncSHA256: decodeKey(row.FileEncSHA256),
+		FileLength:    uint64(row.Size),
+	}
+
+	data, err := services.From(ctx).WhatsApp.Gateway.Download(ctx, number.SessionID, ref)
+	if err != nil {
+		return nil, "", "", err
+	}
+
+	contentType := cmp.Or(deref(row.MimeType), "application/octet-stream")
+	fileName := deref(row.FileName)
+
+	return data, contentType, fileName, nil
+}
+
+// PruneInboundMedia deletes stored inbound media keys older than 90 days.
+func PruneInboundMedia(ctx context.Context) error {
+	_, err := db.Table("whatsapp_inbound_media").
+		WhereLt("created_at", date.Now(ctx).UTC().Add(-90*24*time.Hour)).
+		Delete(ctx)
+
+	return err
+}
+
+func encodeKey(b []byte) any {
+	if len(b) == 0 {
+		return nil
+	}
+
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+func decodeKey(s *string) []byte {
+	if s == nil {
+		return nil
+	}
+	b, _ := base64.StdEncoding.DecodeString(*s)
+
+	return b
+}
+
 var (
 	ErrUnknownChat     = errors.New("the number has no such chat")
 	ErrUnknownMessages = errors.New("some of the messages aren't in this chat")
 )
 
-// UnreadBatch is how many messages one call to Wasla marks read, which is the most it takes.
 const UnreadBatch = 100
 
-// MarkRead tells WhatsApp that the owner read messages that came into a chat: the ones given, or else every one that
-// Floki hasn't marked yet. It marks them in Floki too, and keeps the chat's unread count in line, as Wasla sends no
-// receipt for what it marks. It returns the WhatsApp IDs of the messages that it marked.
+// MarkRead tells WhatsApp that the owner read messages in a chat, per sender in groups, and updates read_at/unread_count.
 func MarkRead(ctx context.Context, number *models.WhatsappNumber, chatJID string, messageIDs []string) ([]string, error) {
 	chat, err := model.Query[models.WhatsappChat]().
 		WhereEq("whatsapp_number_id", number.ID).
@@ -318,7 +442,6 @@ func MarkRead(ctx context.Context, number *models.WhatsappNumber, chatJID string
 		}
 	}
 
-	// Wasla marks one sender's messages per call: in a person's chat they're all the person's...
 	batches := map[string][]models.WhatsappMessage{}
 	for _, message := range messages {
 		if message.ReadAt != nil {
@@ -357,7 +480,7 @@ func markBatch(ctx context.Context, number *models.WhatsappNumber, chat models.W
 		ids[i], rows[i] = *message.MessageID, message.ID
 	}
 
-	if err := services.From(ctx).Wasla.MarkRead(ctx, number.SessionID, chat.ChatJID, sender, ids); err != nil {
+	if err := services.From(ctx).WhatsApp.Gateway.MarkRead(ctx, number.SessionID, chat.ChatJID, sender, ids); err != nil {
 		return nil, err
 	}
 
@@ -371,68 +494,61 @@ func markBatch(ctx context.Context, number *models.WhatsappNumber, chat models.W
 	return ids, err
 }
 
-// IsWaslaError reports whether an error is Wasla's refusal, or Wasla not answering, as opposed to a failure of Floki.
-func IsWaslaError(err error) bool {
-	if errors.Is(err, wasla.ErrNotConfigured) {
+// IsWhatsAppError reports whether an error came from the embedded WhatsApp engine or media validation.
+func IsWhatsAppError(err error) bool {
+	if errors.Is(err, whatsapp.ErrNotFound) ||
+		errors.Is(err, whatsapp.ErrNotLinked) ||
+		errors.Is(err, whatsapp.ErrNotConnected) ||
+		errors.Is(err, whatsapp.ErrInvalidPhone) ||
+		errors.Is(err, whatsapp.ErrMediaNotFound) ||
+		errors.Is(err, whatsapp.ErrMediaExpired) ||
+		errors.Is(err, whatsapp.ErrEngineNotStarted) {
 		return true
 	}
-	if _, ok := errors.AsType[*wasla.Unreachable](err); ok {
+	if _, ok := errors.AsType[*MediaProblem](err); ok {
 		return true
 	}
-	_, ok := errors.AsType[*wasla.Error](err)
+	if _, ok := errors.AsType[*whatsapp.UploadError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*whatsapp.DownloadError](err); ok {
+		return true
+	}
+	_, ok := errors.AsType[*whatsapp.ReadError](err)
 
 	return ok
 }
 
-// Classify says how an error of Wasla is told to the caller of Floki's API: the HTTP status, a machine-readable code
-// (Wasla's own, when it has one) and a message for people.
+// Classify maps an embedded WhatsApp engine error into the API's HTTP status, machine-readable code, and user message.
 func Classify(err error) (status int, code, message string) {
-	if errors.Is(err, wasla.ErrNotConfigured) {
-		return http.StatusServiceUnavailable, "wasla_not_configured", "Floki isn't connected to Wasla: set WASLA_SECRET (and WASLA_URL)."
+	if bad, ok := errors.AsType[*MediaProblem](err); ok {
+		return bad.Status, bad.Code, bad.Message
 	}
-	if unreachable, ok := errors.AsType[*wasla.Unreachable](err); ok {
-		return http.StatusBadGateway, "wasla_unreachable", unreachable.Error()
+	switch {
+	case errors.Is(err, whatsapp.ErrNotLinked):
+		return http.StatusConflict, whatsapp.CodeNotLinked, "This number isn't linked to WhatsApp. Scan its QR code again."
+	case errors.Is(err, whatsapp.ErrNotConnected), errors.Is(err, whatsapp.ErrNotFound):
+		return http.StatusConflict, whatsapp.CodeNotConnected, "This number is linked but offline right now. Try again once it's connected."
+	case errors.Is(err, whatsapp.ErrMediaNotFound):
+		return http.StatusNotFound, whatsapp.CodeMediaNotFound, "Floki has no downloadable file for this message."
+	case errors.Is(err, whatsapp.ErrMediaExpired):
+		return http.StatusGone, whatsapp.CodeMediaExpired, "WhatsApp's servers no longer have this file."
+	case errors.Is(err, whatsapp.ErrEngineNotStarted):
+		return http.StatusServiceUnavailable, whatsapp.CodeGatewayUnavailable, "Floki's WhatsApp engine isn't up yet. Try again in a moment."
+	case errors.Is(err, whatsapp.ErrInvalidPhone):
+		return http.StatusUnprocessableEntity, "invalid_request", err.Error()
 	}
-	declined, ok := errors.AsType[*wasla.Error](err)
-	if !ok {
-		return http.StatusBadGateway, "wasla_error", "Wasla isn't answering."
+	if up, ok := errors.AsType[*whatsapp.UploadError](err); ok {
+		return http.StatusBadGateway, whatsapp.CodeUploadFailed, up.Error()
 	}
-
-	switch declined.Code {
-	case wasla.CodeNotLinked:
-		return http.StatusConflict, declined.Code, "This number isn't linked to WhatsApp. Scan its QR code again."
-	case wasla.CodeNotConnected:
-		return http.StatusConflict, declined.Code, "This number is linked but offline right now. Try again once it's connected."
-	case wasla.CodeMediaTooLarge:
-		return http.StatusRequestEntityTooLarge, declined.Code, declined.Message
-	case wasla.CodeUnsupportedType:
-		return http.StatusUnsupportedMediaType, declined.Code, declined.Message
-	case wasla.CodeInvalidMedia:
-		return http.StatusUnprocessableEntity, declined.Code, declined.Message
-	case wasla.CodeMediaNotFound:
-		return http.StatusNotFound, declined.Code, "Wasla has no downloadable file for this message."
-	case wasla.CodeMediaExpired:
-		return http.StatusGone, declined.Code, "WhatsApp's servers no longer have this file."
-	case wasla.CodeUploadFailed, wasla.CodeDownloadFailed, wasla.CodeReadFailed:
-		return http.StatusBadGateway, declined.Code, declined.Message
-	case wasla.CodeGatewayUnavailable:
-		return http.StatusServiceUnavailable, declined.Code, "Wasla's WhatsApp gateway isn't up yet. Try again in a moment."
+	if dl, ok := errors.AsType[*whatsapp.DownloadError](err); ok {
+		return http.StatusBadGateway, whatsapp.CodeDownloadFailed, dl.Error()
+	}
+	if rd, ok := errors.AsType[*whatsapp.ReadError](err); ok {
+		return http.StatusBadGateway, whatsapp.CodeReadFailed, rd.Error()
 	}
 
-	switch declined.Status {
-	case http.StatusConflict:
-		return http.StatusConflict, wasla.CodeNotLinked, "This number isn't linked to WhatsApp. Scan its QR code again."
-	case http.StatusUnprocessableEntity:
-		return http.StatusUnprocessableEntity, "invalid_request", declined.Message
-	case http.StatusUnauthorized:
-		return http.StatusBadGateway, "wasla_unauthorized", "Wasla refused Floki's signature: WASLA_SECRET differs, or the clocks do."
-	case http.StatusNotFound:
-		return http.StatusBadGateway, "wasla_not_found", "Wasla doesn't know this number or this call: is it a Wasla that has media (its staging branch)?"
-	case http.StatusServiceUnavailable:
-		return http.StatusServiceUnavailable, wasla.CodeGatewayUnavailable, "Wasla's WhatsApp gateway isn't up yet. Try again in a moment."
-	}
-
-	return http.StatusBadGateway, "wasla_error", declined.Message
+	return http.StatusBadGateway, "whatsapp_error", err.Error()
 }
 
 func sha256Hex(data []byte) string {

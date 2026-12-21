@@ -7,15 +7,12 @@ import (
 	"unicode"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/handlers/whatsappnumbers"
-	"app/models"
-	"app/services"
 )
 
 // Pairing asks for a QR code, or for a code to type on the phone when a phone number is given.
@@ -24,7 +21,7 @@ type Pairing struct {
 }
 
 func (f *Pairing) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Phone, rule.Max(32), rule.Regex(`^[+0-9 ()\-.]*$`)))
+	return validation.For(f, rule.Field(&f.Phone, rule.Max(32), rule.Regex(`^[+0-9 ()-.]*$`)))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -58,14 +55,10 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := services.From(r).Wasla.Logout(r, number.SessionID); err != nil {
+	if err := actions.LogoutNumber(r, &number); err != nil {
 		inertia.Flash(r, "toast", whatsappnumbers.Problem(err))
 
 		return web.RedirectRoute("whatsapp-numbers.show", "number", number.ID)
-	}
-
-	if err := model.Update(r, &number, map[string]any{"status": models.NumberLoggedOut, "qr": nil, "qr_image": nil, "pair_code": nil}); err != nil {
-		return web.Fail(err)
 	}
 
 	inertia.Flash(r, "toast", "Number unlinked")

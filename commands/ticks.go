@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 
 	"app/actions"
@@ -20,5 +22,25 @@ var Ticks = []laravel.Tick{
 		Immediately: true,
 		When:        func(host laravel.Host) bool { return host.IsServer() },
 		Run:         actions.SendFilingReminders,
+	},
+	{
+		Name:        "whatsapp-outbound",
+		Every:       2 * time.Second,
+		Immediately: true,
+		When:        func(host laravel.Host) bool { return host.IsServer() },
+		Run:         actions.ProcessOutboundWhatsAppMessages,
+	},
+	{
+		Name:  "whatsapp-prune-media",
+		Every: time.Hour,
+		When:  func(host laravel.Host) bool { return host.IsServer() },
+		Run:   actions.PruneInboundMedia,
+	},
+	{
+		Name:          "whatsapp-shutdown",
+		Every:         365 * 24 * time.Hour,
+		RunOnShutdown: true,
+		When:          func(host laravel.Host) bool { return host.IsServer() },
+		Run:           actions.ShutdownWhatsAppEngine,
 	},
 }

@@ -14,22 +14,22 @@ interface Check {
 interface Line {
     name: string;
     session_id: string;
-    floki_status: NumberStatus;
-    wasla_status: string;
-    last_event_at: string | null;
+    status: NumberStatus;
+    engine_status: string;
+    last_seen_at: string | null;
 }
 
 interface Props {
     checks: Check[];
     numbers: Line[];
     ranAt: string;
-    setup: { waslaUrl: string; hostname: string; webhookUrl: string };
+    config: { minIntervalSeconds: number };
 }
 
 const tones = { ok: 'success', warning: 'warning', failed: 'critical' } as const;
 const labels = { ok: 'OK', warning: 'Check', failed: 'Failing' } as const;
 
-export default function Diagnostics({ checks, numbers, ranAt, setup }: Props) {
+export default function Diagnostics({ checks, numbers, ranAt, config }: Props) {
     const failing = checks.filter((check) => check.status === 'failed');
 
     return (
@@ -48,7 +48,7 @@ export default function Diagnostics({ checks, numbers, ranAt, setup }: Props) {
                         Start with the first one that fails: the ones after it often fail because of it.
                     </Banner>
                 ) : (
-                    <Banner tone="success">Floki and Wasla can reach each other.</Banner>
+                    <Banner tone="success">Embedded WhatsApp engine is healthy.</Banner>
                 )}
                 {checks.map((check) => (
                     <Card
@@ -74,33 +74,26 @@ export default function Diagnostics({ checks, numbers, ranAt, setup }: Props) {
                                     <code className="rounded bg-neutral-100 px-1 py-0.5 text-[12px]">
                                         {number.session_id}
                                     </code>
-                                    <NumberStatusBadge status={number.floki_status} />
+                                    <NumberStatusBadge status={number.status} />
+                                    <span className="text-neutral-500">Engine: {number.engine_status}</span>
                                     <span className="text-neutral-500">
-                                        Wasla: {number.wasla_status || 'not asked'}
-                                    </span>
-                                    <span className="text-neutral-500">
-                                        {number.last_event_at
-                                            ? `last event ${chatTime(number.last_event_at)}`
-                                            : 'no event received'}
+                                        {number.last_seen_at
+                                            ? `last seen ${chatTime(number.last_seen_at)}`
+                                            : 'never connected'}
                                     </span>
                                 </li>
                             ))}
                         </ul>
                     </Card>
                 )}
-                <Card heading="What Wasla needs from Floki">
+                <Card heading="Deployment notes">
                     <BlockStack gap="small">
                         <Text color="subdued">
-                            In Wasla: <code>FLOKI_WEBHOOK_URL</code> is where Wasla posts events, and must name a host
-                            that Wasla's container reaches on the shared Docker network. This container is{' '}
-                            <code>{setup.hostname}</code>, so <code>{setup.webhookUrl}</code> works when both are on the
-                            same network (use Floki's service name instead if Coolify gives it one).
+                            WhatsApp runs directly inside Floki with Postgres device storage and outbound pacing every{' '}
+                            {config.minIntervalSeconds}s per number. Run only one Floki replica per database so WhatsApp
+                            never kicks off duplicate connections.
                         </Text>
-                        <Text color="subdued">
-                            In Floki: <code>WASLA_URL</code> is <code>{setup.waslaUrl || 'not set'}</code>, and
-                            <code> WASLA_SECRET</code> must be the same value in both.
-                        </Text>
-                        <Text color="subdued">Checked at {new Date(ranAt).toLocaleTimeString()}.</Text>
+                        <Text color="subdued">Checked {chatTime(ranAt)}.</Text>
                     </BlockStack>
                 </Card>
             </BlockStack>

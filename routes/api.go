@@ -13,14 +13,14 @@ import (
 	"app/handlers/apiwhatsappchatreads"
 	"app/handlers/apiwhatsappmessagemedia"
 	"app/handlers/apiwhatsappmessages"
-	"app/wasla"
+	"app/whatsapp"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 
-	// A file comes in the body, as base64 JSON or multipart, and goes on to WhatsApp through Wasla before the answer.
-	limits := wasla.LimitsFromEnv(os.Getenv)
+	// A file comes in the body, as base64 JSON or multipart, and uploads to WhatsApp before the response.
+	limits := whatsapp.LimitsFromEnv(os.Getenv)
 	route.Post("/whatsapp/messages", apiwhatsappmessages.Store).
 		Limits(web.Limits{Body: limits.RequestBytes(), Uploads: limits.UploadBytes()}).
 		Timeout(6 * time.Minute).

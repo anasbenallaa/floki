@@ -16,9 +16,7 @@ import (
 )
 
 type MarkRead struct {
-	// Number is the session ID or the phone of one of the client's numbers, which a client with one number may leave out.
-	Number string `json:"number"`
-	// MessageIDs are the WhatsApp IDs of the messages to mark; without them, every message of the chat that wasn't marked.
+	Number     string   `json:"number"`
 	MessageIDs []string `json:"message_ids"`
 }
 
@@ -69,8 +67,8 @@ func Store(r *web.Request) *web.Response {
 		invalid.Add("message_ids", "Some of the messages aren't messages of this chat that came in.")
 
 		return web.InvalidErrors(invalid)
-	case actions.IsWaslaError(err):
-		return waslaFailed(err, marked)
+	case actions.IsWhatsAppError(err):
+		return engineFailed(err, marked)
 	case err != nil:
 		return web.Fail(err)
 	}
@@ -78,8 +76,7 @@ func Store(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": map[string]any{"number": number.SessionID, "chat": chat, "marked": len(marked), "message_ids": marked}})
 }
 
-// waslaFailed answers a refusal of Wasla, with the messages that it marked before it.
-func waslaFailed(err error, marked []string) *web.Response {
+func engineFailed(err error, marked []string) *web.Response {
 	status, code, message := actions.Classify(err)
 	if marked == nil {
 		marked = []string{}

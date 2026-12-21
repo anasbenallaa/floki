@@ -10,8 +10,6 @@ import { chatTime, type WhatsappClient, type WhatsappNumber } from '@/lib/whatsa
 
 interface Props {
     clients: WhatsappClient[];
-    /** Whether Floki knows where Wasla is, and the secret that both share. */
-    isConnected: boolean;
 }
 
 type Editing =
@@ -19,7 +17,7 @@ type Editing =
     | { kind: 'rename'; client: WhatsappClient }
     | { kind: 'new-number'; client: WhatsappClient };
 
-export default function Clients({ clients, isConnected }: Props) {
+export default function Clients({ clients }: Props) {
     const [editing, setEditing] = useState<Editing>();
     const close = () => setEditing(undefined);
     const confirm = useConfirm();
@@ -46,15 +44,9 @@ export default function Clients({ clients, isConnected }: Props) {
             }}
         >
             <BlockStack gap="base">
-                {!isConnected && (
-                    <Banner tone="warning" heading="Floki isn't connected to Wasla yet">
-                        Set WASLA_SECRET to the secret that Wasla has too, and WASLA_URL to Wasla's address on the
-                        server's network if it isn't http://wasla:8000.
-                    </Banner>
-                )}
                 <Banner tone="info">
                     WhatsApp only sends the past chats of a number when it's linked. Numbers that were linked before, in
-                    Wasla or elsewhere, have to scan the QR code again to bring their chats here. If nothing arrives or
+                    elsewhere have to scan the QR code here once to link directly to Floki. If nothing arrives or
                     nothing sends,{' '}
                     <a className="underline" href="/whatsapp/diagnostics">
                         run the diagnostics

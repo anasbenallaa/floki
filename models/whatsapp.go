@@ -1,10 +1,14 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"go.laravel.com/db"
 )
+
+// DefaultMinIntervalSeconds is the default spacing between outbound messages on a single WhatsApp number.
+const DefaultMinIntervalSeconds = 15
 
 // WhatsappClient is a system of the user, like a shop, that sends WhatsApp messages through Floki with its own API
 // keys, from its own numbers.
@@ -20,7 +24,7 @@ type WhatsappClient struct {
 	APIKeys []WhatsappAPIKey `json:"-" model:"has_many,foreign_key=whatsapp_client_id"`
 }
 
-// Statuses of a number: Wasla's statuses of its session, with Wasla's "qr" as pairing and "new" as pending.
+// Statuses of a WhatsApp number.
 const (
 	NumberPending      = "pending"
 	NumberPairing      = "pairing"
@@ -30,7 +34,7 @@ const (
 	NumberLoggedOut    = "logged_out"
 )
 
-// WhatsappNumber is a WhatsApp number of a client, linked as one session of Wasla.
+// WhatsappNumber is a WhatsApp number of a client, linked directly through Floki's embedded whatsmeow engine.
 type WhatsappNumber struct {
 	ID               int64   `json:"id"`
 	UserID           int64   `json:"-"`
@@ -46,12 +50,14 @@ type WhatsappNumber struct {
 	QRImage     *string    `json:"-" db:"qr_image"`
 	QRExpiresAt *time.Time `json:"-" db:"qr_expires_at"`
 	// PairCode is the code to type on the phone instead of scanning, while pairing by phone number.
-	PairCode        *string    `json:"-"`
-	StatusChangedAt *time.Time `json:"-"`
-	Error           *string    `json:"error"`
-	LastSeenAt      *time.Time `json:"last_seen_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	PairCode           *string    `json:"-"`
+	StatusChangedAt    *time.Time `json:"-"`
+	Error              *string    `json:"error"`
+	LastSeenAt         *time.Time `json:"last_seen_at"`
+	MinIntervalSeconds *int       `json:"-"`
+	NextSendAt         *time.Time `json:"-"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 
 	User           *User           `json:"-" model:"belongs_to"`
 	WhatsappClient *WhatsappClient `json:"-" model:"belongs_to"`
@@ -60,6 +66,18 @@ type WhatsappNumber struct {
 
 func (n WhatsappNumber) IsLinked() bool {
 	return n.Status == NumberConnected || n.Status == NumberConnecting || n.Status == NumberDisconnected
+}
+
+// MinInterval returns the per-number pacing interval (default 15s).
+func (n WhatsappNumber) MinInterval(fallbackSeconds int) time.Duration {
+	if n.MinIntervalSeconds != nil && *n.MinIntervalSeconds >= 0 {
+		return time.Duration(*n.MinIntervalSeconds) * time.Second
+	}
+	if fallbackSeconds >= 0 {
+		return time.Duration(fallbackSeconds) * time.Second
+	}
+
+	return DefaultMinIntervalSeconds * time.Second
 }
 
 // WhatsappChat is a conversation of a number, with one person or a group.
@@ -79,8 +97,7 @@ type WhatsappChat struct {
 	Messages       []WhatsappMessage `json:"-" model:"has_many,foreign_key=whatsapp_chat_id"`
 }
 
-// Directions and statuses of a message. A message that Floki sends is pending until Wasla takes it, and a message
-// that someone wrote to the number is received.
+// Directions and statuses of a message.
 const (
 	MessageIn  = "in"
 	MessageOut = "out"
@@ -124,10 +141,13 @@ type WhatsappMessage struct {
 	Body             string                 `json:"body"`
 	Kind             string                 `json:"kind"`
 	Media            *db.JSON[MessageMedia] `json:"media"`
+	OutgoingMedia    *json.RawMessage       `json:"-"`
+	ScheduledAt      *time.Time             `json:"-"`
+	Attempts         *int                   `json:"-"`
 	SentAt           time.Time              `json:"sent_at"`
 	Status           string                 `json:"status"`
 	Error            *string                `json:"error"`
-	// FailureReason is Wasla's reason for a message that failed (session_logged_out, invalid_recipient...).
+	// FailureReason is the machine-readable reason for a message that failed (session_logged_out, invalid_recipient...).
 	FailureReason   *string `json:"failure_reason"`
 	QuotedMessageID *string `json:"quoted_message_id"`
 	QuotedSender    *string `json:"-"`
@@ -148,8 +168,7 @@ type WhatsappMessage struct {
 	WhatsappChat   *WhatsappChat   `json:"-" model:"belongs_to"`
 }
 
-// MessageMedia describes a photo, video, voice note, document or sticker of a message. Floki doesn't keep the file:
-// one that came in streams from Wasla while it's Downloadable, and one that Floki sent went to Wasla and WhatsApp.
+// MessageMedia describes a photo, video, voice note, document or sticker of a message.
 type MessageMedia struct {
 	Mimetype string `json:"mimetype,omitempty"`
 	Size     int64  `json:"size,omitempty"`
@@ -157,15 +176,37 @@ type MessageMedia struct {
 	FileName string `json:"file_name,omitempty"`
 	SHA256   string `json:"sha256,omitempty"`
 	PTT      bool   `json:"ptt,omitempty"`
-	// Downloadable says that Wasla kept what it needs to fetch the file, which DownloadPath (a path of Wasla's API)
-	// streams.
+	// Downloadable says that Floki kept the WhatsApp media keys to fetch and decrypt the file on demand.
 	Downloadable bool   `json:"downloadable,omitempty"`
 	DownloadPath string `json:"download_path,omitempty"`
 }
 
-// IsDownloadable is whether Wasla can stream the file of the message.
+// IsDownloadable is whether Floki can stream the file of the message from WhatsApp.
 func (m WhatsappMessage) IsDownloadable() bool {
 	return m.Media != nil && m.Media.V.Downloadable && m.MessageID != nil
+}
+
+// WhatsappInboundMedia holds WhatsApp's download/decryption keys for an inbound attachment (pruned after 90 days).
+type WhatsappInboundMedia struct {
+	ID            int64      `json:"id"`
+	SessionID     string     `json:"session_id"`
+	MessageID     string     `json:"message_id"`
+	Chat          string     `json:"chat"`
+	Type          string     `json:"type"`
+	MimeType      *string    `json:"mimetype" db:"mimetype"`
+	FileName      *string    `json:"file_name"`
+	Size          int64      `json:"size"`
+	DirectPath    string     `json:"-"`
+	MediaKey      string     `json:"-"`
+	FileSHA256    *string    `json:"-" db:"file_sha256"`
+	FileEncSHA256 *string    `json:"-" db:"file_enc_sha256"`
+	MessageAt     *time.Time `json:"message_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+func (WhatsappInboundMedia) TableName() string {
+	return "whatsapp_inbound_media"
 }
 
 // WhatsappAPIKey lets a system of a client send messages from the client's numbers.

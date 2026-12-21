@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/services"
 )
 
 type SaveClient struct {
@@ -32,8 +31,7 @@ func Index(r *web.Request) *web.Response {
 	head.Merge(r, head.Head{Title: "WhatsApp numbers"})
 
 	return inertia.Render("whatsapp/Clients", inertia.Props{
-		"clients":     clients,
-		"isConnected": services.From(r).Wasla.IsConfigured(),
+		"clients": clients,
 	})
 }
 
@@ -74,7 +72,7 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("whatsapp-clients.index")
 }
 
-// Destroy deletes a client once it has no numbers left, so that no number stays linked in Wasla without a page.
+// Destroy deletes a client once it has no numbers left, so that no number stays linked without a page.
 func Destroy(r *web.Request) *web.Response {
 	client, err := Find(r)
 	if err != nil {

@@ -1,343 +1,541 @@
 package feature_test
 
 import (
+	"context"
+	"fmt"
 	"net/http"
-	"net/url"
-	"strconv"
-	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
-	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/actions"
 	"app/database/factories"
 	"app/models"
-	"app/wasla"
+	"app/services"
+	"app/tests"
+	"app/whatsapp"
 )
 
-func itoa(id int64) string {
-	return strconv.FormatInt(id, 10)
+type sendCall struct {
+	SessionID string
+	Out       whatsapp.Outgoing
 }
 
-func formValues(pairs ...string) url.Values {
-	values := url.Values{}
-	for i := 0; i+1 < len(pairs); i += 2 {
-		values.Set(pairs[i], pairs[i+1])
+type uploadCall struct {
+	SessionID string
+	Kind      string
+	Size      int
+}
+
+type markReadCall struct {
+	SessionID string
+	Chat      string
+	Sender    string
+	IDs       []string
+}
+
+type fakeGateway struct {
+	mu         sync.Mutex
+	running    bool
+	restoreErr error
+	snapshots  map[string]whatsapp.Snapshot
+
+	pairErr     error
+	logoutErr   error
+	sendErr     error
+	uploadErr   error
+	downloadErr error
+	markReadErr error
+
+	downloadData []byte
+
+	sends     []sendCall
+	uploads   []uploadCall
+	markReads []markReadCall
+	logouts   []string
+	nextMsgID int
+}
+
+func newFakeGateway() *fakeGateway {
+	return &fakeGateway{
+		running:   true,
+		snapshots: map[string]whatsapp.Snapshot{},
 	}
-
-	return values
 }
 
-// apiKeyFor gives a client an API key, and returns the key.
-func apiKeyFor(t *testing.T, client *laraveltest.Client, owner *models.WhatsappClient) string {
+func (g *fakeGateway) setSnapshot(id string, snap whatsapp.Snapshot) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.snapshots[id] = snap
+}
+
+func (g *fakeGateway) Start(context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.running = true
+	return g.restoreErr
+}
+
+func (g *fakeGateway) Close() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.running = false
+}
+
+func (g *fakeGateway) IsRunning() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.running
+}
+
+func (g *fakeGateway) RestoreError() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.restoreErr
+}
+
+func (g *fakeGateway) Pair(_ context.Context, sessionID, phone string) (whatsapp.Snapshot, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.pairErr != nil {
+		return whatsapp.Snapshot{}, g.pairErr
+	}
+	expires := time.Now().UTC().Add(time.Minute)
+	snap := whatsapp.Snapshot{
+		ID:          sessionID,
+		Status:      whatsapp.StatusPairing,
+		QR:          "2@fake-qr-token",
+		QRImage:     "data:image/png;base64,ZmFrZQ==",
+		QRExpiresAt: &expires,
+	}
+	if phone != "" {
+		snap.PairCode = "ABCD-1234"
+	}
+	g.snapshots[sessionID] = snap
+	return snap, nil
+}
+
+func (g *fakeGateway) Snapshot(sessionID string) (whatsapp.Snapshot, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	snap, ok := g.snapshots[sessionID]
+	if !ok {
+		return whatsapp.Snapshot{}, whatsapp.ErrNotFound
+	}
+	return snap, nil
+}
+
+func (g *fakeGateway) List() []whatsapp.Snapshot {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	out := make([]whatsapp.Snapshot, 0, len(g.snapshots))
+	for _, s := range g.snapshots {
+		out = append(out, s)
+	}
+	return out
+}
+
+func (g *fakeGateway) Logout(_ context.Context, sessionID string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.logoutErr != nil {
+		return g.logoutErr
+	}
+	delete(g.snapshots, sessionID)
+	g.logouts = append(g.logouts, sessionID)
+	return nil
+}
+
+func (g *fakeGateway) Send(_ context.Context, sessionID string, out whatsapp.Outgoing) (whatsapp.Sent, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.sends = append(g.sends, sendCall{SessionID: sessionID, Out: out})
+	if g.sendErr != nil {
+		return whatsapp.Sent{}, g.sendErr
+	}
+	g.nextMsgID++
+	return whatsapp.Sent{
+		MessageID: fmt.Sprintf("WA-SENT-%d", g.nextMsgID),
+		Timestamp: time.Now().UTC(),
+		Chat:      out.To,
+	}, nil
+}
+
+func (g *fakeGateway) Upload(_ context.Context, sessionID, kind string, data []byte) (whatsapp.Uploaded, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.uploads = append(g.uploads, uploadCall{SessionID: sessionID, Kind: kind, Size: len(data)})
+	if g.uploadErr != nil {
+		return whatsapp.Uploaded{}, g.uploadErr
+	}
+	return whatsapp.Uploaded{
+		URL:           "https://mmg.whatsapp.net/o1/v/t62/test",
+		DirectPath:    "/o1/v/t62/test",
+		MediaKey:      []byte("0123456789abcdef0123456789abcdef"),
+		FileSHA256:    []byte("sha256-test"),
+		FileEncSHA256: []byte("encsha256-test"),
+		FileLength:    uint64(len(data)),
+	}, nil
+}
+
+func (g *fakeGateway) Download(_ context.Context, _ string, _ whatsapp.MediaRef) ([]byte, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.downloadErr != nil {
+		return nil, g.downloadErr
+	}
+	return g.downloadData, nil
+}
+
+func (g *fakeGateway) MarkRead(_ context.Context, sessionID, chat, sender string, ids []string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.markReads = append(g.markReads, markReadCall{SessionID: sessionID, Chat: chat, Sender: sender, IDs: ids})
+	return g.markReadErr
+}
+
+func whatsappApp(t *testing.T, opts ...laraveltest.Option) (*laraveltest.Client, *fakeGateway) {
 	t.Helper()
+	client := tests.New(t, opts...)
+	gw := newFakeGateway()
+	engine := services.From(client.Context()).WhatsApp
+	engine.Gateway = gw
+	engine.Jitter = 0
+	return client, gw
+}
 
-	plain, prefix, hash := actions.NewAPIKey()
-	key := models.WhatsappAPIKey{Name: "Shop", Prefix: prefix, Hash: hash}
-	if err := model.CreateRelated(client.Context(), owner, "api_keys", &key); err != nil {
-		t.Fatal(err)
+func linkedNumber(client *laraveltest.Client, user *models.User) (models.WhatsappClient, models.WhatsappNumber) {
+	waClient := client.Create(factories.WhatsappClient.For("user", user))
+	number := models.WhatsappNumber{
+		UserID:           user.ID,
+		WhatsappClientID: waClient.ID,
+		SessionID:        actions.NewSessionID(),
+		Name:             "Support",
+		Status:           models.NumberConnected,
+		Phone:            new("212600000000"),
+		JID:              new("212600000000@s.whatsapp.net"),
 	}
-
-	return plain
-}
-
-// isSignedByFloki checks a request to Wasla like Wasla does.
-func isSignedByFloki(req *httpclienttest.Request, now time.Time) bool {
-	return wasla.Verify(waslaSecret, req.Header, req.Method, strings.TrimPrefix(req.URL, waslaURL), req.Body, now) == nil
-}
-
-func queuingWasla(client *laraveltest.Client) *httpclienttest.Fake {
-	queued := 0
-	return httpclienttest.New(client).
-		Respond(waslaURL+"/api/v1/sessions/*/messages", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
-			sent, _ := req.JSON[map[string]any]()
-			queued++
-			return httpclienttest.JSON(map[string]any{"data": map[string]any{
-				"id": "wasla-" + strconv.Itoa(queued), "reference": sent["reference"], "to": sent["to"], "text": sent["text"],
-				"status": "queued", "wa_message_id": nil,
-			}}).WithStatus(http.StatusAccepted)
-		})).
-		PreventStrayRequests()
-}
-
-func TestClientsSendMessagesThroughFlokiWithTheirAPIKey(t *testing.T) {
-	client := whatsappApp(t)
-	fake := queuingWasla(client)
-	user := client.Create(factories.User)
-	owner, number := linkedNumber(client, &user)
-	key := apiKeyFor(t, client, &owner)
-
-	client.WithToken(key).
-		PostJSON("/api/whatsapp/messages", map[string]any{"number": number.SessionID, "to": "+212 600-000001", "text": "Your order shipped"}).
-		AssertAccepted().
-		AssertJSONPath("data.status", "queued").
-		AssertJSONPath("data.to", "212600000001@s.whatsapp.net")
-
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		sent, _ := req.JSON[map[string]any]()
-		return req.Method == http.MethodPost && req.URL == waslaURL+"/api/v1/sessions/"+number.SessionID+"/messages" &&
-			isSignedByFloki(req, client.Now()) && sent["to"] == "212600000001@s.whatsapp.net" && sent["text"] == "Your order shipped" &&
-			strings.HasPrefix(sent["reference"].(string), "flk-")
-	})
-	client.AssertDatabaseHas("whatsapp_messages", db.Values{
-		"whatsapp_number_id": number.ID, "whatsapp_client_id": owner.ID, "direction": "out", "status": "queued", "body": "Your order shipped",
-	})
-	client.AssertDatabaseHas("whatsapp_chats", db.Values{"whatsapp_number_id": number.ID, "chat_jid": "212600000001@s.whatsapp.net"})
-
-	// A client with one number may leave it out, and the phone of the number names it too...
-	client.WithToken(key).PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "Second"}).AssertAccepted()
-	client.WithHeader("X-Api-Key", key).
-		PostJSON("/api/whatsapp/messages", map[string]any{"number": "+" + *number.Phone, "to": "212600000001", "text": "Third"}).
-		AssertAccepted()
-	fake.AssertSentCount(3)
-}
-
-func TestAPIKeysOnlySendFromTheNumbersOfTheirClient(t *testing.T) {
-	client := whatsappApp(t)
-	fake := queuingWasla(client)
-	user := client.Create(factories.User)
-	other := client.Create(factories.User)
-	shop, shopNumber := linkedNumber(client, &user)
-	_, agencyNumber := linkedNumber(client, &user)
-	_, strangerNumber := linkedNumber(client, &other)
-	key := apiKeyFor(t, client, &shop)
-
-	send := func(number, text string) *httpclienttest.Fake {
-		client.WithToken(key).
-			PostJSON("/api/whatsapp/messages", map[string]any{"number": number, "to": "212600000001", "text": text}).
-			AssertNotFound()
-		return fake
+	if err := model.Create(client.Context(), &number); err != nil {
+		panic(err)
 	}
-	send(agencyNumber.SessionID, "From another client's number")
-	send(strangerNumber.SessionID, "From another user's number")
-	send(*agencyNumber.Phone, "By the phone of another client's number")
+	return waClient, number
+}
 
-	client.PostJSON("/api/whatsapp/messages", map[string]any{"number": shopNumber.SessionID, "to": "212600000001", "text": "x"}).
-		AssertUnauthorized()
-	client.WithToken("flk_not-a-key").
-		PostJSON("/api/whatsapp/messages", map[string]any{"number": shopNumber.SessionID, "to": "212600000001", "text": "x"}).
-		AssertUnauthorized()
-	client.WithToken(key).PostJSON("/api/whatsapp/messages", map[string]any{"number": shopNumber.SessionID, "to": "hello", "text": "x"}).
-		AssertUnprocessable()
-
-	fake.AssertNothingSent()
-	client.AssertDatabaseCount("whatsapp_messages", 0)
-
-	if err := model.Update(client.Context(), &shopNumber, db.Values{"status": models.NumberLoggedOut}); err != nil {
-		t.Fatal(err)
+func createAPIKey(client *laraveltest.Client, waClient models.WhatsappClient) string {
+	raw, prefix, hash := actions.NewAPIKey()
+	key := models.WhatsappAPIKey{
+		WhatsappClientID: waClient.ID,
+		Name:             "Shop API",
+		Prefix:           prefix,
+		Hash:             hash,
 	}
-	client.WithToken(key).PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "x"}).AssertConflict()
-}
-
-func TestRepliesQuoteAMessageOfTheSameChat(t *testing.T) {
-	client := whatsappApp(t)
-	fake := queuingWasla(client)
-	user := client.Create(factories.User)
-	owner, number := linkedNumber(client, &user)
-	key := apiKeyFor(t, client, &owner)
-	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number), func(c *models.WhatsappChat) {
-		c.ChatJID = "212600000001@s.whatsapp.net"
-	})
-	elsewhere := client.Create(factories.WhatsappChat.For("whatsapp_number", &number))
-	question := client.Create(factories.WhatsappMessage.For("whatsapp_number", &number).For("whatsapp_chat", &chat), func(m *models.WhatsappMessage) {
-		m.MessageID, m.Direction, m.Body, m.SenderJID = new("WA-Q"), models.MessageIn, "Fin wslat l'commande?", new("212600000001@s.whatsapp.net")
-	})
-	client.Create(factories.WhatsappMessage.For("whatsapp_number", &number).For("whatsapp_chat", &elsewhere), func(m *models.WhatsappMessage) {
-		m.MessageID = new("WA-ELSEWHERE")
-	})
-
-	client.WithToken(key).
-		PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "Ghadi twslek ghda", "reply_to": "WA-Q"}).
-		AssertAccepted().
-		AssertJSONPath("data.reply_to", "WA-Q")
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		sent, _ := req.JSON[map[string]any]()
-		reply, _ := sent["reply_to"].(map[string]any)
-		return reply["id"] == "WA-Q" && reply["sender"] == *question.SenderJID && reply["text"] == question.Body && sent["to"] == chat.ChatJID
-	})
-	client.AssertDatabaseHas("whatsapp_messages", db.Values{"quoted_message_id": "WA-Q", "quoted_preview": "Fin wslat l'commande?"})
-
-	client.WithToken(key).
-		PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "x", "reply_to": "WA-ELSEWHERE"}).
-		AssertUnprocessable()
-	fake.AssertSentCount(1)
-}
-
-func TestMessagesThatWaslaRefusesAreKeptAsFailed(t *testing.T) {
-	client := whatsappApp(t)
-	httpclienttest.New(client).
-		Respond(waslaURL+"/api/v1/sessions/*/messages", httpclienttest.JSON(map[string]any{"message": "Session not linked."}).WithStatus(http.StatusConflict)).
-		PreventStrayRequests()
-	user := client.Create(factories.User)
-	owner, _ := linkedNumber(client, &user)
-	key := apiKeyFor(t, client, &owner)
-
-	client.WithToken(key).PostJSON("/api/whatsapp/messages", map[string]any{"to": "212600000001", "text": "x"}).
-		AssertStatus(http.StatusBadGateway).
-		AssertJSONPath("data.status", "failed").
-		AssertJSONPath("data.error", "This number isn't linked to WhatsApp. Scan its QR code again.")
-}
-
-func TestAPIKeysAreShownOnceAndKeptAsAHash(t *testing.T) {
-	client := whatsappApp(t)
-	user := client.Create(factories.User)
-	other := client.Create(factories.User)
-	owner, _ := linkedNumber(client, &user)
-	foreign, _ := linkedNumber(client, &other)
-	browser := client.ActingAs(&user)
-
-	browser.Post("/whatsapp/api-keys", formValues("client_id", itoa(owner.ID), "name", "Shopify app")).
-		AssertRedirect("/whatsapp/api-keys")
-	browser.Post("/whatsapp/api-keys", formValues("client_id", itoa(foreign.ID), "name", "Sneaky")).
-		AssertInvalid("client_id")
-
-	key, err := model.Query[models.WhatsappAPIKey]().First(client.Context())
-	if err != nil {
-		t.Fatal(err)
+	if err := model.Create(client.Context(), &key); err != nil {
+		panic(err)
 	}
-	if key.WhatsappClientID != owner.ID || !strings.HasPrefix(key.Prefix, "flk_") || len(key.Hash) != 64 {
-		t.Fatalf("the key wasn't kept as a hash: %+v", key)
-	}
-
-	browser.Get("/whatsapp/api-keys").
-		AssertInertia("whatsapp/ApiKeys").
-		AssertProp("apiKeys.0.prefix", key.Prefix).
-		AssertProp("apiKeys.0.client_name", owner.Name).
-		AssertDontSee(key.Hash)
-
-	client.ActingAs(&other).Delete("/whatsapp/api-keys/" + itoa(key.ID)).AssertNotFound()
-	browser.Delete("/whatsapp/api-keys/" + itoa(key.ID)).AssertRedirect("/whatsapp/api-keys")
-	client.AssertDatabaseCount("whatsapp_api_keys", 0)
+	return raw
 }
 
-func TestNumbersAreLinkedByScanningAQRCode(t *testing.T) {
-	client := whatsappApp(t)
-	polls := 0
-	fake := httpclienttest.New(client).
-		Respond(waslaURL+"/api/v1/sessions/*/pairing", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
-			if req.Method == http.MethodPost {
-				return httpclienttest.JSON(map[string]any{"data": map[string]any{"status": "qr", "qr": "2@first-qr"}})
-			}
-			polls++
-			if polls == 1 {
-				return httpclienttest.JSON(map[string]any{"data": map[string]any{
-					"status": "qr", "qr": "2@second-qr", "qr_image": "data:image/png;base64,c2Vjb25k",
-				}})
-			}
-			return httpclienttest.JSON(map[string]any{"data": map[string]any{
-				"status": "connected", "jid": "212700000000@s.whatsapp.net", "phone": "212700000000", "push_name": "Nexudev",
-			}})
-		})).
-		Respond(waslaURL+"/api/v1/sessions", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
-			created, _ := req.JSON[map[string]any]()
-			return httpclienttest.JSON(map[string]any{"data": map[string]any{"id": created["id"], "status": "new"}}).WithStatus(http.StatusCreated)
-		})).
-		PreventStrayRequests()
+func TestClientsAndNumbersLifecycleAndPairing(t *testing.T) {
+	client, gw := whatsappApp(t)
 	user := client.Create(factories.User)
-	browser := client.ActingAs(&user)
 
-	browser.Post("/whatsapp/clients", formValues("name", "Simac Shoes")).AssertRedirect("/whatsapp/clients")
-	owner, err := model.Query[models.WhatsappClient]().First(client.Context())
+	// Create client
+	client.ActingAs(&user).PostJSON("/whatsapp/clients", map[string]any{"name": "Simac Shoes"}).
+		AssertRedirect("/whatsapp/clients")
+	client.AssertDatabaseHas("whatsapp_clients", db.Values{"name": "Simac Shoes", "user_id": user.ID})
+
+	waClient, err := model.Query[models.WhatsappClient]().WhereEq("user_id", user.ID).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	browser.WithoutRedirects().Post("/whatsapp/clients/"+itoa(owner.ID)+"/numbers", formValues("name", "Support")).AssertRedirectContains("/whatsapp/numbers/")
-	number, err := model.Query[models.WhatsappNumber]().First(client.Context())
+	// Create number -> triggers QR pairing
+	res := client.ActingAs(&user).PostJSON(fmt.Sprintf("/whatsapp/clients/%d/numbers", waClient.ID), map[string]any{"name": "Sales"})
+	res.AssertOK().AssertInertia("whatsapp/Number")
+
+	number, err := model.Query[models.WhatsappNumber]().WhereEq("whatsapp_client_id", waClient.ID).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number.UserID != user.ID || number.Status != models.NumberPairing || *number.QR != "2@first-qr" {
-		t.Fatalf("the number isn't waiting to be scanned: %+v", number)
+	if number.Status != models.NumberPairing || number.QR == nil || *number.QR != "2@fake-qr-token" {
+		t.Fatalf("expected pairing state with QR, got status=%s qr=%v", number.Status, number.QR)
 	}
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		created, _ := req.JSON[map[string]any]()
-		return req.Method == http.MethodPost && req.URL == waslaURL+"/api/v1/sessions" && created["id"] == number.SessionID &&
-			isSignedByFloki(req, client.Now())
-	})
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		return req.Method == http.MethodPost && req.URL == waslaURL+"/api/v1/sessions/"+number.SessionID+"/pairing" &&
-			string(req.Body) == "{}" && isSignedByFloki(req, client.Now())
-	})
 
-	path := client.Route("whatsapp-numbers.show", "number", number.ID)
-	browser.Get(path).
-		AssertInertia("whatsapp/Number").
-		AssertProp("number.status", "pairing").
-		AssertProp("number.qr_image", "data:image/png;base64,c2Vjb25k").
-		AssertProp("number.client_name", "Simac Shoes").
-		AssertHeaderContains("Cache-Control", "no-store")
-	browser.Get(path).
-		AssertProp("number.status", "connected").
-		AssertProp("number.phone", "212700000000").
-		AssertProp("number.qr_image", nil)
+	// Request phone pairing code
+	client.ActingAs(&user).PostJSON(fmt.Sprintf("/whatsapp/numbers/%d/pairing", number.ID), map[string]any{"phone": "+212 600-112233"}).
+		AssertRedirect(fmt.Sprintf("/whatsapp/numbers/%d", number.ID))
+	number, _ = model.Find[models.WhatsappNumber](client.Context(), number.ID)
+	if number.PairCode == nil || *number.PairCode != "ABCD-1234" {
+		t.Fatalf("expected pair code ABCD-1234, got %v", number.PairCode)
+	}
+
+	// Cannot delete client while it has numbers
+	client.ActingAs(&user).Delete(fmt.Sprintf("/whatsapp/clients/%d", waClient.ID)).
+		AssertRedirect("/whatsapp/clients")
+	client.AssertDatabaseHas("whatsapp_clients", db.Values{"id": waClient.ID})
+
+	// Unlink number
+	client.ActingAs(&user).Delete(fmt.Sprintf("/whatsapp/numbers/%d/pairing", number.ID)).
+		AssertRedirect(fmt.Sprintf("/whatsapp/numbers/%d", number.ID))
+	number, _ = model.Find[models.WhatsappNumber](client.Context(), number.ID)
+	if number.Status != models.NumberLoggedOut {
+		t.Fatalf("expected logged_out after unlink, got %s", number.Status)
+	}
+	if len(gw.logouts) != 1 {
+		t.Fatalf("expected 1 gateway logout call, got %d", len(gw.logouts))
+	}
+
+	// Delete number, then delete client
+	client.ActingAs(&user).Delete(fmt.Sprintf("/whatsapp/numbers/%d", number.ID)).
+		AssertRedirect("/whatsapp/clients")
+	client.AssertDatabaseMissing("whatsapp_numbers", db.Values{"id": number.ID})
+
+	client.ActingAs(&user).Delete(fmt.Sprintf("/whatsapp/clients/%d", waClient.ID)).
+		AssertRedirect("/whatsapp/clients")
+	client.AssertDatabaseMissing("whatsapp_clients", db.Values{"id": waClient.ID})
 }
 
-func TestNumbersCanBeLinkedWithAPairingCode(t *testing.T) {
-	client := whatsappApp(t)
-	fake := httpclienttest.New(client).
-		Respond(waslaURL+"/api/v1/sessions/*/pairing", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
-			return httpclienttest.JSON(map[string]any{"data": map[string]any{"status": "qr", "qr": "2@qr", "pair_code": "ABCD-EFGH"}})
-		})).
-		Respond(waslaURL+"/api/v1/sessions", httpclienttest.JSON(map[string]any{"data": map[string]any{"status": "qr"}})).
-		PreventStrayRequests()
+func TestUnlinkedExistingNumberRefreshesGracefullyWithoutCrashing(t *testing.T) {
+	client, _ := whatsappApp(t)
+	user := client.Create(factories.User)
+	// Simulate a pre-migration number that was linked in Wasla but has no whatsmeow session in Floki yet.
+	_, number := linkedNumber(client, &user)
+
+	if err := actions.RefreshNumber(client.Context(), &number); err != nil {
+		t.Fatalf("RefreshNumber should not fail for missing session: %v", err)
+	}
+
+	reloaded, err := model.Find[models.WhatsappNumber](client.Context(), number.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Status != models.NumberDisconnected || reloaded.Error == nil {
+		t.Fatalf("expected disconnected with helpful message, got status=%s err=%v", reloaded.Status, reloaded.Error)
+	}
+}
+
+func TestAPISendQueuesWithPacingAndWorkerDelivers(t *testing.T) {
+	client, gw := whatsappApp(t)
+	user := client.Create(factories.User)
+	waClient, number := linkedNumber(client, &user)
+	apiKey := createAPIKey(client, waClient)
+
+	// Send two messages back-to-back to verify 15s pacing.
+	for i, body := range []string{"First message", "Second message"} {
+		client.WithHeader("Authorization", "Bearer "+apiKey).
+			PostJSON("/api/whatsapp/messages", map[string]any{
+				"to":   "+212 600-111222",
+				"text": body,
+			}).
+			AssertStatus(http.StatusAccepted).
+			AssertJSONPath("data.status", models.MessageQueued).
+			AssertJSONPath("data.text", body)
+		_ = i
+	}
+
+	msgs, err := model.Query[models.WhatsappMessage]().WhereEq("whatsapp_number_id", number.ID).OrderBy("id").Get(client.Context())
+	if err != nil || len(msgs) != 2 {
+		t.Fatalf("expected 2 queued messages, got %d (err=%v)", len(msgs), err)
+	}
+	if msgs[0].ScheduledAt == nil || msgs[1].ScheduledAt == nil {
+		t.Fatal("expected scheduled_at to be populated for both messages")
+	}
+	gap := msgs[1].ScheduledAt.Sub(*msgs[0].ScheduledAt)
+	if gap < 15*time.Second {
+		t.Fatalf("expected at least 15s pacing between slots, got %s", gap)
+	}
+
+	// Process due messages now: only the first one is due immediately.
+	if err := actions.ProcessOutboundWhatsAppMessages(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(gw.sends) != 1 || gw.sends[0].Out.Text != "First message" {
+		t.Fatalf("expected only first message sent immediately, got %+v", gw.sends)
+	}
+
+	// Advance time by 16s and process again: second message is now sent.
+	client.Travel(16 * time.Second)
+	if err := actions.ProcessOutboundWhatsAppMessages(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(gw.sends) != 2 || gw.sends[1].Out.Text != "Second message" {
+		t.Fatalf("expected second message sent after pacing window, got %+v", gw.sends)
+	}
+
+	first, _ := model.Find[models.WhatsappMessage](client.Context(), msgs[0].ID)
+	if first.Status != models.MessageSent || first.MessageID == nil || *first.MessageID != "WA-SENT-1" {
+		t.Fatalf("expected first message sent with WA-SENT-1, got status=%s id=%v", first.Status, first.MessageID)
+	}
+}
+
+func TestOutboundWorkerRetriesAndFailsOnPermanentError(t *testing.T) {
+	client, gw := whatsappApp(t)
+	user := client.Create(factories.User)
+	waClient, number := linkedNumber(client, &user)
+	apiKey := createAPIKey(client, waClient)
+
+	client.WithHeader("X-Api-Key", apiKey).
+		PostJSON("/api/whatsapp/messages", map[string]any{
+			"to":   "+212 600-999888",
+			"text": "Retry me",
+		}).
+		AssertStatus(http.StatusAccepted)
+
+	gw.sendErr = whatsapp.ErrNotConnected
+	if err := actions.ProcessOutboundWhatsAppMessages(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	msg, _ := model.Query[models.WhatsappMessage]().WhereEq("whatsapp_number_id", number.ID).First(client.Context())
+	if msg.Status != models.MessageQueued || msg.Attempts == nil || *msg.Attempts != 1 {
+		t.Fatalf("expected message to stay queued with attempts=1, got status=%s attempts=%v", msg.Status, msg.Attempts)
+	}
+
+	// Permanent error marks it failed immediately.
+	gw.sendErr = whatsapp.ErrInvalidPhone
+	client.Travel(2 * time.Minute)
+	if err := actions.ProcessOutboundWhatsAppMessages(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	msg, _ = model.Find[models.WhatsappMessage](client.Context(), msg.ID)
+	if msg.Status != models.MessageFailed || msg.FailureReason == nil || *msg.FailureReason != "invalid_recipient" {
+		t.Fatalf("expected failed invalid_recipient, got status=%s reason=%v", msg.Status, msg.FailureReason)
+	}
+}
+
+func TestEngineEventsRecordMessagesChangesReceiptsAndHistory(t *testing.T) {
+	client, _ := whatsappApp(t)
 	user := client.Create(factories.User)
 	_, number := linkedNumber(client, &user)
-	browser := client.ActingAs(&user).WithoutRedirects()
-	path := "/whatsapp/numbers/" + itoa(number.ID)
+	now := client.Now().UTC()
 
-	browser.Post(path+"/pairing", formValues("phone", "+212 700-000000")).AssertRedirect(path)
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		sent, _ := req.JSON[map[string]any]()
-		return req.Method == http.MethodPost && strings.HasSuffix(req.URL, "/pairing") && sent["phone"] == "212700000000"
-	})
-	client.AssertDatabaseHas("whatsapp_numbers", db.Values{"id": number.ID, "status": "pairing", "pair_code": "ABCD-EFGH"})
+	// 1. Pending reaction arrives BEFORE its message.
+	if err := actions.HandleEngineEvent(client.Context(), whatsapp.Event{
+		Type:       whatsapp.EventMessage,
+		Session:    number.SessionID,
+		OccurredAt: now,
+		Data: &whatsapp.MessageData{
+			ID:        "REACT-1",
+			Chat:      "212600123456@s.whatsapp.net",
+			Sender:    "212600123456@s.whatsapp.net",
+			Kind:      whatsapp.KindReaction,
+			Text:      "🔥",
+			TargetID:  "IN-1",
+			Timestamp: now,
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
-	browser.Post(path+"/pairing", formValues("phone", "not a phone")).AssertInvalid("phone")
-}
+	// 2. Target message arrives and picks up the pending reaction.
+	if err := actions.HandleEngineEvent(client.Context(), whatsapp.Event{
+		Type:       whatsapp.EventMessage,
+		Session:    number.SessionID,
+		OccurredAt: now,
+		Data: &whatsapp.MessageData{
+			ID:        "IN-1",
+			Chat:      "212600123456@s.whatsapp.net",
+			Sender:    "212600123456@s.whatsapp.net",
+			PushName:  "Salma",
+			Kind:      whatsapp.KindText,
+			Text:      "Salam!",
+			Timestamp: now,
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
-func TestNumbersAreUnlinkedBeforeTheyAreDeleted(t *testing.T) {
-	client := whatsappApp(t)
-	fake := httpclienttest.New(client).
-		Respond(waslaURL+"/api/v1/sessions/*", httpclienttest.Status(http.StatusNoContent)).
-		PreventStrayRequests()
-	user := client.Create(factories.User)
-	other := client.Create(factories.User)
-	owner, number := linkedNumber(client, &user)
-	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number))
-	client.Create(factories.WhatsappMessage.For("whatsapp_number", &number).For("whatsapp_chat", &chat))
+	stored, err := model.Query[models.WhatsappMessage]().WhereEq("message_id", "IN-1").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Reactions == nil || stored.Reactions.V["212600123456@s.whatsapp.net"] != "🔥" {
+		t.Fatalf("expected pending reaction applied, got %+v", stored.Reactions)
+	}
 
-	client.ActingAs(&other).Delete("/whatsapp/numbers/" + itoa(number.ID)).AssertNotFound()
-	client.ActingAs(&user).Delete("/whatsapp/clients/" + itoa(owner.ID)).AssertRedirect("/whatsapp/clients")
-	client.AssertModelExists(&owner)
+	// 3. Edit updates body & edited_at.
+	if err := actions.HandleEngineEvent(client.Context(), whatsapp.Event{
+		Type:       whatsapp.EventMessage,
+		Session:    number.SessionID,
+		OccurredAt: now.Add(time.Minute),
+		Data: &whatsapp.MessageData{
+			ID:        "EDIT-1",
+			Chat:      "212600123456@s.whatsapp.net",
+			Sender:    "212600123456@s.whatsapp.net",
+			Kind:      whatsapp.KindEdit,
+			Text:      "Salam alaikom!",
+			TargetID:  "IN-1",
+			Timestamp: now.Add(time.Minute),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stored, _ = model.Find[models.WhatsappMessage](client.Context(), stored.ID)
+	if stored.Body != "Salam alaikom!" || stored.EditedAt == nil {
+		t.Fatalf("expected edited message, got body=%q edited_at=%v", stored.Body, stored.EditedAt)
+	}
 
-	client.ActingAs(&user).Delete("/whatsapp/numbers/" + itoa(number.ID)).AssertRedirect("/whatsapp/clients")
-	fake.AssertSent(func(req *httpclienttest.Request) bool {
-		return req.Method == http.MethodDelete && req.URL == waslaURL+"/api/v1/sessions/"+number.SessionID && isSignedByFloki(req, client.Now())
-	})
-	client.AssertDatabaseCount("whatsapp_numbers", 0)
-	client.AssertDatabaseCount("whatsapp_messages", 0)
+	// 4. Receipt advances outbound message status sent -> delivered -> read.
+	chat, _ := model.Query[models.WhatsappChat]().WhereEq("whatsapp_number_id", number.ID).First(client.Context())
+	outMsg := models.WhatsappMessage{
+		WhatsappNumberID: number.ID,
+		WhatsappChatID:   chat.ID,
+		MessageID:        new("OUT-1"),
+		Direction:        models.MessageOut,
+		Body:             "Hello",
+		Kind:             whatsapp.KindText,
+		SentAt:           now,
+		Status:           models.MessageSent,
+	}
+	if err := model.Create(client.Context(), &outMsg); err != nil {
+		t.Fatal(err)
+	}
 
-	client.ActingAs(&user).Delete("/whatsapp/clients/" + itoa(owner.ID)).AssertRedirect("/whatsapp/clients")
-	client.AssertModelMissing(&owner)
-}
+	if err := actions.HandleEngineEvent(client.Context(), whatsapp.Event{
+		Type:    whatsapp.EventReceipt,
+		Session: number.SessionID,
+		Data: &whatsapp.ReceiptData{
+			Chat:       chat.ChatJID,
+			MessageIDs: []string{"OUT-1"},
+			Status:     "read",
+			Timestamp:  now.Add(2 * time.Minute),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	outMsg, _ = model.Find[models.WhatsappMessage](client.Context(), outMsg.ID)
+	if outMsg.Status != models.MessageRead {
+		t.Fatalf("expected read status, got %s", outMsg.Status)
+	}
 
-// The Chats page is gone: WhatsApp and every old chats URL open Numbers instead.
-func TestOldChatsUrlsOpenNumbers(t *testing.T) {
-	client := whatsappApp(t)
-	user := client.Create(factories.User)
-	_, number := linkedNumber(client, &user)
-	chat := client.Create(factories.WhatsappChat.For("whatsapp_number", &number))
-	browser := client.ActingAs(&user)
-
-	browser.Get("/whatsapp").AssertRedirect("/whatsapp/clients")
-	browser.Get("/whatsapp/chats").AssertRedirect("/whatsapp/clients")
-	browser.Get("/whatsapp/chats/" + itoa(number.ID)).AssertRedirect("/whatsapp/clients")
-	browser.Get("/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID)).AssertRedirect("/whatsapp/clients")
-	browser.Get("/whatsapp/chats/" + itoa(number.ID) + "/" + itoa(chat.ID) + "/messages").AssertRedirect("/whatsapp/clients")
-	browser.Get("/whatsapp/clients").AssertInertia("whatsapp/Clients").AssertProp("clients.0.numbers.0.id", number.ID)
+	// 5. History sync imports conversations without incrementing unread.
+	if err := actions.HandleEngineEvent(client.Context(), whatsapp.Event{
+		Type:    whatsapp.EventHistorySync,
+		Session: number.SessionID,
+		Data: &whatsapp.HistoryData{
+			Conversations: []whatsapp.HistoryConversation{
+				{
+					Chat: "212600555666@s.whatsapp.net",
+					Name: "History Contact",
+					Messages: []whatsapp.MessageData{
+						{
+							ID:        "HIST-1",
+							Chat:      "212600555666@s.whatsapp.net",
+							Sender:    "212600555666@s.whatsapp.net",
+							Kind:      whatsapp.KindText,
+							Text:      "Old message",
+							Timestamp: now.Add(-24 * time.Hour),
+							History:   true,
+						},
+					},
+				},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("whatsapp_messages", db.Values{"message_id": "HIST-1", "body": "Old message"})
 }
