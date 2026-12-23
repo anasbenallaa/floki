@@ -170,7 +170,7 @@ func TestWiseSyncAddsOnlyWhatIsNew(t *testing.T) {
 	browser.Post(wiseSyncPath, nil).AssertOK()
 	assertRows()
 
-	browser.Get("/income/llc/" + fmt.Sprint(time.Now().Year())).
+	browser.Get("/income/llc/"+fmt.Sprint(time.Now().Year())).
 		AssertProp("ledger.wise.connected", true).
 		AssertProp("ledger.wise.report.added", 0).
 		AssertProp("ledger.wise.report.balances.0.wise", 1234)
