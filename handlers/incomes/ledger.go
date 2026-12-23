@@ -1,12 +1,17 @@
 package incomes
 
 import (
+	"encoding/json"
+	"slices"
+	"time"
+
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/models"
+	"app/services"
 )
 
 // ledger has the LLC's transactions of a year, with what they come to in cents of a dollar.
@@ -32,6 +37,15 @@ type ledger struct {
 	FormedOn *date.Date          `json:"formedOn"`
 	// LastRates are of the latest transactions, to start new ones with.
 	LastRates lastRates `json:"lastRates"`
+	// Wise is missing unless an account of the company is with Wise.
+	Wise *wiseStatus `json:"wise"`
+}
+
+type wiseStatus struct {
+	Connected bool `json:"connected"`
+	// SyncedAt and Report are of the last sync, if there was one.
+	SyncedAt *time.Time         `json:"syncedAt"`
+	Report   *models.WiseReport `json:"report"`
 }
 
 type ledgerEntry struct {
@@ -124,6 +138,10 @@ func readLedger(r *web.Request, year int) (l ledger, err error) {
 		filters.Quarter = models.QuarterOf(today)
 	}
 	if err := r.QueryInto(&filters); err != nil {
+		return l, err
+	}
+
+	if l.Wise, err = readWiseStatus(r, &organization, l.Accounts); err != nil {
 		return l, err
 	}
 
@@ -230,4 +248,20 @@ func lastRatesOf(transactions []models.Transaction) lastRates {
 	}
 
 	return rates
+}
+
+func readWiseStatus(r *web.Request, organization *models.Organization, accounts []actions.AccountBalance) (*wiseStatus, error) {
+	if !slices.ContainsFunc(accounts, func(a actions.AccountBalance) bool { return a.Provider != nil && *a.Provider == models.Wise }) {
+		return nil, nil
+	}
+
+	status := &wiseStatus{Connected: services.From(r).Wise.IsConnected()}
+	last, err := model.Related[models.WiseSync](organization, "wise_syncs").OrderByDesc("id").Limit(1).Get(r)
+	if err != nil || len(last) == 0 {
+		return status, err
+	}
+
+	status.SyncedAt = &last[0].CreatedAt
+
+	return status, json.Unmarshal([]byte(last[0].Report), &status.Report)
 }
