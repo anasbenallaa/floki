@@ -80,6 +80,8 @@ type Organization struct {
 	Transactions   []Transaction   `json:"-" model:"has_many"`
 	LockedMonths   []LockedMonth   `json:"-" model:"has_many"`
 	Filings        []Filing        `json:"-" model:"has_many"`
+	WiseSyncs      []WiseSync      `json:"-" model:"has_many"`
+	WiseImports    []WiseImport    `json:"-" model:"has_many"`
 }
 
 // Directory holds all of the organization's files, so they can be found and deleted together.

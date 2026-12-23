@@ -24,6 +24,13 @@ var Ticks = []laravel.Tick{
 		Run:         actions.SendFilingReminders,
 	},
 	{
+		Name:        "sync-wise",
+		Every:       actions.WiseCheckInterval,
+		Immediately: true,
+		When:        func(host laravel.Host) bool { return host.IsServer() },
+		Run:         actions.SyncWiseWhenDue,
+	},
+	{
 		Name:        "whatsapp-outbound",
 		Every:       2 * time.Second,
 		Immediately: true,

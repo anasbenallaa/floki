@@ -71,6 +71,7 @@ import (
 	"app/handlers/whatsappdiagnostics"
 	"app/handlers/whatsappnumbers"
 	"app/handlers/whatsapppairings"
+	"app/handlers/wisesyncs"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -150,6 +151,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/income/llc/transactions", transactions.Store)
 		route.Patch("/income/llc/transactions/{transaction}", transactions.Update)
 		route.Delete("/income/llc/transactions/{transaction}", transactions.Destroy)
+		route.Post("/income/llc/wise-sync", wisesyncs.Store).
+			Middleware(middleware.ThrottlePerMinute(4).WithBucket("wise-sync"))
 		route.Put("/income/llc/locked-months/{year}/{month}", lockedmonths.Update)
 		route.Delete("/income/llc/locked-months/{year}/{month}", lockedmonths.Destroy)
 		route.Put("/income/llc/filings/{deadline}/{year}", filings.Update)

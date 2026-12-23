@@ -12,6 +12,7 @@ import (
 	"app/models"
 	"app/uptimekuma"
 	"app/whatsapp"
+	"app/wise"
 )
 
 type Services struct {
@@ -25,6 +26,9 @@ type Services struct {
 	// that are in the application.
 	ConsoleSeedDir string
 	UptimeKuma     *uptimekuma.Client
+	// Wise reads the statements of the Wise account, and WiseSyncFrom is the first day that it may add, if set.
+	Wise         *wise.Client
+	WiseSyncFrom string
 	// WhatsApp is Floki's embedded whatsmeow engine, limits and outbound pacing settings.
 	WhatsApp *whatsapp.Engine
 }
@@ -52,7 +56,13 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
 		),
-		WhatsApp: newWhatsApp(env),
+		Wise: wise.NewClient(
+			env.String("WISE_API_URL", ""),
+			env.String("WISE_API_TOKEN", ""),
+			int64(env.Int("WISE_PROFILE_ID", 0)),
+		),
+		WiseSyncFrom: env.String("WISE_SYNC_FROM", ""),
+		WhatsApp:     newWhatsApp(env),
 	}
 }
 
