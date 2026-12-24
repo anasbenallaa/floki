@@ -74,6 +74,16 @@ export function InvoiceFields({ form, choices, invoice }: Props) {
                             error={form.errors.invoice_design_id}
                         />
                     )}
+                    <TextField
+                        label="Note (optional)"
+                        details="Only printed on this invoice, like who paid it when the money came from another account."
+                        value={form.data.note}
+                        onChange={(note) => form.setData('note', note)}
+                        error={form.errors.note}
+                        maxLength={2000}
+                        multiline={3}
+                        autoComplete="off"
+                    />
                     <Button
                         variant="tertiary"
                         icon="edit"

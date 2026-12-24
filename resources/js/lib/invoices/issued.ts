@@ -36,6 +36,8 @@ export interface IssuedInvoice {
     total: number;
     /** Nothing for dirhams. */
     currency: string | null;
+    /** Only for an invoice that the user wrote a note on, which is printed on it. */
+    note?: string | null;
     /** Its income is in a declared quarter, so it can't be changed. */
     locked?: boolean;
 }
@@ -63,13 +65,20 @@ export function newInvoiceData({ proforma }: InvoiceChoices['numbers']): Invoice
     return { ...newIncomeData(day), number: proforma[yearOf(day)] ?? '', invoice_design_id: '' };
 }
 
-export const invoiceData = ({ number, invoice_design_id, customer, ...details }: IssuedInvoice): InvoiceData => ({
+export const invoiceData = ({ number, invoice_design_id, customer, note, ...details }: IssuedInvoice): InvoiceData => ({
     ...incomeData({ ...details, name: customer.name }),
     number,
     invoice_design_id: String(invoice_design_id ?? ''),
+    note: note ?? '',
 });
 
-export const invoiceInput = (data: InvoiceData) => incomeInput(data);
+/** The invoice page also sends the number and the design, which the income page leaves as they are. */
+export const invoiceInput = (data: InvoiceData) => ({
+    ...incomeInput(data),
+    number: data.number,
+    invoice_design_id: data.invoice_design_id || null,
+    note: data.note.trim() || null,
+});
 
 /** The numbers that an invoice counts on from, which a new one has as a proforma. */
 export const numbersOf = ({ proforma, invoice }: InvoiceChoices['numbers'], issued?: IssuedInvoice) =>
@@ -128,6 +137,7 @@ export function paperInvoice(
             price: (parseAmount(price) ?? 0) / 100,
         })),
         taxRate: 0,
+        note: data.note,
     };
 }
 

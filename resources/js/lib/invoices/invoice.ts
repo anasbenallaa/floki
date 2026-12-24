@@ -25,6 +25,8 @@ export interface Invoice {
     items: { description: string; quantity: number; price: number }[];
     /** From 0 to 1. */
     taxRate: number;
+    /** Only printed when the invoice has one. */
+    note?: string | null;
 }
 
 /** How a design writes dates and amounts. */

@@ -1,5 +1,5 @@
 import '@fontsource-variable/bricolage-grotesque';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, Fragment, type ReactNode } from 'react';
 
 import { TextIcon } from '@/components/invoices/text-icon';
 import {
@@ -93,34 +93,36 @@ export function InvoicePaper({
                 );
 
                 return (
-                    <div
-                        key={part}
-                        data-part={part}
-                        style={{
-                            columnGap: settings.columnGap,
-                            rowGap: settings.rowGap,
-                            paddingInline: settings.margin,
-                            ...band(part, settings),
-                        }}
-                        className={`relative grid grid-cols-12 content-start ${part === 'body' ? 'grow' : ''} ${cells.length + first.length === 0 && part !== 'body' ? 'hidden' : ''}`}
-                    >
-                        {first.map((block) => float(block, settings.margin))}
-                        {cells.map(({ block, floating }) => {
-                            const { width, atEnd } = block.settings as BlockSettings<'text'>;
+                    <Fragment key={part}>
+                        {part === 'footer' && <InvoiceNote note={invoice.note} margin={settings.margin} />}
+                        <div
+                            data-part={part}
+                            style={{
+                                columnGap: settings.columnGap,
+                                rowGap: settings.rowGap,
+                                paddingInline: settings.margin,
+                                ...band(part, settings),
+                            }}
+                            className={`relative grid grid-cols-12 content-start ${part === 'body' ? 'grow' : ''} ${cells.length + first.length === 0 && part !== 'body' ? 'hidden' : ''}`}
+                        >
+                            {first.map((block) => float(block, settings.margin))}
+                            {cells.map(({ block, floating }) => {
+                                const { width, atEnd } = block.settings as BlockSettings<'text'>;
 
-                            return (
-                                <div
-                                    key={block.id}
-                                    data-block={block.id}
-                                    style={{ gridColumn: atEnd ? `span ${width} / -1` : `span ${width}` }}
-                                    className="relative min-w-0"
-                                >
-                                    {frame(block, renderBox(block, context))}
-                                    {floating.map((block) => float(block))}
-                                </div>
-                            );
-                        })}
-                    </div>
+                                return (
+                                    <div
+                                        key={block.id}
+                                        data-block={block.id}
+                                        style={{ gridColumn: atEnd ? `span ${width} / -1` : `span ${width}` }}
+                                        className="relative min-w-0"
+                                    >
+                                        {frame(block, renderBox(block, context))}
+                                        {floating.map((block) => float(block))}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </Fragment>
                 );
             })}
             {parts.flatMap((part) =>
@@ -150,6 +152,19 @@ export function InvoicePaper({
                         );
                     }),
             )}
+        </div>
+    );
+}
+
+/** A note that the user wrote on this invoice, just above the footer. Nothing shows without one. */
+function InvoiceNote({ note, margin }: { note?: string | null; margin: number }) {
+    const text = note?.trim();
+    if (!text) return null;
+
+    return (
+        <div data-invoice-note style={{ paddingInline: margin }} className="text-[12px] leading-normal">
+            <div className="font-semibold">Note</div>
+            <div className="whitespace-pre-line">{text}</div>
         </div>
     );
 }
