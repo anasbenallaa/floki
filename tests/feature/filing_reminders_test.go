@@ -112,7 +112,7 @@ func TestOwnersAreRemindedEveryDayOfTheWeekBeforeTheAnnualReportUntilItIsFiled(t
 		"category":    "Filings",
 		"title":       "Wyoming Annual Report is due in 7 days",
 		"description": "Due September 1, 2027. Mark it as filed when it's done, and the reminders stop.",
-		"url":         "/income/llc/2027",
+		"url":         "/settings/llc#filings",
 		"read_at":     nil,
 	})
 

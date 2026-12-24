@@ -1,9 +1,9 @@
 import { router } from '@inertiajs/react';
+import { useEffect } from 'react';
 import { Banner, Card, Link } from '@xco-agency/corex-ui';
 
 import { QuarterCards } from '@/components/income/quarter-cards';
 import { BalancesCard } from '@/components/transactions/balances-card';
-import { FilingsCard } from '@/components/transactions/filings-card';
 import { MonthCard } from '@/components/transactions/month-card';
 import { OwnerCard, ProfitAndLossCard } from '@/components/transactions/profit-and-loss-card';
 import { WiseCard } from '@/components/transactions/wise-card';
@@ -29,10 +29,17 @@ interface Props {
     onEdit: (transaction: Transaction) => void;
 }
 
-/** The money of the company in the United States, with what it has to file. */
+/** The money of the company in the United States. What it has to file is in LLC settings. */
 export function LLCIncome({ ledger, year, rates, onAdd, onEdit }: Props) {
     const months = monthsOfQuarter(ledger.quarter);
     const startsOn = firstDayOf(year, months[0]);
+
+    useEffect(() => {
+        // Links from before the Filings card moved to LLC settings, like old reminders, still end in #filings...
+        if (window.location.hash === '#filings') {
+            router.visit('/settings/llc#filings', { replace: true });
+        }
+    }, []);
 
     function select(quarter: number) {
         router.replace({
@@ -89,7 +96,6 @@ export function LLCIncome({ ledger, year, rates, onAdd, onEdit }: Props) {
                     </div>
                     {/* Stays in view below the header while the months scroll, when the two sit side by side... */}
                     <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-17">
-                        <FilingsCard filings={ledger.filings} formedOn={ledger.formedOn} />
                         <BalancesCard accounts={ledger.accounts} rates={rates} />
                         {ledger.wise && <WiseCard wise={ledger.wise} />}
                         <ProfitAndLossCard ledger={ledger} />

@@ -9,10 +9,13 @@ import (
 
 	mcp "github.com/reusserdesign/laravel-go-mcp"
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/services"
 )
@@ -23,7 +26,7 @@ const Path = "/mcp"
 // MinTokenLength keeps a token that can be guessed from opening the server.
 const MinTokenLength = 32
 
-// Package serves the server behind its token. The limit comes first, so it counts wrong tokens as well.
+// Package serves the server behind its tokens. The limit comes first, so it counts wrong tokens as well.
 func Package() *mcp.Servers {
 	return mcp.New(mcp.Web(Path, Floki(),
 		middleware.ThrottlePerMinute(60).WithBucket("mcp"),
@@ -56,16 +59,42 @@ func Floki() *mcp.Server {
 	}
 }
 
-// tokenUser is whom the bearer token stands for. There's nobody without a token of the app.
+// tokenUser is whom the bearer token stands for: the user of MCP_TOKEN, or the one who made the key in Floki.
+// There's nobody for any other token.
 func tokenUser(r *web.Request) (*models.User, error) {
 	settings := services.From(r).MCP
 
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || len(settings.Token) < MinTokenLength || !sameToken(token, settings.Token) {
+	if !ok {
+		return nil, nil
+	}
+	if len(settings.Token) >= MinTokenLength && sameToken(token, settings.Token) {
+		return findUser(r, settings.UserEmail)
+	}
+
+	return keyUser(r, token)
+}
+
+// keyUser is the user of a key that wasn't revoked, and notes that the key was used.
+func keyUser(ctx context.Context, token string) (*models.User, error) {
+	if !strings.HasPrefix(token, actions.MCPKeyPrefix) {
 		return nil, nil
 	}
 
-	return findUser(r, settings.UserEmail)
+	keys, err := model.Query[models.MCPKey]().WhereEq("hash", actions.HashAPIKey(token)).Limit(1).Get(ctx)
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+
+	users, err := model.Query[models.User]().WhereEq("id", keys[0].UserID).Limit(1).Get(ctx)
+	if err != nil || len(users) == 0 {
+		return nil, err
+	}
+
+	// Only for the list on the settings page, so failing to note it doesn't refuse the key...
+	_ = model.Update(ctx, &keys[0], db.Values{"last_used_at": date.Now(ctx)})
+
+	return &users[0], nil
 }
 
 // sameToken takes the same time whatever differs.
