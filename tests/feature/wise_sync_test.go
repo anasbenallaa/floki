@@ -63,7 +63,7 @@ func fakeWise(client *laraveltest.Client, balance float64, lines ...map[string]a
 
 func wiseBooks(client *laraveltest.Client) (models.User, models.Organization, models.Account) {
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	organization := client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.Type = models.LLC
 		o.OwnerName = new("Jane Owner")
 	})

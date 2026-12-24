@@ -82,7 +82,7 @@ func Store(r *web.Request) *web.Response {
 		IsDefault: !hasDesigns,
 		Layout:    db.NewJSON(form.Layout),
 	}
-	if err := model.CreateRelated(r, &organization, "invoice_designs", &design); err != nil {
+	if err := model.CreateRelated(r, &organization, &design, "invoice_designs"); err != nil {
 		return web.Fail(err)
 	}
 

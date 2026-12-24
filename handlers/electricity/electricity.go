@@ -93,7 +93,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.CreateRelated(r, models.CurrentUser(r), "electricity_statements", &statement); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &statement, "electricity_statements"); err != nil {
 		return web.Fail(err)
 	}
 

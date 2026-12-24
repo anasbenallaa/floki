@@ -42,14 +42,14 @@ func TestInvoiceDesignsNeedAVerifiedUser(t *testing.T) {
 func TestInvoiceDesignsShowTheDetailsOfTheirOrganization(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	organization := client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.Name = new("Example LLC")
 		o.OwnerCountry = new("MA")
 		o.LogoPath = new("organizations/1/logo.png")
 		o.StampPath = new("organizations/1/stamp.png")
 	})
-	client.Create(factories.InvoiceDesign.For("organization", &organization), func(d *models.InvoiceDesign) { d.Name = "Classic" })
-	client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", factories.User)))
+	client.Create(factories.InvoiceDesign.For(&organization, "organization"), func(d *models.InvoiceDesign) { d.Name = "Classic" })
+	client.Create(factories.InvoiceDesign.For(factories.Organization.For(factories.User, "user"), "organization"))
 
 	client.ActingAs(&user).Get("/settings/invoices").
 		AssertInertia("settings/InvoiceDesigns").
@@ -71,7 +71,7 @@ func TestInvoiceDesignsShowTheDetailsOfTheirOrganization(t *testing.T) {
 func TestUsersCanCreateAndUpdateInvoiceDesigns(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	design := client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", &user)))
+	design := client.Create(factories.InvoiceDesign.For(factories.Organization.For(&user, "user"), "organization"))
 	browser := client.ActingAs(&user)
 
 	for _, name := range []string{"Classic", "Modern"} {
@@ -119,12 +119,12 @@ func TestInvoiceDesignsAreChecked(t *testing.T) {
 func TestAnOrganizationHasOneDefaultInvoiceDesign(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	llc := client.Create(factories.Organization.For("user", &user))
-	selfEmployed := client.Create(factories.Organization.For("user", &user), func(o *models.Organization) { o.Type = models.SelfEmployed })
+	llc := client.Create(factories.Organization.For(&user, "user"))
+	selfEmployed := client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) { o.Type = models.SelfEmployed })
 	isDefault := func(d *models.InvoiceDesign) { d.IsDefault = true }
-	first := client.Create(factories.InvoiceDesign.For("organization", &llc), isDefault)
-	second := client.Create(factories.InvoiceDesign.For("organization", &llc))
-	other := client.Create(factories.InvoiceDesign.For("organization", &selfEmployed), isDefault)
+	first := client.Create(factories.InvoiceDesign.For(&llc, "organization"), isDefault)
+	second := client.Create(factories.InvoiceDesign.For(&llc, "organization"))
+	other := client.Create(factories.InvoiceDesign.For(&selfEmployed, "organization"), isDefault)
 	browser := client.ActingAs(&user)
 	assertDefault := func(design models.InvoiceDesign, isDefault bool) {
 		t.Helper()
@@ -147,7 +147,7 @@ func TestAnOrganizationHasOneDefaultInvoiceDesign(t *testing.T) {
 func TestUsersCannotReachTheInvoiceDesignsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	theirs := client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", factories.User)))
+	theirs := client.Create(factories.InvoiceDesign.For(factories.Organization.For(factories.User, "user"), "organization"))
 	path := fmt.Sprintf("/settings/invoices/%d", theirs.ID)
 	browser := client.ActingAs(&user)
 
@@ -163,13 +163,13 @@ func TestInvoiceDesignsCanHaveAnImage(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
 	disk := client.Disk("local")
 	user, stranger := client.Create(factories.User), client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	browser := client.ActingAs(&user)
 
 	// The second design is a copy of the first one, with the same image...
 	var paths []string
 	for range 2 {
-		design := client.Create(factories.InvoiceDesign.For("organization", &organization))
+		design := client.Create(factories.InvoiceDesign.For(&organization, "organization"))
 		paths = append(paths, fmt.Sprintf("/settings/invoices/%d", design.ID))
 	}
 	image, replaced := uploadInvoiceImage(t, browser, paths[0]), uploadInvoiceImage(t, browser, paths[0])
@@ -191,7 +191,7 @@ func TestInvoiceDesignsCanHaveAnImage(t *testing.T) {
 func TestInvoiceImagesAreChecked(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
-	design := client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", &user)))
+	design := client.Create(factories.InvoiceDesign.For(factories.Organization.For(&user, "user"), "organization"))
 	path := fmt.Sprintf("/settings/invoices/%d/images", design.ID)
 	script := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>`)
 
@@ -215,7 +215,7 @@ func uploadInvoiceImage(t *testing.T, browser *laraveltest.Client, design string
 func TestADesignKeepsTheSizeOfTheClientDetailsInEuros(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	design := client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", &user)))
+	design := client.Create(factories.InvoiceDesign.For(factories.Organization.For(&user, "user"), "organization"))
 	browser := client.ActingAs(&user)
 
 	layout := map[string]any{"settings": map[string]any{"detailsSize": 14}, "header": []any{}, "body": []any{}, "footer": []any{}}

@@ -134,7 +134,7 @@ func Store(r *web.Request) *web.Response {
 		Credential:   crypt.NewEncrypted(*credential),
 	}
 
-	err = model.CreateRelated(r, user, "passkeys", &passkey)
+	err = model.CreateRelated(r, user, &passkey, "passkeys")
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("passkey", "That passkey has already been added.")
 	}
@@ -142,12 +142,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.CreateRelated(r, user, "alerts", &models.Alert{
+	err = model.CreateRelated(r, user, &models.Alert{
 		Category:    "Security",
 		Title:       "Passkey added",
 		Description: fmt.Sprintf(`"%s" can now log in to your account. If this wasn't you, remove it.`, passkey.Name),
 		URL:         "/settings/passkeys",
-	})
+	}, "alerts")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -173,12 +173,12 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.CreateRelated(r, user, "alerts", &models.Alert{
+	err = model.CreateRelated(r, user, &models.Alert{
 		Category:    "Security",
 		Title:       "Passkey removed",
 		Description: fmt.Sprintf(`"%s" can no longer log in to your account.`, passkey.Name),
 		URL:         "/settings/passkeys",
-	})
+	}, "alerts")
 	if err != nil {
 		return web.Fail(err)
 	}

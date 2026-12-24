@@ -422,7 +422,7 @@ func importWiseStatement(ctx context.Context, organization *models.Organization,
 				return err
 			}
 			for i := range transactions {
-				if err := model.CreateRelated(ctx, organization, "transactions", &transactions[i]); err != nil {
+				if err := model.CreateRelated(ctx, organization, &transactions[i], "transactions"); err != nil {
 					return err
 				}
 			}

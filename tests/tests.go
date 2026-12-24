@@ -11,8 +11,12 @@ import (
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
-			"APP_ENV":              "testing",
-			"APP_DEBUG":            "true",
+			"APP_ENV":   "testing",
+			"APP_DEBUG": "true",
+			// Tests never reach an AI provider or open the MCP server with what .env has...
+			"DEEPSEEK_API_KEY":     "",
+			"MCP_TOKEN":            "",
+			"MCP_USER_EMAIL":       "",
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",

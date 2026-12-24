@@ -75,7 +75,7 @@ func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2027, 5, 15, 12, 0, 0, 0, time.UTC))
 
-	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	for _, paid := range []struct {
 		day    string
 		client string
@@ -89,7 +89,7 @@ func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
 		{"2027-03-05", "Atlas", 50000},
 		{"2027-03-20", "Sara", 30000},
 	} {
-		client.Create(factories.Income.For("organization", &selfEmployed), func(i *models.Income) {
+		client.Create(factories.Income.For(&selfEmployed, "organization"), func(i *models.Income) {
 			i.ReceivedOn, _ = date.Parse(paid.day)
 			i.ClientName = &paid.client
 			i.Amount = paid.amount
@@ -111,13 +111,13 @@ func TestTheDashboardAddsUpTheYearOfBothOrganizations(t *testing.T) {
 			{ID: "b", Type: models.VariableExpense, Name: "Food", Amounts: monthly(50000)},
 		},
 	} {
-		client.Create(factories.ExpenseSheet.For("organization", &selfEmployed), func(s *models.ExpenseSheet) {
+		client.Create(factories.ExpenseSheet.For(&selfEmployed, "organization"), func(s *models.ExpenseSheet) {
 			s.Year = year
 			s.Lines = db.NewJSON(lines)
 		})
 	}
 
-	llc := client.Create(factories.Organization.For("user", &user))
+	llc := client.Create(factories.Organization.For(&user, "user"))
 	account := createAccount(client, &llc, "Bank", "USD")
 	createTransaction(client, &account, "2026-03-10", func(t *models.Transaction) { t.Amount = 50000 })
 	createTransaction(client, &account, "2026-06-10", func(t *models.Transaction) { t.Amount = 70000 })
@@ -161,15 +161,15 @@ func TestTheDashboardHasShortcutsToTheVaultWithoutPasswords(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client.TravelTo(time.Date(2027, 5, 1, 12, 0, 0, 0, time.UTC))
-	older := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	older := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Websites = db.NewJSON([]string{"old.example.com"})
 	})
 	client.TravelTo(time.Date(2027, 5, 2, 12, 0, 0, 0, time.UTC))
-	newer := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	newer := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Websites = db.NewJSON([]string{"new.example.com", "shop.example.com"})
 		l.Username = nil
 	})
-	client.Create(factories.Login.For("user", factories.User))
+	client.Create(factories.Login.For(factories.User, "user"))
 
 	client.ActingAs(&user).Get("/dashboard").
 		LoadDeferredProps().

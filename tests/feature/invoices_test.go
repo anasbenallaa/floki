@@ -27,7 +27,7 @@ func invoiceInput(values map[string]any) map[string]any {
 func createInvoice(client *laraveltest.Client, organization *models.Organization, number string) models.Invoice {
 	income := createIncome(client, organization, "2026-03-10", 100000)
 
-	return client.Create(factories.Invoice.For("organization", organization).For("income", &income),
+	return client.Create(factories.Invoice.For(organization, "organization").For(&income, "income"),
 		func(i *models.Invoice) {
 			i.Number = number
 			i.ClientName = income.ClientName
@@ -35,7 +35,7 @@ func createInvoice(client *laraveltest.Client, organization *models.Organization
 }
 
 func createProforma(client *laraveltest.Client, organization *models.Organization, number string) models.Invoice {
-	return client.Create(factories.Invoice.For("organization", organization), func(i *models.Invoice) {
+	return client.Create(factories.Invoice.For(organization, "organization"), func(i *models.Invoice) {
 		i.Number = number
 		i.ClientName = new("Sara")
 	})
@@ -84,7 +84,7 @@ func TestIncomeGetsAnInvoiceWithTheNextNumberOfItsYear(t *testing.T) {
 func TestInvoicesCountOnFromTheLastOneOfTheYear(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -110,7 +110,7 @@ func TestInvoicesCountOnFromTheLastOneOfTheYear(t *testing.T) {
 func TestProformasHaveNumbersOfTheirOwn(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	createInvoice(client, &organization, "2026001")
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
@@ -147,7 +147,7 @@ func TestNewInvoicesAreProformasWithoutIncome(t *testing.T) {
 func TestPaidProformasBecomeInvoicesWithTheirIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	createInvoice(client, &organization, "2026004")
 	proforma := createProforma(client, &organization, "PF2026001")
 	path := client.Route("invoices.edit", "invoice", proforma.ID)
@@ -176,9 +176,9 @@ func TestPaidProformasBecomeInvoicesWithTheirIncome(t *testing.T) {
 func TestConfirmationsAreChecked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	proforma := createProforma(client, &organization, "PF2026001")
-	other := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", factories.User))
+	other := client.Create(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"))
 	theirs := createProforma(client, &other, "PF2026001")
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
@@ -196,9 +196,9 @@ func TestConfirmationsAreChecked(t *testing.T) {
 func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	design := client.Create(factories.InvoiceDesign.For("organization", &organization))
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	design := client.Create(factories.InvoiceDesign.For(&organization, "organization"))
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
 	invoice := createInvoice(client, &organization, "2026001")
 	path := client.Route("invoices.edit", "invoice", invoice.ID)
 	incomePath := fmt.Sprintf("/income/%d", *invoice.IncomeID)
@@ -237,7 +237,7 @@ func TestInvoicesAndTheirIncomeChangeTogether(t *testing.T) {
 func TestPaidInvoicesGetTheNumberOfTheYearTheyMoveTo(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	moved := createInvoice(client, &organization, "2026001")
 	written := createInvoice(client, &organization, "2026002")
 	client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
@@ -265,7 +265,7 @@ func TestPaidInvoicesGetTheNumberOfTheYearTheyMoveTo(t *testing.T) {
 func TestProformasChangeWithoutIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	proforma := createProforma(client, &organization, "PF2026001")
 	path := client.Route("invoices.edit", "invoice", proforma.ID)
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
@@ -283,7 +283,7 @@ func TestProformasChangeWithoutIncome(t *testing.T) {
 func TestInvoicesAndTheirIncomeAreDeletedTogether(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	first := createInvoice(client, &organization, "2026001")
 	second := createInvoice(client, &organization, "2026002")
 	proforma := createProforma(client, &organization, "PF2026001")
@@ -304,10 +304,9 @@ func TestInvoicesAndTheirIncomeAreDeletedTogether(t *testing.T) {
 func TestInvoicesAreChecked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	invoice := createInvoice(client, &organization, "2026001")
-	theirs := client.Create(factories.InvoiceDesign.For("organization",
-		factories.Organization.State(factories.SelfEmployed).For("user", factories.User)))
+	theirs := client.Create(factories.InvoiceDesign.For(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"), "organization"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -334,7 +333,7 @@ func TestInvoicesAreChecked(t *testing.T) {
 func TestUsersCantSeeOrChangeTheInvoicesOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", factories.User))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"))
 	theirs := createInvoice(client, &organization, "2026001")
 	path := client.Route("invoices.edit", "invoice", theirs.ID)
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
@@ -382,7 +381,7 @@ func TestInvoicesHaveTheDetailsOfTheirClient(t *testing.T) {
 			"FR12345678901", "",
 		},
 	} {
-		saved := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+		saved := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 			c.Type, c.Country, c.Identifiers = test.client.Type, test.client.Country, test.client.Identifiers
 			c.Address, c.City, c.State, c.ZipCode = test.client.Address, test.client.City, test.client.State, test.client.ZipCode
 			c.Name = "Acme"
@@ -410,8 +409,8 @@ func TestInvoicesHaveTheDetailsOfTheirClient(t *testing.T) {
 func TestInvoicesGoBackToTheDefaultWithoutTheirDesign(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	design := client.Create(factories.InvoiceDesign.For("organization", &organization))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	design := client.Create(factories.InvoiceDesign.For(&organization, "organization"))
 	invoice := createInvoice(client, &organization, "2026001")
 	path := client.Route("invoices.edit", "invoice", invoice.ID)
 	browser := client.ActingAs(&user)
@@ -427,7 +426,7 @@ func TestInvoicesGoBackToTheDefaultWithoutTheirDesign(t *testing.T) {
 func TestSearchFindsInvoices(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	invoice := createInvoice(client, &organization, "2026001")
 	createProforma(client, &organization, "PF2026009")
 	browser := client.ActingAs(&user)
@@ -468,7 +467,7 @@ func TestNextInvoiceNumberStartsEveryYearWithOne(t *testing.T) {
 func TestDeclaredQuartersLockTheirInvoices(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	invoice := createInvoice(client, &organization, "2026001")
 	proforma := createProforma(client, &organization, "PF2026001")
 	path := client.Route("invoices.edit", "invoice", invoice.ID)

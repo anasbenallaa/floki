@@ -40,12 +40,16 @@ type SaveTransaction struct {
 }
 
 func (f *SaveTransaction) Rules(r *web.Request) (validation.Rules, error) {
+	return f.rules(r)
+}
+
+func (f *SaveTransaction) rules(ctx context.Context) (validation.Rules, error) {
 	var err error
-	if f.organization, err = actions.FindOrganization(r, models.LLC); err != nil {
+	if f.organization, err = actions.FindOrganization(ctx, models.LLC); err != nil {
 		return validation.Rules{}, err
 	}
 
-	accounts, err := model.Related[models.Account](&f.organization, "accounts").Get(r)
+	accounts, err := model.Related[models.Account](&f.organization, "accounts").Get(ctx)
 	if err != nil {
 		return validation.Rules{}, err
 	}
@@ -69,7 +73,7 @@ func (f *SaveTransaction) Rules(r *web.Request) (validation.Rules, error) {
 
 	return validation.For(f,
 		rule.Field(&f.Type, rule.Required, rule.In(models.TransactionTypes...)),
-		rule.Field(&f.Date, append(actions.PastDay(r, "This day hasn't come yet."), f.isOpen(r))...),
+		rule.Field(&f.Date, append(actions.PastDay(ctx, "This day hasn't come yet."), f.isOpen())...),
 		rule.Field(&f.AccountID,
 			rule.When(f.Type != models.MoneyOut, rule.Required),
 			isAccount(f.AccountID)).Label("account"),
@@ -100,7 +104,7 @@ func (f *SaveTransaction) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Category,
 			rule.When(!isTransfer && !f.IsDraft, rule.Message(rule.Required, "Choose a category, or save it as a draft.")),
 			rule.When(!isTransfer, rule.In(models.CategoryValues()...), f.fitsCategory())),
-		rule.Field(&f.ClientID, model.Exists[models.Client]().Where("user_id", models.CurrentUser(r).ID)).Label("client"),
+		rule.Field(&f.ClientID, model.Exists[models.Client]().Where("user_id", models.CurrentUser(ctx).ID)).Label("client"),
 		rule.Field(&f.Counterparty, rule.Max(255)).Label("name"),
 		rule.Field(&f.Description, rule.Max(255)),
 		rule.Field(&f.Note, rule.Max(2000)),
@@ -124,7 +128,7 @@ func (f *SaveTransaction) fitsCategory() validation.Rule {
 }
 
 // isOpen checks that the day isn't in a month that's locked.
-func (f *SaveTransaction) isOpen(r *web.Request) validation.Rule {
+func (f *SaveTransaction) isOpen() validation.Rule {
 	return rule.Func(func(ctx context.Context, field validation.Field) error {
 		locked, err := isLocked(ctx, &f.organization, f.Date)
 		if err != nil {
@@ -212,7 +216,7 @@ func Store(r *web.Request) *web.Response {
 	var transaction models.Transaction
 	form.fill(&transaction)
 
-	if err := model.CreateRelated(r, &form.organization, "transactions", &transaction); err != nil {
+	if err := model.CreateRelated(r, &form.organization, &transaction, "transactions"); err != nil {
 		return web.Fail(err)
 	}
 

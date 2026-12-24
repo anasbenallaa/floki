@@ -42,11 +42,11 @@ func rawSecret(t *testing.T, client *laraveltest.Client, secret vaultSecret) str
 func TestTheSecretsOfTheVaultAreEncryptedInTheDatabase(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Password = crypt.NewEncrypted("hunter2")
 		l.Notes = new(crypt.NewEncrypted("Ask Sara for access"))
 	})
-	client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.AccessKeyID = crypt.NewEncrypted("AKIA-key-id")
 		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
 		k.Notes = new(crypt.NewEncrypted("Read and write"))
@@ -82,7 +82,7 @@ func TestTheSecretsOfTheVaultAreEncryptedInTheDatabase(t *testing.T) {
 func TestASecretThatWasChangedInTheDatabaseDoesntDecrypt(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	key := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.AccessKeyID = crypt.NewEncrypted("AKIA-key-id")
 		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
 	})

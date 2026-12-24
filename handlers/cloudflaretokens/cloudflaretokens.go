@@ -129,7 +129,7 @@ func Store(r *web.Request) *web.Response {
 		return refused(err)
 	}
 
-	if err := model.CreateRelated(r, models.CurrentUser(r), "cloudflare_tokens", &token); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &token, "cloudflare_tokens"); err != nil {
 		return web.Fail(err)
 	}
 

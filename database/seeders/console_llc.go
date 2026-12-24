@@ -168,7 +168,7 @@ func saveConsoleAccounts(ctx context.Context, organization *models.Organization,
 				account.StatementBalance, account.StatementOn = &balance, source.LastStatementDate
 			}
 
-			if err := model.CreateRelated(ctx, organization, "accounts", &account); err != nil {
+			if err := model.CreateRelated(ctx, organization, &account, "accounts"); err != nil {
 				return nil, err
 			}
 		default:
@@ -321,7 +321,7 @@ func saveConsoleTransaction(ctx context.Context, organization *models.Organizati
 		}
 	}
 
-	if err := model.CreateRelated(ctx, organization, "transactions", &transaction); err != nil {
+	if err := model.CreateRelated(ctx, organization, &transaction, "transactions"); err != nil {
 		return err
 	}
 

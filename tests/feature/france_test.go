@@ -75,7 +75,7 @@ func TestOnlyACompanyInFranceNeedsASIREN(t *testing.T) {
 func TestAClientInFranceThatWasSavedBeforeStillOpensAndSaves(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	v2m := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	v2m := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name, c.Country = "V2M COURTAGE", "FR"
 		c.Identifiers.V = map[string]string{"vat_number": "FR47947790051", "registration_number": "94779005100033"}
 	})
@@ -92,8 +92,8 @@ func TestAClientInFranceThatWasSavedBeforeStillOpensAndSaves(t *testing.T) {
 func TestIncomeFromAClientInFranceIsInEurosUntilTheBankPays(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	v2m := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	v2m := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name, c.Country = "V2M COURTAGE", "FR"
 	})
 	client.TravelTo(time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
@@ -159,8 +159,8 @@ func TestIncomeFromAClientInFranceIsInEurosUntilTheBankPays(t *testing.T) {
 func TestDirhamIncomeStaysInDirhams(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	acme := client.Create(factories.Client.For("user", &user))
+	client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	acme := client.Create(factories.Client.For(&user, "user"))
 	client.TravelTo(time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -178,8 +178,8 @@ func TestDirhamIncomeStaysInDirhams(t *testing.T) {
 func TestIncomeInEurosFollowsTheQuarterThatTheBankPaidIn(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	v2m := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Country = "FR" })
+	client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	v2m := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Country = "FR" })
 	client.TravelTo(time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -206,8 +206,8 @@ func TestIncomeInEurosFollowsTheQuarterThatTheBankPaidIn(t *testing.T) {
 func TestAnInvoiceInEurosKeepsTheDirhamsThatTheBankCredited(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	v2m := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name, c.Country = "V2M", "FR" })
+	client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	v2m := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name, c.Country = "V2M", "FR" })
 	client.TravelTo(time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 

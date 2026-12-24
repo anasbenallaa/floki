@@ -34,7 +34,7 @@ func incomeInput(values map[string]any) map[string]any {
 }
 
 func createIncome(client *laraveltest.Client, organization *models.Organization, day string, amount int64) models.Income {
-	return client.Create(factories.Income.For("organization", organization), func(i *models.Income) {
+	return client.Create(factories.Income.For(organization, "organization"), func(i *models.Income) {
 		i.ReceivedOn, _ = date.Parse(day)
 		i.Amount = amount
 	})
@@ -79,8 +79,8 @@ func TestIncomeHasTheYearsFrom2026ToTheCurrentOne(t *testing.T) {
 func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -125,8 +125,8 @@ func TestUsersCanAddChangeAndDeleteIncome(t *testing.T) {
 func TestIncomeWithoutAnInvoiceCanBeSeenAndChanged(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
 	income := createIncome(client, &organization, "2026-11-02", 120000)
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
@@ -155,7 +155,7 @@ func TestIncomeWithoutAnInvoiceCanBeSeenAndChanged(t *testing.T) {
 func TestIncomeIsChecked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	theirs := client.Create(factories.Client.For("user", factories.User))
+	theirs := client.Create(factories.Client.For(factories.User, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -188,8 +188,7 @@ func TestIncomeIsChecked(t *testing.T) {
 func TestUsersCantSeeOrChangeTheIncomeOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	theirs := client.Create(factories.Income.For("organization",
-		factories.Organization.State(factories.SelfEmployed).For("user", factories.User)))
+	theirs := client.Create(factories.Income.For(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"), "organization"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 	path := fmt.Sprintf("/income/%d", theirs.ID)
@@ -203,7 +202,7 @@ func TestUsersCantSeeOrChangeTheIncomeOfOthers(t *testing.T) {
 func TestDeletedClientsLeaveTheirNameOnTheirIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 	browser.PostJSON("/income", incomeInput(map[string]any{"client_id": acme.ID}))
@@ -219,7 +218,7 @@ func TestDeletedClientsLeaveTheirNameOnTheirIncome(t *testing.T) {
 func TestEveryQuarterHasWhatItCosts(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC))
 
 	createIncome(client, &organization, "2026-01-01", 1_000_000)
@@ -246,7 +245,7 @@ func TestEveryQuarterHasWhatItCosts(t *testing.T) {
 func TestAYearIsComparedWithTheOneBefore(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2027, 5, 10, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -303,20 +302,20 @@ func TestTheContributionGoesByTheTaxOfTheQuarter(t *testing.T) {
 func TestClientsInMoroccoAboveTheLimitAreNamed(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 
 	for country, name := range map[string]string{"MA": "Atlas", "FR": "Seine"} {
-		saved := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+		saved := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 			c.Name = name
 			c.Country = country
 		})
-		client.CreateMany(3, factories.Income.For("organization", &organization), func(i *models.Income) {
+		client.CreateMany(3, factories.Income.For(&organization, "organization"), func(i *models.Income) {
 			i.ClientID = &saved.ID
 			i.Amount = 40_000_00
 		})
 	}
-	client.CreateMany(2, factories.Income.For("organization", &organization), func(i *models.Income) {
+	client.CreateMany(2, factories.Income.For(&organization, "organization"), func(i *models.Income) {
 		i.ClientName = new("Sara")
 		i.Amount = 40_000_00
 	})
@@ -327,7 +326,7 @@ func TestClientsInMoroccoAboveTheLimitAreNamed(t *testing.T) {
 func TestQuartersCanBeDeclared(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	createIncome(client, &organization, "2026-06-30", 100_000)
 	createIncome(client, &organization, "2026-07-01", 250_000)
 	createIncome(client, &organization, "2026-09-30", 250_000)
@@ -360,7 +359,7 @@ func TestQuartersCanBeDeclared(t *testing.T) {
 func TestDeclarationsKeepTheirPapers(t *testing.T) {
 	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 	declare := url.Values{"_method": {"PUT"}, "declared_on": {"2026-10-05"}}
@@ -430,14 +429,13 @@ func TestDeclarationsAreChecked(t *testing.T) {
 func TestSearchFindsIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	client.Create(factories.Income.For("organization", &organization), func(i *models.Income) {
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	client.Create(factories.Income.For(&organization, "organization"), func(i *models.Income) {
 		i.ClientID = &acme.ID
 		i.Note = new("Website")
 	})
-	client.Create(factories.Income.For("organization",
-		factories.Organization.State(factories.SelfEmployed).For("user", factories.User)),
+	client.Create(factories.Income.For(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"), "organization"),
 		func(i *models.Income) { i.Note = new("Their website") })
 	browser := client.ActingAs(&user)
 
@@ -452,7 +450,7 @@ const declaredQuarterError = "This quarter is declared. Remove the declaration t
 func TestDeclaredQuartersLockTheirIncome(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	q1 := createIncome(client, &organization, "2026-03-10", 120000)
 	q4 := createIncome(client, &organization, "2026-11-02", 50000)
 	path := fmt.Sprintf("/income/%d", q1.ID)

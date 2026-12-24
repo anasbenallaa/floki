@@ -41,12 +41,12 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.CreateRelated(r, models.CurrentUser(r), "alerts", &models.Alert{
+	err = model.CreateRelated(r, models.CurrentUser(r), &models.Alert{
 		Category:    "Security",
 		Title:       "Password changed",
 		Description: "If this wasn't you, log out and reset your password.",
 		URL:         "/settings/password",
-	})
+	}, "alerts")
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -31,7 +31,7 @@ func transactionInput(values map[string]any) map[string]any {
 }
 
 func createAccount(client *laraveltest.Client, organization *models.Organization, name, currency string) models.Account {
-	return client.Create(factories.Account.For("organization", organization), func(a *models.Account) {
+	return client.Create(factories.Account.For(organization, "organization"), func(a *models.Account) {
 		a.Name = name
 		a.Currency = currency
 		a.OpeningBalance = 0
@@ -64,10 +64,10 @@ func TestTransactionsNeedAVerifiedUser(t *testing.T) {
 func TestUsersCanAddChangeAndDeleteTransactions(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	dollars := createAccount(client, &organization, "Wise USD", "USD")
 	euros := createAccount(client, &organization, "Wise EUR", "EUR")
-	acme := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Acme" })
+	acme := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Acme" })
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 
@@ -136,11 +136,11 @@ func TestUsersCanAddChangeAndDeleteTransactions(t *testing.T) {
 func TestTransactionsAreChecked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	dollars := createAccount(client, &organization, "Wise USD", "USD")
 	euros := createAccount(client, &organization, "Wise EUR", "EUR")
-	theirAccount := client.Create(factories.Account.For("organization", factories.Organization.For("user", factories.User)))
-	theirClient := client.Create(factories.Client.For("user", factories.User))
+	theirAccount := client.Create(factories.Account.For(factories.Organization.For(factories.User, "user"), "organization"))
+	theirClient := client.Create(factories.Client.For(factories.User, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
 	transfer := map[string]any{"type": "transfer", "account_id": dollars.ID, "to_account_id": euros.ID, "to_amount": 900}
@@ -202,7 +202,7 @@ func merge(values ...map[string]any) map[string]any {
 func TestTheLedgerAddsUpTheYear(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	dollars := createAccount(client, &organization, "Wise USD", "USD")
 	euros := createAccount(client, &organization, "Wise EUR", "EUR")
 	withCategory := func(category models.Category, kind models.TransactionType, amount int64) func(*models.Transaction) {
@@ -261,8 +261,8 @@ func TestTheLedgerAddsUpTheYear(t *testing.T) {
 func TestBalancesComeFromTheTransactions(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
-	account := client.Create(factories.Account.For("organization", &organization), func(a *models.Account) {
+	organization := client.Create(factories.Organization.For(&user, "user"))
+	account := client.Create(factories.Account.For(&organization, "organization"), func(a *models.Account) {
 		a.Name = "Wise USD"
 		a.OpeningBalance = 100000
 		a.OpenedOn = &date.Date{Year: 2026, Month: time.March, Day: 1}
@@ -308,7 +308,7 @@ func TestBalancesComeFromTheTransactions(t *testing.T) {
 func TestMonthsCanBeLocked(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	account := createAccount(client, &organization, "Wise USD", "USD")
 	draft := createTransaction(client, &account, "2026-10-05", func(t *models.Transaction) {
 		t.Category = nil
@@ -350,7 +350,7 @@ func TestMonthsCanBeLocked(t *testing.T) {
 func TestFilingsHaveDeadlines(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.FormedOn = &date.Date{Year: 2026, Month: time.September, Day: 21}
 		o.AgentRenewsOn = &date.Date{Year: 2026, Month: time.December, Day: 15}
 	})
@@ -398,7 +398,7 @@ func TestFilingsHaveDeadlines(t *testing.T) {
 func TestUsersCantSeeOrChangeTheTransactionsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	theirAccount := client.Create(factories.Account.For("organization", factories.Organization.For("user", factories.User)))
+	theirAccount := client.Create(factories.Account.For(factories.Organization.For(factories.User, "user"), "organization"))
 	theirs := createTransaction(client, &theirAccount, "2026-03-10")
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	browser := client.ActingAs(&user)
@@ -413,9 +413,9 @@ func TestUsersCantSeeOrChangeTheTransactionsOfOthers(t *testing.T) {
 func TestSearchFindsTransactions(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.Account.For("organization", factories.Organization.For("user", &user)))
+	account := client.Create(factories.Account.For(factories.Organization.For(&user, "user"), "organization"))
 	createTransaction(client, &account, "2026-03-10", func(t *models.Transaction) { t.Description = new("Website redesign") })
-	theirAccount := client.Create(factories.Account.For("organization", factories.Organization.For("user", factories.User)))
+	theirAccount := client.Create(factories.Account.For(factories.Organization.For(factories.User, "user"), "organization"))
 	createTransaction(client, &theirAccount, "2026-03-10", func(t *models.Transaction) { t.Description = new("Their website") })
 	browser := client.ActingAs(&user)
 

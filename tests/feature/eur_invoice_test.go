@@ -13,13 +13,13 @@ import (
 func TestAnInvoiceToACompanyInFranceHasEverythingThatItsPaperSays(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	v2m := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	v2m := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name, c.Country = "V2M COURTAGE", "FR"
 		c.Address, c.City, c.ZipCode = new("12 rue Nationale"), new("VILLEFRANCHE-SUR-SAONE"), new("69400")
 		c.Identifiers.V = map[string]string{"vat_number": "FR47947790051", "registration_number": "94779005100033"}
 	})
-	atlas := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	atlas := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name = "Atlas"
 		c.Identifiers.V = map[string]string{"ice": "001234567000089"}
 	})
@@ -29,7 +29,7 @@ func TestAnInvoiceToACompanyInFranceHasEverythingThatItsPaperSays(t *testing.T) 
 	paid := func(number string, c models.Client, currency *string) models.Invoice {
 		income := createIncome(client, &organization, "2026-12-15", 6000)
 
-		return client.Create(factories.Invoice.For("organization", &organization).For("income", &income),
+		return client.Create(factories.Invoice.For(&organization, "organization").For(&income, "income"),
 			func(i *models.Invoice) {
 				i.Number, i.ClientID, i.Currency = number, &c.ID, currency
 			})
