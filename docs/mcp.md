@@ -2,25 +2,33 @@
 
 Floki has a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP), so an AI tool can read your books and add transactions. It's built with [laravel-go-mcp](https://github.com/reusserdesign/laravel-go-mcp), a community port of Laravel MCP, and its tools are in `mcpservers/`.
 
-## Turn it on
+## Make a key
 
-Set these variables where Floki runs (in Coolify: the application's environment variables), then redeploy:
+In Floki, open **Settings → MCP keys**, make a key and give it a name, such as the tool that will use it. The page shows the key once, with the link (`APP_URL` plus `/mcp`). Floki keeps only a SHA-256 hash of it. **Revoke** on the same page stops a key right away.
+
+A key opens the books of the user who made it. Whoever has it can read that user's finances and add transactions, so keep it like a password. A browser session doesn't open `/mcp`, only a key or token does, and each IP address gets 60 requests a minute.
+
+### A token from the environment
+
+Still supported, next to the keys:
 
 | Variable | |
 | --- | --- |
-| `MCP_TOKEN` | Required. A secret of at least 32 characters, such as from `openssl rand -hex 32`. Without it, every request is refused. |
-| `MCP_USER_EMAIL` | Whose books the token opens. It can stay empty while Floki has only one user. |
-
-Whoever has the token can read that user's finances and add transactions, so keep it like a password. To revoke it, change `MCP_TOKEN` and redeploy. A browser session doesn't open `/mcp`, only the token does, and each IP address gets 60 requests a minute.
+| `MCP_TOKEN` | Optional. A secret of at least 32 characters, such as from `openssl rand -hex 32`. To revoke it, change it and redeploy. |
+| `MCP_USER_EMAIL` | Whose books `MCP_TOKEN` opens. It can stay empty while Floki has only one user. |
 
 ## Connect a client
 
-Replace `floki.example.com` and `<token>`.
+Every client needs the link and the header `Authorization: Bearer <key>`. Replace `floki.example.com` and `<key>`.
+
+**Claude** (claude.ai and Claude Desktop): add a custom connector with the link, then add the request header `Authorization` with the value `Bearer <key>`. If the dialog asks how to sign in, choose API key or No sign-in ([Claude's guide](https://claude.com/docs/connectors/custom/remote-mcp)).
+
+**Grok** (grok.com): Connectors → New Connector → Custom, enter the link, and give the key where it asks for authentication. With the Grok CLI, or the xAI API's `mcp` tool, send the header yourself.
 
 Claude Code:
 
 ```sh
-claude mcp add --transport http floki https://floki.example.com/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http floki https://floki.example.com/mcp --header "Authorization: Bearer <key>"
 ```
 
 Cursor, in `~/.cursor/mcp.json`:
@@ -30,13 +38,13 @@ Cursor, in `~/.cursor/mcp.json`:
   "mcpServers": {
     "floki": {
       "url": "https://floki.example.com/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+      "headers": { "Authorization": "Bearer <key>" }
     }
   }
 }
 ```
 
-A client that only starts local servers, such as Claude Desktop's config file, can go through [mcp-remote](https://www.npmjs.com/package/mcp-remote):
+A client that only starts local servers can go through [mcp-remote](https://www.npmjs.com/package/mcp-remote):
 
 ```json
 {
@@ -44,13 +52,13 @@ A client that only starts local servers, such as Claude Desktop's config file, c
     "floki": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://floki.example.com/mcp", "--header", "Authorization:${FLOKI_AUTH}"],
-      "env": { "FLOKI_AUTH": "Bearer <token>" }
+      "env": { "FLOKI_AUTH": "Bearer <key>" }
     }
   }
 }
 ```
 
-Connectors that only sign in with OAuth, such as the ones added from the claude.ai or ChatGPT websites, can't use a token yet.
+**ChatGPT** can't use a key: its connectors sign in with OAuth, which Floki doesn't have ([OpenAI's guide](https://developers.openai.com/apps-sdk/build/auth)).
 
 ## Tools
 
