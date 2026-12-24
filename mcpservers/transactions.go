@@ -3,12 +3,14 @@ package mcpservers
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
 
 	mcp "github.com/reusserdesign/laravel-go-mcp"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 
 	"app/actions"
 	"app/handlers/transactions"
@@ -216,6 +218,64 @@ func categoryValues() []string {
 }
 
 func (CreateTransaction) Handle(r *mcp.Request) (*mcp.Response, error) {
+	form, data, problem, err := read(r)
+	if err != nil || problem != "" {
+		return mcp.Error(problem), err
+	}
+
+	added, failed, err := transactions.Add(r, form, data)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(failed) > 0 {
+		return mcp.Error(explain(failed)), nil
+	}
+
+	if err := model.Load(r, &added, "client"); err != nil {
+		return nil, err
+	}
+
+	return mcp.Structured(map[string]any{"added": describe(added)}), nil
+}
+
+// Preview is the transaction that create-transaction would add, without adding it. The problem says why it would be
+// refused. The rates that were taken from the books are returned as arguments, so that adding it later saves what
+// was shown.
+func Preview(r *mcp.Request) (models.Transaction, map[string]any, string, error) {
+	var none models.Transaction
+
+	form, data, problem, err := read(r)
+	if err != nil || problem != "" {
+		return none, nil, problem, err
+	}
+
+	preview, failed, err := transactions.Check(r, form, data)
+	if err != nil || len(failed) > 0 {
+		return none, nil, explain(failed), err
+	}
+
+	arguments := maps.Clone(r.Arguments())
+	for _, name := range []string{"mad_rate", "usd_rate"} {
+		if rate, ok := data[name]; ok {
+			arguments[name] = rate
+		}
+	}
+
+	return preview, arguments, "", nil
+}
+
+func explain(failed validation.Errors) string {
+	messages := []string{"Nothing was added."}
+	for _, field := range failed {
+		messages = append(messages, field.Field+": "+strings.Join(field.Messages, " "))
+	}
+
+	return strings.Join(messages, "\n")
+}
+
+// read turns the arguments of create-transaction into the form and what it was filled with.
+func read(r *mcp.Request) (*transactions.SaveTransaction, map[string]any, string, error) {
 	data := map[string]any{}
 	for name, value := range r.Arguments() {
 		if words, ok := value.(string); ok {
@@ -231,7 +291,7 @@ func (CreateTransaction) Handle(r *mcp.Request) (*mcp.Response, error) {
 	for _, name := range []string{"to_account_id", "to_amount", "category", "client_id", "counterparty"} {
 		forTransfer := strings.HasPrefix(name, "to_")
 		if _, ok := data[name]; ok && transfer != forTransfer {
-			return mcp.Error(name + " doesn't go with this type of transaction."), nil
+			return nil, nil, name + " doesn't go with this type of transaction.", nil
 		}
 	}
 
@@ -239,7 +299,7 @@ func (CreateTransaction) Handle(r *mcp.Request) (*mcp.Response, error) {
 		if amount, ok := data[name].(float64); ok {
 			value, exact := cents(amount)
 			if !exact {
-				return mcp.Error(name + " can't have more than two decimals."), nil
+				return nil, nil, name + " can't have more than two decimals.", nil
 			}
 			data[name] = value
 		}
@@ -247,43 +307,25 @@ func (CreateTransaction) Handle(r *mcp.Request) (*mcp.Response, error) {
 
 	if day, ok := data["date"].(string); ok {
 		if _, err := date.Parse(day); err != nil {
-			return mcp.Error("date must be a day, as YYYY-MM-DD."), nil
+			return nil, nil, "date must be a day, as YYYY-MM-DD.", nil
 		}
 	}
 
 	if problem, err := fillFromBooks(r, data); err != nil || problem != "" {
-		return mcp.Error(problem), err
+		return nil, nil, problem, err
 	}
 
 	encoded, err := json.Marshal(data)
 	if err != nil {
-		return nil, err
+		return nil, nil, "", err
 	}
 
 	var form transactions.SaveTransaction
 	if err := json.Unmarshal(encoded, &form); err != nil {
-		return mcp.Error("The arguments are invalid."), nil
+		return nil, nil, "The arguments are invalid.", nil
 	}
 
-	added, failed, err := transactions.Add(r, &form, data)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(failed) > 0 {
-		messages := []string{"Nothing was added."}
-		for _, field := range failed {
-			messages = append(messages, field.Field+": "+strings.Join(field.Messages, " "))
-		}
-
-		return mcp.Error(strings.Join(messages, "\n")), nil
-	}
-
-	if err := model.Load(r, &added, "client"); err != nil {
-		return nil, err
-	}
-
-	return mcp.Structured(map[string]any{"added": describe(added)}), nil
+	return &form, data, "", nil
 }
 
 // fillFromBooks starts the rates the way that the form does, from the latest transactions, and checks that a given

@@ -67,12 +67,18 @@ Connectors that only sign in with OAuth, such as the ones added from the claude.
 
 `create-transaction` is the only one that writes. No tool changes or deletes what's saved, or locks or unlocks a month, and a day in a locked month is refused. Amounts are in whole units (`25.50`), not cents. When the rates are left out, it takes the latest ones in the books, as the form does.
 
-## The assistant's provider
+## The assistant
 
-The AI SDK of Laravel for Go is wired to DeepSeek for the chat that comes later. Nothing uses it yet, and Floki runs the same without it.
+The chat button at the bottom right of every page asks DeepSeek, which uses the tools above inside Floki itself, for the signed-in user. It needs no `MCP_TOKEN`.
+
+It reads freely, but it can't add on its own: `create-transaction` only checks the transaction as the form would, and shows a card with what will be saved. It's saved when the user presses **Confirm**, once, and checked again then, so a month that was locked in between refuses it. A new card replaces the ones of the conversation that still wait. It can't edit or delete anything, or lock or unlock a month.
+
+Conversations are kept in the database (`agent_conversations`, `agent_conversation_messages` and `assistant_proposals`). What you write and what the tools read for an answer, such as transactions, clients and invoices, is sent to DeepSeek.
 
 | Variable | |
 | --- | --- |
-| `DEEPSEEK_API_KEY` | The key. Empty means no assistant. |
+| `DEEPSEEK_API_KEY` | The key. Empty means the chat says it isn't configured, and the rest of Floki works. |
 | `DEEPSEEK_MODEL` | `deepseek-flash` by default. |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` by default. Any OpenAI-compatible API works. |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` by default. |
+
+It calls Chat Completions with DeepSeek's thinking mode off, so the URL has to be DeepSeek's or a proxy of it.
