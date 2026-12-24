@@ -146,7 +146,7 @@ func saveConsoleClients(ctx context.Context, data consoleIncome) (map[int64]int6
 			return nil, fmt.Errorf("client %q has the type %q", source.Name, source.Type)
 		}
 
-		if err := model.CreateRelated(ctx, &user, "clients", &client); err != nil {
+		if err := model.CreateRelated(ctx, &user, &client, "clients"); err != nil {
 			return nil, err
 		}
 

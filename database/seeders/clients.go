@@ -29,7 +29,7 @@ func clients(ctx context.Context) error {
 			continue
 		}
 
-		if err := model.CreateRelated(ctx, &user, "clients", &client); err != nil {
+		if err := model.CreateRelated(ctx, &user, &client, "clients"); err != nil {
 			return err
 		}
 	}

@@ -1,12 +1,14 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	laravel "go.laravel.com"
+	"go.laravel.com/ai"
 	"go.laravel.com/config"
 
 	"app/models"
@@ -31,6 +33,16 @@ type Services struct {
 	WiseSyncFrom string
 	// WhatsApp is Floki's embedded whatsmeow engine, limits and outbound pacing settings.
 	WhatsApp *whatsapp.Engine
+	// MCP is who may use the MCP server, which is closed without a token.
+	MCP MCP
+	// Assistant is the AI provider of the app, which is nil without its key.
+	Assistant *ai.ProviderTarget
+}
+
+type MCP struct {
+	Token string
+	// UserEmail is whose books the token opens. It can stay empty while the app has only one user.
+	UserEmail string
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -63,7 +75,22 @@ func New(env *config.Env, app *laravel.App) Services {
 		),
 		WiseSyncFrom: env.String("WISE_SYNC_FROM", ""),
 		WhatsApp:     newWhatsApp(env),
+		MCP:          MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
+		Assistant:    newAssistant(env),
 	}
+}
+
+// newAssistant is DeepSeek, which speaks the protocol of OpenAI.
+func newAssistant(env *config.Env) *ai.ProviderTarget {
+	key := env.String("DEEPSEEK_API_KEY", "")
+	if key == "" {
+		return nil
+	}
+
+	target := ai.OpenAICompatible(cmp.Or(env.String("DEEPSEEK_BASE_URL", ""), "https://api.deepseek.com"), key).
+		WithModel(ai.ModelID(cmp.Or(env.String("DEEPSEEK_MODEL", ""), "deepseek-flash")))
+
+	return &target
 }
 
 func newWhatsApp(env *config.Env) *whatsapp.Engine {

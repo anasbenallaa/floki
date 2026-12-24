@@ -106,7 +106,7 @@ func Store(r *web.Request) *web.Response {
 	var login models.Login
 	form.fill(&login)
 
-	if err := model.CreateRelated(r, models.CurrentUser(r), "logins", &login); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &login, "logins"); err != nil {
 		return web.Fail(err)
 	}
 

@@ -20,6 +20,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mcpservers"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -72,6 +73,8 @@ func Options() laravel.Options {
 		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
+
+		Packages: []laravel.Package{mcpservers.Package()},
 
 		Register: func(app *laravel.Registrar) error {
 			app.Mailer("smtp", support.SMTP{Address: net.JoinHostPort(

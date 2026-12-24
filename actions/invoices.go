@@ -114,7 +114,7 @@ func AddProforma(ctx context.Context, organization *models.Organization, details
 	}
 	invoice.Currency = currency
 
-	return model.CreateRelated(ctx, organization, "invoices", invoice)
+	return model.CreateRelated(ctx, organization, invoice, "invoices")
 }
 
 // AddIncome saves an invoice that was paid already, with its income. It gets the next number of its year unless it has

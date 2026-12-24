@@ -110,7 +110,7 @@ func saveConsoleLoan(ctx context.Context, organization *models.Organization, typ
 			DueOn:  &due,
 			Note:   blank(item.Notes),
 		}
-		if err := model.CreateRelated(ctx, organization, "loans", &loan); err != nil {
+		if err := model.CreateRelated(ctx, organization, &loan, "loans"); err != nil {
 			return err
 		}
 	} else if err != nil {

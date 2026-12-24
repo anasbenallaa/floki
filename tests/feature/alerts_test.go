@@ -13,7 +13,7 @@ import (
 
 func TestAlertsNeedAUser(t *testing.T) {
 	client := tests.New(t)
-	alert := client.Create(factories.Alert.For("user", factories.User))
+	alert := client.Create(factories.Alert.For(factories.User, "user"))
 
 	client.GetJSON("/alerts").AssertUnauthorized()
 	client.GetJSON("/alerts/unread").AssertUnauthorized()
@@ -26,9 +26,9 @@ func TestAlertsNeedAUser(t *testing.T) {
 func TestUsersSeeOnlyTheirOwnAlertsWithTheNewestFirst(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	older := client.Create(factories.Alert.For("user", &user))
-	newer := client.Create(factories.Alert.For("user", &user))
-	client.Create(factories.Alert.For("user", factories.User))
+	older := client.Create(factories.Alert.For(&user, "user"))
+	newer := client.Create(factories.Alert.For(&user, "user"))
+	client.Create(factories.Alert.For(factories.User, "user"))
 
 	client.ActingAs(&user).GetJSON("/alerts").
 		AssertOK().
@@ -41,7 +41,7 @@ func TestUsersSeeOnlyTheirOwnAlertsWithTheNewestFirst(t *testing.T) {
 func TestAlertsLoadInPages(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.CreateMany(16, factories.Alert.For("user", &user))
+	client.CreateMany(16, factories.Alert.For(&user, "user"))
 
 	first := client.ActingAs(&user).GetJSON("/alerts").AssertJSONCount("data", 15).JSON[struct {
 		NextCursor string `json:"next_cursor"`
@@ -55,8 +55,8 @@ func TestAlertsLoadInPages(t *testing.T) {
 func TestUsersCanSeeOnlyUnreadAlerts(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	unread := client.Create(factories.Alert.For("user", &user))
-	client.Create(factories.Alert.For("user", &user), func(a *models.Alert) { a.ReadAt = new(date.Now(client.Context())) })
+	unread := client.Create(factories.Alert.For(&user, "user"))
+	client.Create(factories.Alert.For(&user, "user"), func(a *models.Alert) { a.ReadAt = new(date.Now(client.Context())) })
 
 	client.ActingAs(&user).GetJSON("/alerts?unread=true").
 		AssertJSONCount("data", 1).
@@ -71,10 +71,10 @@ func TestPagesCanAskForNewAlerts(t *testing.T) {
 
 	browser.GetJSON("/alerts/unread").AssertJSONPath("count", 0).AssertJSONCount("latest", 0)
 
-	client.CreateMany(2, factories.Alert.For("user", &user))
-	latest := client.Create(factories.Alert.For("user", &user))
-	client.Create(factories.Alert.For("user", &user), func(a *models.Alert) { a.ReadAt = new(date.Now(client.Context())) })
-	client.Create(factories.Alert.For("user", factories.User))
+	client.CreateMany(2, factories.Alert.For(&user, "user"))
+	latest := client.Create(factories.Alert.For(&user, "user"))
+	client.Create(factories.Alert.For(&user, "user"), func(a *models.Alert) { a.ReadAt = new(date.Now(client.Context())) })
+	client.Create(factories.Alert.For(factories.User, "user"))
 
 	browser.GetJSON("/alerts/unread").
 		AssertJSONPath("count", 3).
@@ -96,8 +96,8 @@ func TestAskingForNewAlertsKeepsWhatWasFlashed(t *testing.T) {
 func TestOpeningAnAlertMarksItAsRead(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	mine := client.Create(factories.Alert.For("user", &user), func(a *models.Alert) { a.URL = "/settings/passkeys" })
-	theirs := client.Create(factories.Alert.For("user", factories.User))
+	mine := client.Create(factories.Alert.For(&user, "user"), func(a *models.Alert) { a.URL = "/settings/passkeys" })
+	theirs := client.Create(factories.Alert.For(factories.User, "user"))
 
 	client.ActingAs(&user).Patch(client.Route("alerts.update", "alert", &theirs), nil).AssertNotFound()
 	client.AssertDatabaseHas("alerts", db.Values{"id": theirs.ID, "read_at": nil})
@@ -110,8 +110,8 @@ func TestOpeningAnAlertMarksItAsRead(t *testing.T) {
 func TestUsersCanMarkAllTheirAlertsAsRead(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.CreateMany(2, factories.Alert.For("user", &user))
-	theirs := client.Create(factories.Alert.For("user", factories.User))
+	client.CreateMany(2, factories.Alert.For(&user, "user"))
+	theirs := client.Create(factories.Alert.For(factories.User, "user"))
 	browser := client.ActingAs(&user)
 
 	browser.Get("/dashboard").AssertProp("unreadAlerts", 2)

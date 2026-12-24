@@ -80,7 +80,7 @@ func TestStorageKeysAreChecked(t *testing.T) {
 func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	key := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Backups"
 		k.Tag = new("Nexudev Staging")
 		k.AccessKeyID = crypt.NewEncrypted("key-id")
@@ -90,11 +90,11 @@ func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 	tagged := func(tag string) func(k *models.StorageKey) {
 		return func(k *models.StorageKey) { k.Tag = new(tag) }
 	}
-	client.Create(factories.StorageKey.For("user", &user), tagged("Nexudev Staging"))
-	client.Create(factories.StorageKey.For("user", &user), tagged("Floki"))
-	client.Create(factories.StorageKey.For("user", &user))
+	client.Create(factories.StorageKey.For(&user, "user"), tagged("Nexudev Staging"))
+	client.Create(factories.StorageKey.For(&user, "user"), tagged("Floki"))
+	client.Create(factories.StorageKey.For(&user, "user"))
 	stranger := client.Create(factories.User)
-	client.Create(factories.StorageKey.For("user", &stranger), tagged("Someone else's"))
+	client.Create(factories.StorageKey.For(&stranger, "user"), tagged("Someone else's"))
 	path := client.Route("storage-keys.show", "key", key.ID)
 	browser := client.ActingAs(&user).From(path)
 
@@ -122,11 +122,11 @@ func TestOpeningAStorageKeyNeedsThePassword(t *testing.T) {
 func TestUsersCanChangeAndDeleteAStorageKey(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	key := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Notes = new(crypt.NewEncrypted("Read and write"))
 	})
 	path := client.Route("storage-keys.show", "key", key.ID)
-	browser := client.ActingAs(&user).From(path)
+	browser := client.ActingAs(&user).From(localPath(path))
 	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	browser.
@@ -157,7 +157,7 @@ func TestUsersCanChangeAndDeleteAStorageKey(t *testing.T) {
 func TestALockedVaultKeepsItsStorageKeysAsTheyAre(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	key := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.SecretAccessKey = crypt.NewEncrypted("top-secret")
 	})
 	path := client.Route("storage-keys.show", "key", key.ID)
@@ -182,7 +182,7 @@ func TestALockedVaultKeepsItsStorageKeysAsTheyAre(t *testing.T) {
 func TestUsersCannotReachTheStorageKeysOfOthers(t *testing.T) {
 	client := tests.New(t)
 	owner, stranger := client.Create(factories.User), client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &owner))
+	key := client.Create(factories.StorageKey.For(&owner, "user"))
 	path := client.Route("storage-keys.show", "key", key.ID)
 	browser := client.ActingAs(&stranger)
 

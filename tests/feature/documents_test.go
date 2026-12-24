@@ -137,10 +137,10 @@ func TestDocumentsMustMatchTheOrganization(t *testing.T) {
 func TestDocumentsCannotBeOpenedOnTheOtherOrganization(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	llc := client.Create(factories.Organization.For("user", &user))
-	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	llcDocument := client.Create(factories.Document.For("organization", &llc))
-	seDocument := client.Create(factories.Document.For("organization", &selfEmployed), func(d *models.Document) {
+	llc := client.Create(factories.Organization.For(&user, "user"))
+	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	llcDocument := client.Create(factories.Document.For(&llc, "organization"))
+	seDocument := client.Create(factories.Document.For(&selfEmployed, "organization"), func(d *models.Document) {
 		d.Type = models.CNSSAttestation
 		d.Title = "CNSS"
 	})
@@ -155,8 +155,8 @@ func TestDocumentsCannotBeOpenedOnTheOtherOrganization(t *testing.T) {
 func TestUsersCannotReachTheDocumentsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	owner, stranger := client.Create(factories.User), client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &owner))
-	document := client.Create(factories.Document.For("organization", &organization))
+	organization := client.Create(factories.Organization.For(&owner, "user"))
+	document := client.Create(factories.Document.For(&organization, "organization"))
 	path := client.Route("documents.show", "organization", "llc", "document", document.ID)
 
 	client.ActingAs(&stranger).Get(path).AssertNotFound()

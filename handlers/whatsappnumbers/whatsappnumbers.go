@@ -55,7 +55,7 @@ func Store(r *web.Request) *web.Response {
 		SessionID: actions.NewSessionID(),
 		Status:    models.NumberPending,
 	}
-	if err := model.CreateRelated(r, &client, "numbers", &number); err != nil {
+	if err := model.CreateRelated(r, &client, &number, "numbers"); err != nil {
 		return web.Fail(err)
 	}
 

@@ -93,7 +93,7 @@ func TestEveryOrganizationHasItsOwnExpensesInAYear(t *testing.T) {
 func TestAnEmptyYearGetsTheLastOneBeforeIt(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
+	organization := client.Create(factories.Organization.For(&user, "user"))
 	client.TravelTo(time.Date(2029, 1, 1, 12, 0, 0, 0, time.UTC))
 
 	for year, lines := range map[int][]models.ExpenseLine{
@@ -102,7 +102,7 @@ func TestAnEmptyYearGetsTheLastOneBeforeIt(t *testing.T) {
 		2028: {},
 		2030: {{ID: "a", Name: "Later"}},
 	} {
-		client.Create(factories.ExpenseSheet.For("organization", &organization), func(s *models.ExpenseSheet) {
+		client.Create(factories.ExpenseSheet.For(&organization, "organization"), func(s *models.ExpenseSheet) {
 			s.Year = year
 			s.Lines = db.NewJSON(lines)
 		})
@@ -144,8 +144,8 @@ func TestSearchFindsExpenses(t *testing.T) {
 	named := func(name string) func(*models.ExpenseSheet) {
 		return func(s *models.ExpenseSheet) { s.Lines.V[0].Name = name }
 	}
-	client.Create(factories.ExpenseSheet.For("organization", factories.Organization.For("user", &user)), named("Cloud hosting"))
-	client.Create(factories.ExpenseSheet.For("organization", factories.Organization.For("user", factories.User)), named("Cloud storage"))
+	client.Create(factories.ExpenseSheet.For(factories.Organization.For(&user, "user"), "organization"), named("Cloud hosting"))
+	client.Create(factories.ExpenseSheet.For(factories.Organization.For(factories.User, "user"), "organization"), named("Cloud storage"))
 	browser := client.ActingAs(&user)
 
 	assertFinds(t, browser, "cloud", "Expenses: Cloud hosting, LLC, 2026")

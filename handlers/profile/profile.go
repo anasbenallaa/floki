@@ -80,12 +80,12 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		err = model.CreateRelated(r, user, "alerts", &models.Alert{
+		err = model.CreateRelated(r, user, &models.Alert{
 			Category:    "Account",
 			Title:       "Email changed",
 			Description: fmt.Sprintf("Your account now uses %s. Verify it with the link we sent there.", form.Email),
 			URL:         "/settings/profile",
-		})
+		}, "alerts")
 		if err != nil {
 			return web.Fail(err)
 		}

@@ -147,7 +147,7 @@ func Store(r *web.Request) *web.Response {
 	var account models.EmailAccount
 	form.fill(&account)
 
-	if err := model.CreateRelated(r, models.CurrentUser(r), "email_accounts", &account); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &account, "email_accounts"); err != nil {
 		return web.Fail(err)
 	}
 

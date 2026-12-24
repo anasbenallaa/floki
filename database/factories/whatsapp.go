@@ -11,9 +11,9 @@ import (
 
 var WhatsappClient = factory.New(func(fake *factory.Faker) models.WhatsappClient {
 	return models.WhatsappClient{Name: fake.Company()}
-}).For("user", User)
+}).For(User, "user")
 
-// WhatsappNumber is a linked number. Give it the user of its client with For("user", ...) too.
+// WhatsappNumber is a linked number. Give it the user of its client with For(..., "user") too.
 var WhatsappNumber = factory.New(func(fake *factory.Faker) models.WhatsappNumber {
 	return models.WhatsappNumber{
 		Name:      fake.Company(),

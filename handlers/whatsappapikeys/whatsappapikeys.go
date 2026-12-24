@@ -89,7 +89,7 @@ func Store(r *web.Request) *web.Response {
 
 	plain, prefix, hash := actions.NewAPIKey()
 	key := models.WhatsappAPIKey{Name: form.Name, Prefix: prefix, Hash: hash}
-	if err := model.CreateRelated(r, &client, "api_keys", &key); err != nil {
+	if err := model.CreateRelated(r, &client, &key, "api_keys"); err != nil {
 		return web.Fail(err)
 	}
 

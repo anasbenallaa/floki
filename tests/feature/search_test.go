@@ -49,18 +49,18 @@ func TestSearchNeedsAVerifiedUser(t *testing.T) {
 func TestSearchFindsTheDetailsOfOrganizations(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.Type = models.SelfEmployed
 		o.Name = new("Atlas Studio")
 		o.Address = new("12 Rue des Orangers")
 	})
-	client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.Name = new("Example LLC")
 		o.EIN = new("12-3456789")
 		o.Address = new("1 Main St, Ste R")
 		o.OwnerAddress = new("34 Avenue Hassan II")
 	})
-	client.Create(factories.Organization.For("user", factories.User), func(o *models.Organization) {
+	client.Create(factories.Organization.For(factories.User, "user"), func(o *models.Organization) {
 		o.Address = new("5 Other St")
 	})
 	browser := client.ActingAs(&user)
@@ -86,13 +86,13 @@ func TestSearchFindsTheDetailsOfOrganizations(t *testing.T) {
 func TestSearchFindsDocuments(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
-	document := client.Create(factories.Document.For("organization", &organization), func(d *models.Document) {
+	organization := client.Create(factories.Organization.For(&user, "user"))
+	document := client.Create(factories.Document.For(&organization, "organization"), func(d *models.Document) {
 		d.Type = models.Form5472
 		d.Title = "Tax return"
 		d.Year = new(2025)
 	})
-	client.Create(factories.Document.For("organization", factories.Organization.For("user", factories.User)),
+	client.Create(factories.Document.For(factories.Organization.For(factories.User, "user"), "organization"),
 		func(d *models.Document) { d.Title = "Their tax return" })
 	browser := client.ActingAs(&user)
 
@@ -103,8 +103,8 @@ func TestSearchFindsDocuments(t *testing.T) {
 		AssertJSONPath("2.entries.0.url", fmt.Sprintf("/settings/llc/documents/%d", document.ID)).
 		AssertJSONPath("2.entries.0.isFile", true)
 
-	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	attestation := client.Create(factories.Document.For("organization", &selfEmployed), func(d *models.Document) {
+	selfEmployed := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	attestation := client.Create(factories.Document.For(&selfEmployed, "organization"), func(d *models.Document) {
 		d.Type, d.Title = models.AEAttestation, "AE 2026"
 	})
 	browser.GetJSON("/search?q=AE+2026").
@@ -115,13 +115,13 @@ func TestSearchFindsDocuments(t *testing.T) {
 func TestSearchFindsLoginsWithoutTheirSecrets(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	login := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	login := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Websites = db.JSON[[]string]{V: []string{"github.com", "gist.github.com"}}
 		l.Username = new("sam")
 		l.Password = crypt.NewEncrypted("correct-horse")
 		l.Notes = new(crypt.NewEncrypted("battery-staple"))
 	})
-	client.Create(factories.Login.For("user", factories.User), func(l *models.Login) {
+	client.Create(factories.Login.For(factories.User, "user"), func(l *models.Login) {
 		l.Websites = db.JSON[[]string]{V: []string{"github.com"}}
 	})
 	browser := client.ActingAs(&user)
@@ -140,7 +140,7 @@ func TestSearchFindsLoginsWithoutTheirSecrets(t *testing.T) {
 func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	key := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	key := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Backups"
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = new("floki-backups")
@@ -148,7 +148,7 @@ func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
 		k.SecretAccessKey = crypt.NewEncrypted("correct-horse")
 		k.Notes = new(crypt.NewEncrypted("battery-staple"))
 	})
-	client.Create(factories.StorageKey.For("user", factories.User), func(k *models.StorageKey) {
+	client.Create(factories.StorageKey.For(factories.User, "user"), func(k *models.StorageKey) {
 		k.Name = "Backups"
 	})
 	browser := client.ActingAs(&user)
@@ -169,13 +169,13 @@ func TestSearchFindsStorageKeysWithoutTheirSecrets(t *testing.T) {
 func TestSearchFindsEmailAccountsWithoutTheirSecrets(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.EmailAccount.For("user", &user), func(a *models.EmailAccount) {
+	account := client.Create(factories.EmailAccount.For(&user, "user"), func(a *models.EmailAccount) {
 		a.Name = "Acme mail"
 		a.Host = new("smtp.example.com")
 		a.Username = new(crypt.NewEncrypted("hello@example.com"))
 		a.Password = new(crypt.NewEncrypted("correct-horse"))
 	})
-	client.Create(factories.EmailAccount.For("user", factories.User), func(a *models.EmailAccount) {
+	client.Create(factories.EmailAccount.For(factories.User, "user"), func(a *models.EmailAccount) {
 		a.Name = "Acme mail"
 	})
 	browser := client.ActingAs(&user)
@@ -194,13 +194,13 @@ func TestSearchFindsEmailAccountsWithoutTheirSecrets(t *testing.T) {
 func TestSearchFindsCloudflareTokensWithoutTheirSecrets(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	token := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+	token := client.Create(factories.CloudflareToken.For(&user, "user"), func(c *models.CloudflareToken) {
 		c.Name = "Nexudev"
 		c.Tag = new("Clients")
 		c.Token = crypt.NewEncrypted("correct-horse")
 		c.Notes = new(crypt.NewEncrypted("battery-staple"))
 	})
-	client.Create(factories.CloudflareToken.For("user", factories.User), func(c *models.CloudflareToken) {
+	client.Create(factories.CloudflareToken.For(factories.User, "user"), func(c *models.CloudflareToken) {
 		c.Name = "Nexudev"
 	})
 	browser := client.ActingAs(&user)
@@ -240,7 +240,7 @@ func TestSearchWorksWithoutUptimeKuma(t *testing.T) {
 	client := tests.New(t, withUptimeKuma())
 	httpclienttest.New(client).Respond("*", httpclienttest.Status(500))
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.For("user", &user), func(o *models.Organization) { o.EIN = new("12-3456789") })
+	client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) { o.EIN = new("12-3456789") })
 
 	assertFinds(t, client.ActingAs(&user), "ein", "LLC: EIN, 12-3456789")
 }
@@ -248,9 +248,9 @@ func TestSearchWorksWithoutUptimeKuma(t *testing.T) {
 func TestSearchFindsInvoiceDesigns(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", &user)),
+	client.Create(factories.InvoiceDesign.For(factories.Organization.For(&user, "user"), "organization"),
 		func(d *models.InvoiceDesign) { d.Name = "Classic" })
-	client.Create(factories.InvoiceDesign.For("organization", factories.Organization.For("user", factories.User)),
+	client.Create(factories.InvoiceDesign.For(factories.Organization.For(factories.User, "user"), "organization"),
 		func(d *models.InvoiceDesign) { d.Name = "Classic" })
 
 	assertFinds(t, client.ActingAs(&user), "classic", "Invoice designs: Classic, LLC")

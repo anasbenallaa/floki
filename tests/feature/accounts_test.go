@@ -121,7 +121,7 @@ func TestAccountsAreChecked(t *testing.T) {
 func TestUsersCantReachTheAccountsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.Account.For("organization", factories.Organization.For("user", factories.User)))
+	account := client.Create(factories.Account.For(factories.Organization.For(factories.User, "user"), "organization"))
 	path := fmt.Sprintf("/settings/llc/accounts/%d", account.ID)
 
 	client.ActingAs(&user).PatchJSON(path, accountInput(nil)).AssertNotFound()
@@ -133,14 +133,14 @@ func TestOtherCurrenciesComeWithTheirRates(t *testing.T) {
 	client := tests.New(t)
 	bank := httpclienttest.New(client).Respond("*", httpclienttest.Text(exchangeRates))
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user))
-	client.Create(factories.Account.For("organization", &organization))
+	organization := client.Create(factories.Organization.For(&user, "user"))
+	client.Create(factories.Account.For(&organization, "organization"))
 	browser := client.ActingAs(&user)
 
 	browser.Get("/settings/llc").LoadDeferredProps().AssertPropMissing("rates")
 	bank.AssertNothingSent()
 
-	client.Create(factories.Account.For("organization", &organization), func(a *models.Account) { a.Currency = "EUR" })
+	client.Create(factories.Account.For(&organization, "organization"), func(a *models.Account) { a.Currency = "EUR" })
 
 	for range 2 {
 		browser.Get("/settings/llc").
@@ -158,7 +158,7 @@ func TestThePageWorksWithoutTheRates(t *testing.T) {
 		return answer
 	}))
 	user := client.Create(factories.User)
-	client.Create(factories.Account.For("organization", factories.Organization.For("user", &user)),
+	client.Create(factories.Account.For(factories.Organization.For(&user, "user"), "organization"),
 		func(a *models.Account) { a.Currency = "EUR" })
 
 	client.ActingAs(&user).Get("/settings/llc").LoadDeferredProps().AssertOK().AssertPropMissing("rates.EUR")
@@ -171,9 +171,9 @@ func TestThePageWorksWithoutTheRates(t *testing.T) {
 func TestSearchFindsAccounts(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Account.For("organization", factories.Organization.For("user", &user)),
+	client.Create(factories.Account.For(factories.Organization.For(&user, "user"), "organization"),
 		func(a *models.Account) { a.Name, a.Provider, a.Currency = "Savings", new(models.Wise), "EUR" })
-	client.Create(factories.Account.For("organization", factories.Organization.For("user", factories.User)),
+	client.Create(factories.Account.For(factories.Organization.For(factories.User, "user"), "organization"),
 		func(a *models.Account) { a.Name = "Savings" })
 	browser := client.ActingAs(&user)
 

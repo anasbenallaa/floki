@@ -79,7 +79,7 @@ func TestLoansAreChecked(t *testing.T) {
 func TestPaymentsPayBackALoan(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	loan := client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", &user)))
+	loan := client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(&user, "user"), "organization"))
 	page := fmt.Sprintf("/loans/%d", loan.ID)
 	browser := client.ActingAs(&user)
 
@@ -110,8 +110,8 @@ func TestPaymentsPayBackALoan(t *testing.T) {
 func TestLoansCanBeChangedAndDeleted(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	loan := client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", &user)))
-	payment := client.Create(factories.LoanPayment.For("loan", &loan))
+	loan := client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(&user, "user"), "organization"))
+	payment := client.Create(factories.LoanPayment.For(&loan, "loan"))
 	page := fmt.Sprintf("/loans/%d", loan.ID)
 	browser := client.ActingAs(&user)
 
@@ -126,7 +126,7 @@ func TestLoansCanBeChangedAndDeleted(t *testing.T) {
 	browser.Delete(fmt.Sprintf("%s/payments/%d", page, payment.ID)).AssertRedirect(page)
 	client.AssertDatabaseCount("loan_payments", 0)
 
-	client.Create(factories.LoanPayment.For("loan", &loan))
+	client.Create(factories.LoanPayment.For(&loan, "loan"))
 	browser.Delete(page).AssertRedirect("/loans?type=lent")
 	client.AssertDatabaseCount("loans", 0)
 	client.AssertDatabaseCount("loan_payments", 0)
@@ -135,9 +135,9 @@ func TestLoansCanBeChangedAndDeleted(t *testing.T) {
 func TestLoansOfOthersCantBeOpened(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	own := client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", &user)))
-	loan := client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", factories.User)))
-	payment := client.Create(factories.LoanPayment.For("loan", &loan))
+	own := client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(&user, "user"), "organization"))
+	loan := client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"), "organization"))
+	payment := client.Create(factories.LoanPayment.For(&loan, "loan"))
 	page := fmt.Sprintf("/loans/%d", loan.ID)
 	browser := client.ActingAs(&user)
 
@@ -154,16 +154,16 @@ func TestLoansOfOthersCantBeOpened(t *testing.T) {
 func TestExpensesDontCountLoans(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	client.TravelTo(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 
-	loan := client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+	loan := client.Create(factories.Loan.For(&organization, "organization"), func(l *models.Loan) {
 		l.Type, l.Amount, l.Date = models.Lent, 100000, date.Date{Year: 2026, Month: time.January, Day: 15}
 	})
-	client.Create(factories.LoanPayment.For("loan", &loan), func(p *models.LoanPayment) {
+	client.Create(factories.LoanPayment.For(&loan, "loan"), func(p *models.LoanPayment) {
 		p.Amount, p.Date = 30000, date.Date{Year: 2026, Month: time.March, Day: 10}
 	})
-	client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+	client.Create(factories.Loan.For(&organization, "organization"), func(l *models.Loan) {
 		l.Type, l.Amount, l.Date = models.Borrowed, 80000, date.Date{Year: 2026, Month: time.March, Day: 20}
 	})
 
@@ -182,8 +182,8 @@ func TestSearchFindsLoans(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	named := func(name string) func(*models.Loan) { return func(l *models.Loan) { l.Name = name } }
-	loan := client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", &user)), named("Sara Amrani"))
-	client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", factories.User)), named("Sara Other"))
+	loan := client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(&user, "user"), "organization"), named("Sara Amrani"))
+	client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(factories.User, "user"), "organization"), named("Sara Other"))
 	browser := client.ActingAs(&user)
 
 	assertFinds(t, browser, "sara", "Loans: Sara Amrani, Credit")

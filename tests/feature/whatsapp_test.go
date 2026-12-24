@@ -209,7 +209,7 @@ func whatsappApp(t *testing.T, opts ...laraveltest.Option) (*laraveltest.Client,
 }
 
 func linkedNumber(client *laraveltest.Client, user *models.User) (models.WhatsappClient, models.WhatsappNumber) {
-	waClient := client.Create(factories.WhatsappClient.For("user", user))
+	waClient := client.Create(factories.WhatsappClient.For(user, "user"))
 	number := models.WhatsappNumber{
 		UserID:           user.ID,
 		WhatsappClientID: waClient.ID,
