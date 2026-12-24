@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/ai"
 	"go.laravel.com/config"
 
+	"app/deepseek"
 	"app/models"
 	"app/uptimekuma"
 	"app/whatsapp"
@@ -87,8 +88,11 @@ func newAssistant(env *config.Env) *ai.ProviderTarget {
 		return nil
 	}
 
-	target := ai.OpenAICompatible(cmp.Or(env.String("DEEPSEEK_BASE_URL", ""), "https://api.deepseek.com"), key).
-		WithModel(ai.ModelID(cmp.Or(env.String("DEEPSEEK_MODEL", ""), "deepseek-flash")))
+	target := ai.Custom(deepseek.Provider{
+		BaseURL: cmp.Or(env.String("DEEPSEEK_BASE_URL", ""), "https://api.deepseek.com"),
+		APIKey:  key,
+		Model:   cmp.Or(env.String("DEEPSEEK_MODEL", ""), "deepseek-flash"),
+	})
 
 	return &target
 }
