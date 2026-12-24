@@ -9,8 +9,9 @@ import { EditForm } from '@/components/edit-form';
 import { ImageCard } from '@/components/image-card';
 import { Page } from '@/components/page';
 import { SignatureCard } from '@/components/signature-card';
+import { FilingsCard } from '@/components/transactions/filings-card';
 import type { Account, Rates } from '@/lib/accounts';
-import { formatDate, today } from '@/lib/dates';
+import { formatDate } from '@/lib/dates';
 import { type ImageValue, saveOrganization } from '@/lib/organization-form';
 import { type Filing, filingStatus } from '@/lib/transactions';
 import type { Organization } from '@/types';
@@ -19,13 +20,15 @@ interface Props {
     organization: Organization;
     /** The next Wyoming Annual Report, when the settings say when the company was formed. */
     annualReport?: Filing;
+    /** What the company has to file next. */
+    filings: Filing[];
     accounts: Account[];
     rates?: Rates;
     documents: Document[];
     documentTypes: DocumentType[];
 }
 
-export default function LLC({ organization, annualReport, accounts, rates, documents, documentTypes }: Props) {
+export default function LLC({ organization, annualReport, filings, accounts, rates, documents, documentTypes }: Props) {
     const form = useForm({
         logo: organization.logo_path as ImageValue,
         signature: organization.signature_path as ImageValue,
@@ -218,6 +221,7 @@ export default function LLC({ organization, annualReport, accounts, rates, docum
                                 error={form.errors.signature}
                                 onChange={(signature) => form.setData('signature', signature)}
                             />
+                            <FilingsCard filings={filings} formedOn={organization.formed_on} />
                             <DocumentsCard documents={documents} types={documentTypes} />
                         </BlockStack>
                     </div>
@@ -239,13 +243,8 @@ function AnnualReportDue({ report }: { report: Filing }) {
             </div>
             <p className="text-neutral-500">
                 Due the 1st of the formation month each year. You get a reminder every day from a week before, until you
-                mark it as filed in <Link href={filingsHref(report)}>Filings</Link>.
+                mark it as filed in <Link href="#filings">Filings</Link>.
             </p>
         </div>
     );
-}
-
-/** The income page of a year that exists, as the next report can be of a year that's still to come. */
-function filingsHref({ year }: Filing) {
-    return `/income/llc/${Math.min(year, Number(today().slice(0, 4)))}#filings`;
 }

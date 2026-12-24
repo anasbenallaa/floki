@@ -63,7 +63,7 @@ func remindAbout(ctx context.Context, organization models.Organization, filing m
 			Category:    "Filings",
 			Title:       filingReminderTitle(filing, today),
 			Description: fmt.Sprintf("Due %s. Mark it as filed when it's done, and the reminders stop.", filing.DueOn.Format("January 2, 2006")),
-			URL:         fmt.Sprintf("/income/llc/%d", today.Year),
+			URL:         "/settings/llc#filings",
 		})
 	})
 }
