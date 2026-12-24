@@ -60,4 +60,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_120000_add_pacing_and_queue_to_whatsapp_tables", Run: addPacingAndQueueToWhatsappTables},
 	{Name: "2026_12_21_120001_create_whatsapp_inbound_media_table", Run: createWhatsappInboundMediaTable},
 	{Name: "2026_12_23_120000_create_wise_sync_tables", Run: createWiseSyncTables},
+	{Name: "2026_12_24_140000_create_mcp_keys_table", Run: createMCPKeysTable},
 }

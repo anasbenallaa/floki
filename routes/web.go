@@ -48,6 +48,7 @@ import (
 	"app/handlers/loans"
 	"app/handlers/lockedmonths"
 	"app/handlers/logins"
+	"app/handlers/mcpkeys"
 	"app/handlers/monitors"
 	"app/handlers/organizationfiles"
 	"app/handlers/passkeylogins"
@@ -279,6 +280,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/passkeys", passkeys.Store)
 		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy").
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-removal"))
+
+		// The page shows a new key once, which browsers shouldn't keep on disk...
+		route.Get("/settings/mcp", mcpkeys.Index).Name("mcp-keys.index").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Post("/settings/mcp", mcpkeys.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("mcp-key"))
+		route.Delete("/settings/mcp/{key}", mcpkeys.Destroy)
 
 		route.Get("/settings/self-employed", selfemployed.Edit).Name("self-employed.edit")
 		route.Patch("/settings/self-employed", selfemployed.Update).

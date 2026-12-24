@@ -242,6 +242,12 @@ export const settingsSections: SettingsSection[] = [
                 icon: 'passkey',
                 keywords: ['security', 'login', 'fingerprint', 'face'],
             },
+            {
+                label: 'MCP keys',
+                href: '/settings/mcp',
+                icon: 'key',
+                keywords: ['ai', 'api', 'token', 'connect', 'claude', 'grok', 'cursor', 'assistant'],
+            },
         ],
     },
     {
