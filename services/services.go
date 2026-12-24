@@ -1,17 +1,21 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	laravel "go.laravel.com"
+	"go.laravel.com/ai"
 	"go.laravel.com/config"
 
+	"app/deepseek"
 	"app/models"
 	"app/uptimekuma"
 	"app/whatsapp"
+	"app/wise"
 )
 
 type Services struct {
@@ -25,8 +29,21 @@ type Services struct {
 	// that are in the application.
 	ConsoleSeedDir string
 	UptimeKuma     *uptimekuma.Client
+	// Wise reads the statements of the Wise account, and WiseSyncFrom is the first day that it may add, if set.
+	Wise         *wise.Client
+	WiseSyncFrom string
 	// WhatsApp is Floki's embedded whatsmeow engine, limits and outbound pacing settings.
 	WhatsApp *whatsapp.Engine
+	// MCP is who may use the MCP server, which is closed without a token.
+	MCP MCP
+	// Assistant is the AI provider of the app, which is nil without its key.
+	Assistant *ai.ProviderTarget
+}
+
+type MCP struct {
+	Token string
+	// UserEmail is whose books the token opens. It can stay empty while the app has only one user.
+	UserEmail string
 }
 
 // SeedUser is the account that the users seeder creates.
@@ -52,8 +69,32 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("UPTIME_KUMA_URL", ""),
 			env.String("UPTIME_KUMA_API_KEY", ""),
 		),
-		WhatsApp: newWhatsApp(env),
+		Wise: wise.NewClient(
+			env.String("WISE_API_URL", ""),
+			env.String("WISE_API_TOKEN", ""),
+			int64(env.Int("WISE_PROFILE_ID", 0)),
+		),
+		WiseSyncFrom: env.String("WISE_SYNC_FROM", ""),
+		WhatsApp:     newWhatsApp(env),
+		MCP:          MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
+		Assistant:    newAssistant(env),
 	}
+}
+
+// newAssistant is DeepSeek, which speaks the protocol of OpenAI.
+func newAssistant(env *config.Env) *ai.ProviderTarget {
+	key := env.String("DEEPSEEK_API_KEY", "")
+	if key == "" {
+		return nil
+	}
+
+	target := ai.Custom(deepseek.Provider{
+		BaseURL: cmp.Or(env.String("DEEPSEEK_BASE_URL", ""), "https://api.deepseek.com"),
+		APIKey:  key,
+		Model:   cmp.Or(env.String("DEEPSEEK_MODEL", ""), "deepseek-flash"),
+	})
+
+	return &target
 }
 
 func newWhatsApp(env *config.Env) *whatsapp.Engine {

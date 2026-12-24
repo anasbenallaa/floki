@@ -118,7 +118,7 @@ func Store(r *web.Request) *web.Response {
 	var key models.StorageKey
 	form.fill(&key)
 
-	if err := model.CreateRelated(r, models.CurrentUser(r), "storage_keys", &key); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &key, "storage_keys"); err != nil {
 		return web.Fail(err)
 	}
 

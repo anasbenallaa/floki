@@ -69,7 +69,7 @@ func Store(r *web.Request) *web.Response {
 	var account models.Account
 	form.fill(&account)
 
-	if err := model.CreateRelated(r, &organization, "accounts", &account); err != nil {
+	if err := model.CreateRelated(r, &organization, &account, "accounts"); err != nil {
 		return web.Fail(err)
 	}
 

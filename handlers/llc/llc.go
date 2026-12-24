@@ -93,6 +93,7 @@ func Edit(r *web.Request) *web.Response {
 
 	props := inertia.Props{
 		"organization":  organization,
+		"filings":       models.NextFilings(organization, filings),
 		"accounts":      accounts,
 		"documents":     documents,
 		"documentTypes": types,

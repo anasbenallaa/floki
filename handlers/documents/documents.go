@@ -71,12 +71,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.CreateRelated(r, &organization, "documents", &models.Document{
+	err = model.CreateRelated(r, &organization, &models.Document{
 		Type:  form.Type,
 		Title: cmp.Or(form.Title, form.Type.Label()),
 		Year:  form.Year,
 		Path:  stored,
-	})
+	}, "documents")
 	if err != nil {
 		return web.Fail(err)
 	}

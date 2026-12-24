@@ -106,7 +106,7 @@ func TestEmailAccountsNeedWhatTheirProviderUses(t *testing.T) {
 func TestOpeningAnEmailAccountNeedsThePassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.EmailAccount.For("user", &user), func(a *models.EmailAccount) {
+	account := client.Create(factories.EmailAccount.For(&user, "user"), func(a *models.EmailAccount) {
 		a.Name = "Nexudev mail"
 		a.Username = new(crypt.NewEncrypted("hello@example.com"))
 		a.Password = new(crypt.NewEncrypted("top-secret"))
@@ -139,9 +139,9 @@ func TestOpeningAnEmailAccountNeedsThePassword(t *testing.T) {
 func TestUsersCanChangeAndDeleteAnEmailAccount(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.EmailAccount.For("user", &user))
+	account := client.Create(factories.EmailAccount.For(&user, "user"))
 	path := client.Route("email-accounts.show", "account", account.ID)
-	browser := client.ActingAs(&user).From(path)
+	browser := client.ActingAs(&user).From(localPath(path))
 	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	browser.
@@ -173,7 +173,7 @@ func TestUsersCanChangeAndDeleteAnEmailAccount(t *testing.T) {
 func TestALockedVaultKeepsItsEmailAccountsAsTheyAre(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	account := client.Create(factories.EmailAccount.For("user", &user), func(a *models.EmailAccount) {
+	account := client.Create(factories.EmailAccount.For(&user, "user"), func(a *models.EmailAccount) {
 		a.Password = new(crypt.NewEncrypted("top-secret"))
 	})
 	path := client.Route("email-accounts.show", "account", account.ID)
@@ -198,7 +198,7 @@ func TestALockedVaultKeepsItsEmailAccountsAsTheyAre(t *testing.T) {
 func TestUsersCannotReachTheEmailAccountsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	owner, stranger := client.Create(factories.User), client.Create(factories.User)
-	account := client.Create(factories.EmailAccount.For("user", &owner))
+	account := client.Create(factories.EmailAccount.For(&owner, "user"))
 	path := client.Route("email-accounts.show", "account", account.ID)
 	browser := client.ActingAs(&stranger)
 

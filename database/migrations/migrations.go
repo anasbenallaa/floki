@@ -1,6 +1,9 @@
 package migrations
 
-import "go.laravel.com/db"
+import (
+	"go.laravel.com/ai"
+	"go.laravel.com/db"
+)
 
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
@@ -59,4 +62,8 @@ var All = []db.Migration{
 	{Name: "2026_12_15_120001_add_currency_to_invoices_table", Run: addCurrencyToInvoicesTable},
 	{Name: "2026_12_21_120000_add_pacing_and_queue_to_whatsapp_tables", Run: addPacingAndQueueToWhatsappTables},
 	{Name: "2026_12_21_120001_create_whatsapp_inbound_media_table", Run: createWhatsappInboundMediaTable},
+	{Name: "2026_12_23_120000_create_wise_sync_tables", Run: createWiseSyncTables},
+	{Name: "2026_12_24_115900_create_ai_tables", Run: ai.CreateTables},
+	{Name: "2026_12_24_120000_create_assistant_proposals_table", Run: createAssistantProposalsTable},
+	{Name: "2026_12_24_140000_create_mcp_keys_table", Run: createMCPKeysTable},
 }

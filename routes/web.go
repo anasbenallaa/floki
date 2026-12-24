@@ -13,6 +13,10 @@ import (
 
 	"app/handlers/accounts"
 	"app/handlers/alerts"
+	"app/handlers/assistant"
+	"app/handlers/assistantconfirmations"
+	"app/handlers/assistantmessages"
+	"app/handlers/assistantproposals"
 	"app/handlers/avatars"
 	"app/handlers/bucketfilecontents"
 	"app/handlers/bucketfiles"
@@ -49,6 +53,7 @@ import (
 	"app/handlers/loans"
 	"app/handlers/lockedmonths"
 	"app/handlers/logins"
+	"app/handlers/mcpkeys"
 	"app/handlers/monitors"
 	"app/handlers/organizationfiles"
 	"app/handlers/passkeylogins"
@@ -73,6 +78,7 @@ import (
 	"app/handlers/whatsappnumbers"
 	"app/handlers/whatsapppairings"
 	"app/handlers/whatsappsend"
+	"app/handlers/wisesyncs"
 	"app/whatsapp"
 )
 
@@ -129,6 +135,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/dashboard/cards", dashboardcards.Destroy)
 		route.Get("/search", searchresults.Index)
 
+		route.Get("/assistant", assistant.Show)
+		route.Post("/assistant/messages", assistantmessages.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
+		route.Post("/assistant/proposals/{proposal}/confirmation", assistantconfirmations.Store)
+		route.Delete("/assistant/proposals/{proposal}", assistantproposals.Destroy)
+
 		route.Get("/clients", clients.Index).Name("clients.index")
 		route.Get("/clients/create", clients.Create)
 		route.Post("/clients", clients.Store)
@@ -153,6 +165,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/income/llc/transactions", transactions.Store)
 		route.Patch("/income/llc/transactions/{transaction}", transactions.Update)
 		route.Delete("/income/llc/transactions/{transaction}", transactions.Destroy)
+		route.Post("/income/llc/wise-sync", wisesyncs.Store).
+			Middleware(middleware.ThrottlePerMinute(4).WithBucket("wise-sync"))
 		route.Put("/income/llc/locked-months/{year}/{month}", lockedmonths.Update)
 		route.Delete("/income/llc/locked-months/{year}/{month}", lockedmonths.Destroy)
 		route.Put("/income/llc/filings/{deadline}/{year}", filings.Update)
@@ -286,6 +300,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/passkeys", passkeys.Store)
 		route.Delete("/settings/passkeys/{passkey}", passkeys.Destroy).Name("passkeys.destroy").
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-removal"))
+
+		// The page shows a new key once, which browsers shouldn't keep on disk...
+		route.Get("/settings/mcp", mcpkeys.Index).Name("mcp-keys.index").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Post("/settings/mcp", mcpkeys.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("mcp-key"))
+		route.Delete("/settings/mcp/{key}", mcpkeys.Destroy)
 
 		route.Get("/settings/self-employed", selfemployed.Edit).Name("self-employed.edit")
 		route.Patch("/settings/self-employed", selfemployed.Update).

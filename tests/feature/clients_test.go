@@ -113,9 +113,9 @@ func TestUsersSeeTheirClients(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	for _, name := range []string{"Zellige", "atlas Studio"} {
-		client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = name })
+		client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = name })
 	}
-	client.Create(factories.Client.For("user", factories.User))
+	client.Create(factories.Client.For(factories.User, "user"))
 	browser := client.ActingAs(&user)
 
 	browser.Get("/clients").AssertOK().
@@ -131,7 +131,7 @@ func TestUsersSeeTheirClients(t *testing.T) {
 func TestUsersCanChangeAndDeleteAClient(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	saved := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	saved := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Identifiers.V["ice"] = "001234567000089"
 	})
 	path := client.Route("clients.edit", "client", saved.ID)
@@ -168,8 +168,8 @@ func TestUsersCanChangeAndDeleteAClient(t *testing.T) {
 func TestSeveralClientsCanGetAStatus(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	saved := client.CreateMany(3, factories.Client.For("user", &user))
-	theirs := client.Create(factories.Client.For("user", factories.User))
+	saved := client.CreateMany(3, factories.Client.For(&user, "user"))
+	theirs := client.Create(factories.Client.For(factories.User, "user"))
 	browser := client.ActingAs(&user)
 
 	browser.
@@ -192,7 +192,7 @@ func TestSeveralClientsCanGetAStatus(t *testing.T) {
 func TestUsersCannotReachTheClientsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	stranger := client.Create(factories.User)
-	saved := client.Create(factories.Client.For("user", factories.User))
+	saved := client.Create(factories.Client.For(factories.User, "user"))
 	path := client.Route("clients.edit", "client", saved.ID)
 	browser := client.ActingAs(&stranger)
 
@@ -205,16 +205,16 @@ func TestUsersCannotReachTheClientsOfOthers(t *testing.T) {
 func TestSearchFindsClients(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	saved := client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	saved := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name = "Atlas Studio"
 		c.City = new("Rabat")
 		c.Identifiers.V["ice"] = "001234567000089"
 	})
-	client.Create(factories.Client.For("user", &user), func(c *models.Client) {
+	client.Create(factories.Client.For(&user, "user"), func(c *models.Client) {
 		c.Name = "Zellige"
 		c.Status = models.FlaggedClient
 	})
-	client.Create(factories.Client.For("user", factories.User), func(c *models.Client) { c.Name = "Atlas Shop" })
+	client.Create(factories.Client.For(factories.User, "user"), func(c *models.Client) { c.Name = "Atlas Shop" })
 	browser := client.ActingAs(&user)
 
 	for _, text := range []string{"atlas", "rabat company", "ice 0012345"} {

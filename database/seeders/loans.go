@@ -28,12 +28,12 @@ func loans(ctx context.Context) error {
 	for _, loan := range data.Loans {
 		payments := loan.Payments
 
-		if err := model.CreateRelated(ctx, &organization, "loans", &loan); err != nil {
+		if err := model.CreateRelated(ctx, &organization, &loan, "loans"); err != nil {
 			return err
 		}
 
 		for _, payment := range payments {
-			if err := model.CreateRelated(ctx, &loan, "payments", &payment); err != nil {
+			if err := model.CreateRelated(ctx, &loan, &payment, "payments"); err != nil {
 				return err
 			}
 		}

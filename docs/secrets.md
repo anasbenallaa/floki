@@ -20,7 +20,7 @@ value that someone changed in the database fails to decrypt, and every value has
 
 Left in plain text on purpose, as the vault lists and searches them while it's locked: `logins.websites`,
 `logins.username`, `storage_keys.name`, `endpoint` and `bucket`. User passwords are bcrypt hashes. The Uptime Kuma API
-key (`UPTIME_KUMA_API_KEY`) lives in the environment, not in the database.
+key (`UPTIME_KUMA_API_KEY`) lives in the environment, not in the database. So does the Wise API token (`WISE_API_TOKEN`).
 
 A secret leaves the server only on the page of one login or storage key, after the vault is unlocked with the password
 or a passkey, and with `Cache-Control: no-store`. The lists carry none of them, `crypt.Encrypted` refuses to encode as

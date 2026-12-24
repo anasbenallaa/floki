@@ -159,7 +159,7 @@ func TestCloudflareTokensAreChecked(t *testing.T) {
 func TestOpeningACloudflareTokenNeedsThePassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	token := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+	token := client.Create(factories.CloudflareToken.For(&user, "user"), func(c *models.CloudflareToken) {
 		c.Name = "Nexudev"
 		c.Token = crypt.NewEncrypted("cf-secret")
 		c.Notes = new(crypt.NewEncrypted("Opens every account"))
@@ -192,7 +192,7 @@ func TestUsersCanChangeAndDeleteACloudflareToken(t *testing.T) {
 		Respond(cloudflareAPI+"/user/tokens/verify", verifiedToken("new-token-id")).
 		PreventStrayRequests()
 	user := client.Create(factories.User)
-	token := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+	token := client.Create(factories.CloudflareToken.For(&user, "user"), func(c *models.CloudflareToken) {
 		c.Token = crypt.NewEncrypted("cf-secret")
 		c.TokenID = "token-id"
 	})
@@ -229,7 +229,7 @@ func TestALockedVaultKeepsItsCloudflareTokensAsTheyAre(t *testing.T) {
 	client := tests.New(t)
 	cloudflare := httpclienttest.New(client).PreventStrayRequests()
 	user := client.Create(factories.User)
-	token := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+	token := client.Create(factories.CloudflareToken.For(&user, "user"), func(c *models.CloudflareToken) {
 		c.Token = crypt.NewEncrypted("cf-secret")
 	})
 	path := client.Route("cloudflare-tokens.show", "token", token.ID)
@@ -255,7 +255,7 @@ func TestUsersCannotReachTheCloudflareTokensOfOthers(t *testing.T) {
 	client := tests.New(t)
 	httpclienttest.New(client).PreventStrayRequests()
 	owner, stranger := client.Create(factories.User), client.Create(factories.User)
-	token := client.Create(factories.CloudflareToken.For("user", &owner))
+	token := client.Create(factories.CloudflareToken.For(&owner, "user"))
 	path := client.Route("cloudflare-tokens.show", "token", token.ID)
 	browser := client.ActingAs(&stranger)
 

@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func TestLoginsAreChecked(t *testing.T) {
 func TestOpeningALoginNeedsThePassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	login := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	login := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Password = crypt.NewEncrypted("hunter2")
 		l.Notes = new(crypt.NewEncrypted("Ask Sara for access"))
 	})
@@ -108,7 +109,7 @@ func TestOpeningALoginNeedsThePassword(t *testing.T) {
 func TestAPasskeyOpensALogin(t *testing.T) {
 	client := tests.New(t)
 	user, authenticator := createPasskeyUser(t, client)
-	login := client.Create(factories.Login.For("user", &user))
+	login := client.Create(factories.Login.For(&user, "user"))
 	path := client.Route("logins.show", "login", login.ID)
 	browser := client.NewBrowser().ActingAs(&user).From(path)
 
@@ -128,7 +129,7 @@ func TestThePasskeyOfAnotherUserDoesntOpenALogin(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	_, theirs := createPasskeyUser(t, client)
-	login := client.Create(factories.Login.For("user", &user))
+	login := client.Create(factories.Login.For(&user, "user"))
 	path := client.Route("logins.show", "login", login.ID)
 	browser := client.NewBrowser().ActingAs(&user).From(path)
 
@@ -141,11 +142,11 @@ func TestThePasskeyOfAnotherUserDoesntOpenALogin(t *testing.T) {
 func TestUsersCanChangeAndDeleteALogin(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	login := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	login := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Notes = new(crypt.NewEncrypted("Ask Sara for access"))
 	})
 	path := client.Route("logins.show", "login", login.ID)
-	browser := client.ActingAs(&user).From(path)
+	browser := client.ActingAs(&user).From(localPath(path))
 	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	browser.
@@ -172,7 +173,7 @@ func TestUsersCanChangeAndDeleteALogin(t *testing.T) {
 func TestALockedVaultKeepsItsLoginsAsTheyAre(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	login := client.Create(factories.Login.For("user", &user), func(l *models.Login) {
+	login := client.Create(factories.Login.For(&user, "user"), func(l *models.Login) {
 		l.Password = crypt.NewEncrypted("hunter2")
 	})
 	path := client.Route("logins.show", "login", login.ID)
@@ -203,7 +204,7 @@ func TestALockedVaultKeepsItsLoginsAsTheyAre(t *testing.T) {
 func TestUsersCannotReachTheLoginsOfOthers(t *testing.T) {
 	client := tests.New(t)
 	owner, stranger := client.Create(factories.User), client.Create(factories.User)
-	login := client.Create(factories.Login.For("user", &owner))
+	login := client.Create(factories.Login.For(&owner, "user"))
 	path := client.Route("logins.show", "login", login.ID)
 	browser := client.ActingAs(&stranger)
 
@@ -219,4 +220,9 @@ func startPasskeyUnlock(browser *laraveltest.Client) protocol.PublicKeyCredentia
 	return browser.PostJSON("/vault/unlock/passkey/options", nil).
 		AssertOK().
 		JSON[protocol.PublicKeyCredentialRequestOptions]()
+}
+
+// localPath is how a page sends its own address as the referrer: web.Back only follows the same origin.
+func localPath(address string) string {
+	return strings.TrimPrefix(address, "http://localhost")
 }

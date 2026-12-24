@@ -47,11 +47,11 @@ func Store(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 
-	err = model.CreateRelated(r, &loan, "payments", &models.LoanPayment{
+	err = model.CreateRelated(r, &loan, &models.LoanPayment{
 		Amount: form.Amount,
 		Date:   form.Date,
 		Note:   form.Note,
-	})
+	}, "payments")
 	if err != nil {
 		return web.Fail(err)
 	}

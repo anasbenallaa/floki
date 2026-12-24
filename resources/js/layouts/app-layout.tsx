@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { AlertsPanel } from '@/components/alerts-panel';
 import { AppSearch } from '@/components/app-search';
 import { AppSidebar } from '@/components/app-sidebar';
+import { Assistant } from '@/components/assistant/assistant';
 import { BucketsSidebar } from '@/components/buckets-sidebar';
 import { MobileHeader } from '@/components/mobile-header';
 import { MobileSectionBar } from '@/components/mobile-section-bar';
@@ -47,6 +48,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <SaveBar>{children}</SaveBar>
             </div>
             <AlertsPanel />
+            <Assistant />
             <AppSearch open={searching} onOpenChange={setSearching} />
         </div>
     );

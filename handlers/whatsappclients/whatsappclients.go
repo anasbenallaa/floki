@@ -42,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	client := models.WhatsappClient{Name: form.Name}
-	if err := model.CreateRelated(r, models.CurrentUser(r), "whatsapp_clients", &client); err != nil {
+	if err := model.CreateRelated(r, models.CurrentUser(r), &client, "whatsapp_clients"); err != nil {
 		return web.Fail(err)
 	}
 

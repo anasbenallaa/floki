@@ -88,7 +88,7 @@ func Store(r *web.Request) *web.Response {
 	var loan models.Loan
 	form.fill(&loan)
 
-	if err := model.CreateRelated(r, &organization, "loans", &loan); err != nil {
+	if err := model.CreateRelated(r, &organization, &loan, "loans"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -158,7 +158,7 @@ func Destroy(r *web.Request) *web.Response {
 
 func find(r *web.Request) (models.Loan, error) {
 	return model.Related[models.Loan](models.CurrentUser(r), "loans").
-		WithQuery("payments", func(q *model.Builder[models.LoanPayment]) *model.Builder[models.LoanPayment] {
+		WithWhere("payments", func(q *model.Builder[models.LoanPayment]) *model.Builder[models.LoanPayment] {
 			return q.OrderByDesc("date").OrderByDesc("id")
 		}).
 		FromRoute(r, "loan")

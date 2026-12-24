@@ -20,7 +20,7 @@ func day(year int, month time.Month, d int) date.Date {
 func filed(t *testing.T, client *laraveltest.Client, organization *models.Organization, deadline models.Deadline, year int) {
 	t.Helper()
 
-	client.Create(factories.Filing.For("organization", organization), func(f *models.Filing) {
+	client.Create(factories.Filing.For(organization, "organization"), func(f *models.Filing) {
 		f.Deadline, f.Year, f.FiledOn = deadline, year, day(year, time.January, 2)
 	})
 }
@@ -82,13 +82,13 @@ func TestOwnersAreRemindedEveryDayOfTheWeekBeforeTheAnnualReportUntilItIsFiled(t
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	other := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	organization := client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.FormedOn = new(day(2026, time.September, 16))
 	})
 	// Form 5472 of the first year was filed, so only the report has reminders...
 	filed(t, client, &organization, models.Form5472Deadline, 2026)
 	// A company without a day that it was formed has nothing due.
-	client.Create(factories.Organization.For("user", &other))
+	client.Create(factories.Organization.For(&other, "user"))
 
 	remind := func(at time.Time) {
 		t.Helper()
@@ -112,7 +112,7 @@ func TestOwnersAreRemindedEveryDayOfTheWeekBeforeTheAnnualReportUntilItIsFiled(t
 		"category":    "Filings",
 		"title":       "Wyoming Annual Report is due in 7 days",
 		"description": "Due September 1, 2027. Mark it as filed when it's done, and the reminders stop.",
-		"url":         "/income/llc/2027",
+		"url":         "/settings/llc#filings",
 		"read_at":     nil,
 	})
 
@@ -146,7 +146,7 @@ func TestOwnersAreRemindedEveryDayOfTheWeekBeforeTheAnnualReportUntilItIsFiled(t
 func TestForm5472HasTheSameRemindersAndEachFilingHasItsOwn(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	organization := client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	organization := client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.FormedOn = new(day(2026, time.April, 20))
 	})
 	filed(t, client, &organization, models.AnnualReportDeadline, 2027)
@@ -166,7 +166,7 @@ func TestForm5472HasTheSameRemindersAndEachFilingHasItsOwn(t *testing.T) {
 func TestOwnersOfOtherCompaniesAreNotRemindedAboutTheLLCOfOthers(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Organization.For("user", &user), func(o *models.Organization) {
+	client.Create(factories.Organization.For(&user, "user"), func(o *models.Organization) {
 		o.Type = models.SelfEmployed
 		o.FormedOn = new(day(2026, time.September, 16))
 	})

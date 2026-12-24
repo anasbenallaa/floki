@@ -18,7 +18,7 @@ import (
 
 // nexudevToken is a Cloudflare token that opens the accounts of Acme and Labs.
 func nexudevToken(client *laraveltest.Client, user *models.User) models.CloudflareToken {
-	return client.Create(factories.CloudflareToken.For("user", user), func(c *models.CloudflareToken) {
+	return client.Create(factories.CloudflareToken.For(user, "user"), func(c *models.CloudflareToken) {
 		c.Name = "Nexudev"
 		c.Token = crypt.NewEncrypted("cf-secret")
 		c.TokenID = "token-id"
@@ -53,12 +53,12 @@ func TestTheSidebarListsTheBucketsOfEveryAccountOfACloudflareToken(t *testing.T)
 		PreventStrayRequests()
 	user, stranger := client.Create(factories.User), client.Create(factories.User)
 	nexudev := nexudevToken(client, &user)
-	revoked := client.Create(factories.CloudflareToken.For("user", &user), func(c *models.CloudflareToken) {
+	revoked := client.Create(factories.CloudflareToken.For(&user, "user"), func(c *models.CloudflareToken) {
 		c.Name = "Old"
 		c.Tag = new("Clients")
 		c.Token = crypt.NewEncrypted("revoked")
 	})
-	client.Create(factories.CloudflareToken.For("user", &stranger))
+	client.Create(factories.CloudflareToken.For(&stranger, "user"))
 
 	client.ActingAs(&user).Get("/buckets").AssertRedirect(cloudflareBucketURL(nexudev.ID, acmeAccount, "backups"))
 

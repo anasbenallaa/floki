@@ -30,8 +30,8 @@ func TestPasskeysNeedAVerifiedUser(t *testing.T) {
 func TestUsersSeeOnlyTheirOwnPasskeys(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.Create(factories.Passkey.For("user", &user), func(p *models.Passkey) { p.Name = "Laptop" })
-	client.Create(factories.Passkey.For("user", factories.User))
+	client.Create(factories.Passkey.For(&user, "user"), func(p *models.Passkey) { p.Name = "Laptop" })
+	client.Create(factories.Passkey.For(factories.User, "user"))
 
 	client.ActingAs(&user).Get("/settings/passkeys").
 		AssertOK().
@@ -139,8 +139,8 @@ func TestUsersCanAddAPasskeyAfterRemovingOne(t *testing.T) {
 func TestUsersCanRemoveOnlyTheirOwnPasskeys(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	mine := client.Create(factories.Passkey.For("user", &user))
-	theirs := client.Create(factories.Passkey.For("user", factories.User))
+	mine := client.Create(factories.Passkey.For(&user, "user"))
+	theirs := client.Create(factories.Passkey.For(factories.User, "user"))
 
 	password := map[string]string{"password": "password"}
 
@@ -156,7 +156,7 @@ func TestUsersCanRemoveOnlyTheirOwnPasskeys(t *testing.T) {
 func TestRemovingAPasskeyNeedsThePassword(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	passkey := client.Create(factories.Passkey.For("user", &user))
+	passkey := client.Create(factories.Passkey.For(&user, "user"))
 
 	client.ActingAs(&user).
 		DeleteJSON(client.Route("passkeys.destroy", "passkey", &passkey), map[string]string{"password": "wrong"}).

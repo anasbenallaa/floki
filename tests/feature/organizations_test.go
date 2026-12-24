@@ -75,6 +75,9 @@ func TestUsersCanUpdateTheirLLC(t *testing.T) {
 		AssertProp("organization.wyoming_filing_id", "2026-002082558").
 		AssertProp("annualReport.year", 2027).
 		AssertProp("annualReport.due_on", "2027-09-01").
+		AssertProp("filings.0.deadline", "form_5472").
+		AssertProp("filings.1.deadline", "annual_report").
+		AssertProp("filings.1.due_on", "2027-09-01").
 		AssertProp("organization.state", "WY").
 		AssertProp("organization.agent_renews_on", "2027-09-16").
 		AssertProp("organization.owner_tin", nil)

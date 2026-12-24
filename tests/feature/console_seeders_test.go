@@ -93,8 +93,8 @@ func TestSeedingAddsTheClientsAndTheIncomeOfConsoleWithTheirInvoices(t *testing.
 func TestSeedingLeavesTheClientsAndInvoicesThatThereAreAlone(t *testing.T) {
 	client := tests.New(t, seedUser, consoleData)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	mine := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = " sara  example" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	mine := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = " sara  example" })
 	existing := createInvoice(client, &organization, "2026001")
 
 	client.Seed("console-income")
@@ -218,8 +218,8 @@ func TestSeedingAddsTheAccountsAndTransactionsOfTheLLC(t *testing.T) {
 func TestSeedingTheLLCAddsATransactionThatWasDeletedAndKeepsTheOnesThatThereAre(t *testing.T) {
 	client := tests.New(t, seedUser, consoleData)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
-	organization := client.Create(factories.Organization.For("user", &user))
-	wise := client.Create(factories.Account.For("organization", &organization), func(a *models.Account) { a.Name = "Wise USD" })
+	organization := client.Create(factories.Organization.For(&user, "user"))
+	wise := client.Create(factories.Account.For(&organization, "organization"), func(a *models.Account) { a.Name = "Wise USD" })
 
 	client.Seed("console-llc")
 	client.AssertDatabaseCount("accounts", 2)
@@ -336,9 +336,9 @@ func TestSeedingAddsTheCreditsAndDebtsOfConsoleWithTheirRepayments(t *testing.T)
 func TestSeedingLeavesTheLoansThatThereAreAloneAndAddsAMissingPayment(t *testing.T) {
 	client := tests.New(t, seedUser, consoleData)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	note := "Mine"
-	existing := client.Create(factories.Loan.For("organization", &organization), func(l *models.Loan) {
+	existing := client.Create(factories.Loan.For(&organization, "organization"), func(l *models.Loan) {
 		l.Type = models.Lent
 		l.Name = "Omar"
 		l.Amount = 100000

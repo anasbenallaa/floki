@@ -92,6 +92,22 @@ export interface Ledger {
     formedOn: string | null;
     /** Of the latest transactions, to start new ones with. */
     lastRates: { mad: number | null; usd: Record<string, number> };
+    /** Null unless an account of the company is with Wise. */
+    wise: WiseStatus | null;
+}
+
+export interface WiseStatus {
+    /** Whether the server has an API token. */
+    connected: boolean;
+    syncedAt: string | null;
+    report: {
+        added: number;
+        drafts: number;
+        skipped: string[];
+        /** In cents. */
+        balances: { account: string; currency: string; wise: number; floki: number }[];
+        error?: string;
+    } | null;
 }
 
 export const ledgerCurrency = 'USD';

@@ -54,7 +54,7 @@ const (
 
 // bucketKey is a storage key for the backups bucket on Cloudflare R2.
 func bucketKey(client *laraveltest.Client, user *models.User) models.StorageKey {
-	return client.Create(factories.StorageKey.For("user", user), func(k *models.StorageKey) {
+	return client.Create(factories.StorageKey.For(user, "user"), func(k *models.StorageKey) {
 		k.Name = "Backups"
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = new("backups")
@@ -64,7 +64,7 @@ func bucketKey(client *laraveltest.Client, user *models.User) models.StorageKey 
 }
 
 func unlockedBrowser(client *laraveltest.Client, user *models.User, page string) *laraveltest.Client {
-	browser := client.ActingAs(user).From(page)
+	browser := client.ActingAs(user).From(localPath(page))
 	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	return browser
@@ -82,7 +82,7 @@ func TestBucketsOpenTheFirstBucket(t *testing.T) {
 		PreventStrayRequests()
 	user := client.Create(factories.User)
 	bucketKey(client, &user)
-	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	account := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Account"
 		k.Tag = new("Nexudev Staging")
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
@@ -98,7 +98,7 @@ func TestBucketsSayWhyNoBucketOpens(t *testing.T) {
 		Respond("https://refused.example.com/", httpclienttest.Text(accessDenied).WithStatus(http.StatusForbidden)).
 		PreventStrayRequests()
 	user, newcomer := client.Create(factories.User), client.Create(factories.User)
-	refused := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	refused := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Old"
 		k.Endpoint = new("https://refused.example.com")
 		k.Bucket = nil
@@ -122,19 +122,19 @@ func TestTheSidebarListsTheBucketsOfEveryStorageKey(t *testing.T) {
 		PreventStrayRequests()
 	user, stranger := client.Create(factories.User), client.Create(factories.User)
 	backups := bucketKey(client, &user)
-	account := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	account := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Account"
 		k.Tag = new("Nexudev Staging")
 		k.Endpoint = new("https://account.r2.cloudflarestorage.com")
 		k.Bucket = nil
 		k.AccessKeyID = crypt.NewEncrypted("key-id")
 	})
-	refused := client.Create(factories.StorageKey.For("user", &user), func(k *models.StorageKey) {
+	refused := client.Create(factories.StorageKey.For(&user, "user"), func(k *models.StorageKey) {
 		k.Name = "Old"
 		k.Endpoint = new("https://refused.example.com")
 		k.Bucket = nil
 	})
-	client.Create(factories.StorageKey.For("user", &stranger))
+	client.Create(factories.StorageKey.For(&stranger, "user"))
 
 	page := client.ActingAs(&user).Get(fmt.Sprintf("/buckets/%d/backups", backups.ID)).
 		AssertInertia("vault/Locked").

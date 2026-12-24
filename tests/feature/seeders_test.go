@@ -66,7 +66,7 @@ func TestSeedingAddsTheExpensesAndLoansOfTheUser(t *testing.T) {
 func TestSeedingLeavesExistingExpensesAndLoansAlone(t *testing.T) {
 	client := tests.New(t, seedUser)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
-	client.Create(factories.Loan.For("organization", factories.Organization.State(factories.SelfEmployed).For("user", &user)))
+	client.Create(factories.Loan.For(factories.Organization.State(factories.SelfEmployed).For(&user, "user"), "organization"))
 	browser := client.ActingAs(&user)
 	browser.PutJSON("/expenses/self-employed/2026", map[string]any{"lines": []any{expenseLine(nil)}})
 
@@ -115,8 +115,8 @@ func TestSeedingAddsTheClientsAndTheirIncome(t *testing.T) {
 func TestSeedingCorrectsTheInvoicesWithTheSameNumbers(t *testing.T) {
 	client := tests.New(t, seedUser)
 	user := client.Create(factories.User, func(u *models.User) { u.Email = "taylor@example.com" })
-	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For("user", &user))
-	sara := client.Create(factories.Client.For("user", &user), func(c *models.Client) { c.Name = "Sara" })
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	sara := client.Create(factories.Client.For(&user, "user"), func(c *models.Client) { c.Name = "Sara" })
 	wrong := createInvoice(client, &organization, "2026002")
 	createInvoice(client, &organization, "2026007")
 
