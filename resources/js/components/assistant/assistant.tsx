@@ -1,9 +1,34 @@
 import { router, useHttp } from '@inertiajs/react';
 import { Button, Icon, Spinner } from '@xco-agency/corex-ui';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
 
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type Chat, type Proposal } from '@/lib/assistant';
+
+/** A robot face. The icon set has no bot icon, so this one is drawn here. */
+function BotIcon(props: SVGProps<SVGSVGElement>) {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            {...props}
+        >
+            <path d="M12 7V4" />
+            <circle cx="12" cy="3" r="1" />
+            <rect x="4" y="7" width="16" height="12" rx="3" />
+            <path d="M2 12v3" />
+            <path d="M22 12v3" />
+            <circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
+            <path d="M9.5 16h5" />
+        </svg>
+    );
+}
 
 const examples = ['Chhal revenu had l3am?', 'Werrini akhir facture', 'Zid masrouf 20 USD software lyouma'];
 
@@ -85,7 +110,7 @@ export function Assistant() {
                 aria-label="Open the assistant"
                 className="focus-ring p-partial-theme-admin-next-dark fixed right-4 bottom-4 z-400 flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white shadow-xl ring-1 ring-white/10 transition-transform hover:scale-105"
             >
-                <Icon source="chat" />
+                <Icon source={BotIcon} />
             </button>
         );
     }
