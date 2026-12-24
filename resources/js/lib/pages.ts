@@ -2,7 +2,7 @@ import type { Button, IconType } from '@xco-agency/corex-ui';
 import type { ComponentProps } from 'react';
 
 import { cloudflareTokensView, emailAccountsView, loginsView, storageKeysView } from '@/lib/vault';
-import { apiKeysView, numbersView } from '@/lib/whatsapp';
+import { apiKeysView, numbersView, sendView } from '@/lib/whatsapp';
 
 // Icon and Button each know icons that the other doesn't, and pages are shown with both...
 type PageIcon = NonNullable<IconType & ComponentProps<typeof Button>['icon']>;
@@ -165,6 +165,7 @@ export const mainSections: MainSection[] = [
                         also: ['/whatsapp/numbers'],
                         keywords: ['clients', 'phones', 'qr code', 'link', 'sessions'],
                     },
+                    { ...sendView, keywords: ['compose', 'invoice', 'attachment', 'image', 'log'] },
                     { ...apiKeysView, keywords: ['tokens', 'integrations', 'send', 'systems'] },
                 ],
             },

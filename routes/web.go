@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"os"
 	"time"
 
 	"go.laravel.com/auth"
@@ -76,7 +77,9 @@ import (
 	"app/handlers/whatsappdiagnostics"
 	"app/handlers/whatsappnumbers"
 	"app/handlers/whatsapppairings"
+	"app/handlers/whatsappsend"
 	"app/handlers/wisesyncs"
+	"app/whatsapp"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -239,6 +242,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/whatsapp/numbers/{number}/pairing", whatsapppairings.Destroy)
 		route.Get("/whatsapp/diagnostics", whatsappdiagnostics.Show).Name("whatsapp-diagnostics.show").
 			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Get("/whatsapp/send", whatsappsend.Index).Name("whatsapp-send.index").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		// A document can be up to 100 MB, like through the API...
+		limits := whatsapp.LimitsFromEnv(os.Getenv)
+		route.Post("/whatsapp/send", whatsappsend.Store).
+			Limits(web.Limits{Body: limits.RequestBytes(), Uploads: limits.UploadBytes()}).
+			Middleware(middleware.ThrottlePerMinute(60).WithBucket("whatsapp-send"))
 		route.Get("/whatsapp/api-keys", whatsappapikeys.Index).Name("whatsapp-api-keys.index")
 		route.Post("/whatsapp/api-keys", whatsappapikeys.Store)
 		route.Delete("/whatsapp/api-keys/{key}", whatsappapikeys.Destroy)
