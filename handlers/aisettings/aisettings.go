@@ -65,7 +65,7 @@ func Edit(r *web.Request) *web.Response {
 
 	props := inertia.Props{
 		"provider": "deepseek", "baseUrl": "", "model": "", "fallback": true,
-		"hasApiKey": false, "hasAccessToken": false,
+		"hasApiKey": false, "hasAccessToken": false, "hasAccessClientSecret": false,
 		"deepseekConfigured": services.From(r).DeepSeek != nil,
 	}
 	if setting != nil {
@@ -75,6 +75,7 @@ func Edit(r *web.Request) *web.Response {
 		props["fallback"] = setting.Fallback
 		props["hasApiKey"] = saved(setting.APIKey)
 		props["hasAccessToken"] = saved(setting.AccessClientID) || saved(setting.AccessClientSecret)
+		props["hasAccessClientSecret"] = saved(setting.AccessClientSecret)
 	}
 
 	head.Merge(r, head.Head{Title: "AI"})

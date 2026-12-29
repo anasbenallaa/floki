@@ -1,5 +1,16 @@
 import { useForm } from '@inertiajs/react';
-import { Banner, BlockStack, Button, Card, Checkbox, InlineStack, Select, Text, TextField } from '@xco-agency/corex-ui';
+import {
+    Banner,
+    BlockStack,
+    Button,
+    Card,
+    Checkbox,
+    InlineStack,
+    PasswordField,
+    Select,
+    Text,
+    TextField,
+} from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { Form } from '@/components/form';
@@ -12,6 +23,7 @@ interface Props {
     fallback: boolean;
     hasApiKey: boolean;
     hasAccessToken: boolean;
+    hasAccessClientSecret: boolean;
     deepseekConfigured: boolean;
 }
 
@@ -101,12 +113,11 @@ export default function AI(props: Props) {
                                     onChange={(value) => form.setData('model', value)}
                                     error={form.errors.model}
                                 />
-                                <TextField
+                                <PasswordField
                                     label="API key (optional)"
-
                                     value={form.data.api_key}
-                                    placeholder={props.hasApiKey ? 'Saved. Type a new one to replace it.' : ''}
-                                    autoComplete="off"
+                                    placeholder={props.hasApiKey ? '•••••••• saved' : ''}
+                                    autoComplete="new-password"
                                     onChange={(value) => form.setData('api_key', value)}
                                     error={form.errors.api_key}
                                 />
@@ -135,12 +146,11 @@ export default function AI(props: Props) {
                                 autoComplete="off"
                                 onChange={(value) => form.setData('access_client_id', value)}
                             />
-                            <TextField
+                            <PasswordField
                                 label="CF-Access-Client-Secret"
-
                                 value={form.data.access_client_secret}
-                                placeholder={props.hasAccessToken ? 'Saved. Type a new one to replace it.' : ''}
-                                autoComplete="off"
+                                placeholder={props.hasAccessClientSecret ? '•••••••• saved' : ''}
+                                autoComplete="new-password"
                                 onChange={(value) => form.setData('access_client_secret', value)}
                             />
                             {props.hasAccessToken && (
@@ -162,7 +172,7 @@ export default function AI(props: Props) {
                 </Card>
                 {result && <Banner tone={result.ok ? 'success' : 'critical'}>{result.message}</Banner>}
                 <InlineStack gap="small-200">
-                    <Button variant="primary" loading={form.processing} onClick={() => form.patch('/settings/ai')}>
+                    <Button variant="primary" loading={form.processing} onClick={save}>
                         Save
                     </Button>
                     <Button loading={testing} onClick={() => void test()}>
