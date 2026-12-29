@@ -86,6 +86,7 @@ import (
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Redirect("/", "/login")
+	mobileSettings(route)
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")

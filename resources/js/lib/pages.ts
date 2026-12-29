@@ -238,6 +238,12 @@ export const settingsSections: SettingsSection[] = [
             },
             { label: 'Password', href: '/settings/password', icon: 'lock', keywords: ['security', 'login'] },
             {
+                label: 'Mobile devices',
+                href: '/settings/devices',
+                icon: 'status-active',
+                keywords: ['security', 'phone', 'iphone', 'ios', 'app', 'revoke', 'approve'],
+            },
+            {
                 label: 'Passkeys',
                 href: '/settings/passkeys',
                 icon: 'passkey',
