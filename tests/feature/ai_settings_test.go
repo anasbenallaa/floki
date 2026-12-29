@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -127,4 +128,81 @@ func TestTheAssistantFallsBackToDeepSeek(t *testing.T) {
 	if !strings.Contains(res.Body, "From DeepSeek") || !strings.Contains(res.Body, `"fallback":true`) {
 		t.Errorf("the streamed chat didn't fall back to DeepSeek: %s", res.Body)
 	}
+}
+
+func TestAISettingsKeepSavedSecretsWithoutSendingThemBack(t *testing.T) {
+	var sent http.Header
+	var mu sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		sent = r.Header.Clone()
+		io.WriteString(w, `{"data":[]}`)
+	}))
+	t.Cleanup(server.Close)
+
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user)
+
+	browser.PatchJSON("/settings/ai", map[string]any{"provider": "openai", "base_url": server.URL + "/v1",
+		"api_key": "first-api-secret", "access_client_id": "only-client-id"}).AssertRedirect("/settings/ai")
+	browser.Get("/settings/ai").AssertInertia("settings/AI").
+		AssertProp("hasApiKey", true).AssertProp("hasAccessToken", true).AssertProp("hasAccessClientSecret", false)
+
+	browser.PatchJSON("/settings/ai", map[string]any{"provider": "openai", "base_url": server.URL + "/v1",
+		"access_client_secret": "first-cf-secret"}).AssertRedirect("/settings/ai")
+
+	browser.PatchJSON("/settings/ai", map[string]any{"provider": "openai", "base_url": server.URL + "/v1",
+		"model": "qwen3:14b", "api_key": "", "access_client_id": "", "access_client_secret": ""}).AssertRedirect("/settings/ai")
+
+	checkSaved := func(key, secret string) {
+		t.Helper()
+		stored, err := model.Query[models.AISetting]().Sole(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.APIKey == nil || stored.APIKey.Value != key {
+			t.Error("the saved API key is not the expected one")
+		}
+		if stored.AccessClientSecret == nil || stored.AccessClientSecret.Value != secret {
+			t.Error("the saved Cloudflare secret is not the expected one")
+		}
+
+		page := browser.Get("/settings/ai")
+		page.AssertInertia("settings/AI").AssertProp("hasApiKey", true).AssertProp("hasAccessClientSecret", true)
+		connection := browser.PostJSON("/settings/ai/test", map[string]any{"provider": "openai", "base_url": server.URL + "/v1"})
+		for _, body := range []string{page.Body, connection.Body} {
+			for _, value := range []string{key, secret} {
+				if strings.Contains(body, value) {
+					t.Error("a response sends a saved secret back")
+				}
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if sent.Get("Authorization") != "Bearer "+key || sent.Get("CF-Access-Client-Secret") != secret {
+			t.Error("the connection test didn't use the saved secrets")
+		}
+	}
+	checkSaved("first-api-secret", "first-cf-secret")
+
+	browser.PatchJSON("/settings/ai", map[string]any{"provider": "openai", "base_url": server.URL + "/v1",
+		"api_key": "second-api-secret", "access_client_secret": "second-cf-secret"}).AssertRedirect("/settings/ai")
+	checkSaved("second-api-secret", "second-cf-secret")
+
+	browser.From("/settings/ai").Patch("/settings/ai", url.Values{
+		"provider": {"openai"}, "base_url": {"invalid"},
+		"api_key": {"invalid-api-secret"}, "access_client_id": {"invalid-client-id"},
+		"access_client_secret": {"invalid-cf-secret"},
+	}).AssertRedirectBackWithErrors("base_url").
+		AssertSessionHasInput("base_url", "invalid").
+		AssertSessionMissingInput("api_key").
+		AssertSessionMissingInput("access_client_id").
+		AssertSessionMissingInput("access_client_secret")
+
+	browser.PatchJSON("/settings/ai", map[string]any{"provider": "openai", "base_url": server.URL + "/v1",
+		"clear_api_key": true, "clear_access": true}).AssertRedirect("/settings/ai")
+	browser.Get("/settings/ai").AssertInertia("settings/AI").
+		AssertProp("hasApiKey", false).AssertProp("hasAccessToken", false).AssertProp("hasAccessClientSecret", false)
 }

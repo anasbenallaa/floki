@@ -10,6 +10,8 @@ interface PageAction extends Pick<ButtonProps, 'icon' | 'tone' | 'href' | 'disab
     label: string;
     /** Takes the place of the label on phones, when the header has no room for it. */
     phoneIcon?: ButtonProps['icon'];
+    /** Stays in the header on phones too, instead of going into the menu. */
+    showOnMobile?: boolean;
 }
 
 interface PageLink {
@@ -52,6 +54,7 @@ export function Page({
 }: Props) {
     const path = usePage().url.split('?')[0];
     const listed = sidebarPage(path);
+    const menuActions = secondaryActions.filter((action) => !action.showOnMobile);
     const parent: PageLink | undefined =
         backTo === null ? undefined : (backTo ?? (listed?.href === path || listed?.isTopLevel ? undefined : listed));
 
@@ -70,17 +73,21 @@ export function Page({
                 <div className="flex shrink-0 items-center gap-1.5">
                     {controls}
                     {secondaryActions.length > 0 && (
+                        <div
+                            className={`flex gap-1.5${secondaryActions.some((action) => action.showOnMobile) ? '' : ' max-md:hidden'}`}
+                        >
+                            {secondaryActions.map((action) => (
+                                <Pill key={action.label} desktopOnly={!action.showOnMobile}>
+                                    <ActionButton
+                                        variant={action.tone === 'critical' ? 'secondary' : 'tertiary'}
+                                        {...action}
+                                    />
+                                </Pill>
+                            ))}
+                        </div>
+                    )}
+                    {menuActions.length > 0 && (
                         <>
-                            <div className="flex gap-1.5 max-md:hidden">
-                                {secondaryActions.map((action) => (
-                                    <Pill key={action.label}>
-                                        <ActionButton
-                                            variant={action.tone === 'critical' ? 'secondary' : 'tertiary'}
-                                            {...action}
-                                        />
-                                    </Pill>
-                                ))}
-                            </div>
                             <div className="md:hidden">
                                 <Pill>
                                     <Button
@@ -92,7 +99,7 @@ export function Page({
                                 </Pill>
                             </div>
                             <Menu id="page-actions" accessibilityLabel="More actions">
-                                {secondaryActions.map((action) => (
+                                {menuActions.map((action) => (
                                     <ActionButton key={action.label} {...action} />
                                 ))}
                             </Menu>
@@ -150,7 +157,12 @@ function Views({ views, path }: { views: PageView[]; path: string }) {
     );
 }
 
-function ActionButton({ label, phoneIcon, ...button }: PageAction & Pick<ButtonProps, 'variant'>) {
+function ActionButton({
+    label,
+    phoneIcon,
+    showOnMobile: _showOnMobile,
+    ...button
+}: PageAction & Pick<ButtonProps, 'variant'>) {
     if (!phoneIcon) return <Button {...button}>{label}</Button>;
 
     return (
@@ -166,9 +178,11 @@ function ActionButton({ label, phoneIcon, ...button }: PageAction & Pick<ButtonP
 }
 
 /** Secondary buttons are gray in Corex, except in its own header, where they look like this. */
-function Pill({ children }: { children: ReactNode }) {
+function Pill({ children, desktopOnly = false }: { children: ReactNode; desktopOnly?: boolean }) {
     return (
-        <div className="flex rounded-full shadow-[0_0_0_1px_#00000012,0_2px_20px_#00000008,0_5px_20px_#00000008,0_8px_60px_#00000008]">
+        <div
+            className={`flex rounded-full shadow-[0_0_0_1px_#00000012,0_2px_20px_#00000008,0_5px_20px_#00000008,0_8px_60px_#00000008]}${desktopOnly ? ' max-md:hidden' : ''}`}
+        >
             {children}
         </div>
     );

@@ -70,7 +70,7 @@ func Edit(r *web.Request) *web.Response {
 
 	props := inertia.Props{
 		"provider": "deepseek", "baseUrl": "", "model": "", "fallback": true,
-		"hasApiKey": false, "hasAccessToken": false, "hasOpenAIApiKey": false,
+		"hasApiKey": false, "hasAccessToken": false, "hasAccessClientSecret": false, "hasOpenAIApiKey": false,
 		"openAIConfigured":   strings.TrimSpace(os.Getenv("OPENAI_API_KEY")) != "",
 		"deepseekConfigured": services.From(r).DeepSeek != nil,
 	}
@@ -81,6 +81,7 @@ func Edit(r *web.Request) *web.Response {
 		props["fallback"] = setting.Fallback
 		props["hasApiKey"] = saved(setting.APIKey)
 		props["hasAccessToken"] = saved(setting.AccessClientID) || saved(setting.AccessClientSecret)
+		props["hasAccessClientSecret"] = saved(setting.AccessClientSecret)
 		props["hasOpenAIApiKey"] = saved(setting.OpenaiAPIKey)
 	}
 

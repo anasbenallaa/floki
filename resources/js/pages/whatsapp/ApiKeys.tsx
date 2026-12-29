@@ -4,6 +4,7 @@ import {
     BlockStack,
     Button,
     Card,
+    Drawer,
     EmptyState,
     Icon,
     Modal,
@@ -13,6 +14,7 @@ import {
 } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
+import { RoundButton } from '@/components/assistant/parts';
 import { useConfirm, visit } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
 import { Form } from '@/components/form';
@@ -35,7 +37,9 @@ interface Props {
 }
 
 export default function ApiKeys({ apiKeys, clients }: Props) {
-    const { flash } = usePage();
+    const { flash, url } = usePage();
+    const query = url.split('?')[1]?.split('#')[0] ?? '';
+    const docsOpen = new URLSearchParams(query).get('docs') === '1';
     const [adding, setAdding] = useState(false);
     const [created, setCreated] = useState<string>();
     const confirm = useConfirm();
@@ -43,6 +47,19 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
     useEffect(() => {
         if (typeof flash.apiKey === 'string') setCreated(flash.apiKey);
     }, [flash]);
+
+    function setDocsOpen(open: boolean) {
+        const next = new URL(window.location.href);
+        if (open) next.searchParams.set('docs', '1');
+        else next.searchParams.delete('docs');
+
+        router.replace({
+            url: next.pathname + next.search + next.hash,
+            preserveScroll: true,
+            preserveState: true,
+            preserveFlash: true,
+        });
+    }
 
     function revoke(key: ApiKey) {
         confirm({
@@ -59,6 +76,14 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
             heading="API keys"
             backTo={null}
             inlineSize="small"
+            secondaryActions={[
+                {
+                    label: 'API docs',
+                    icon: 'book-open',
+                    showOnMobile: true,
+                    onClick: () => setDocsOpen(true),
+                },
+            ]}
             primaryAction={
                 clients.length > 0
                     ? { label: 'New API key', phoneIcon: 'plus', onClick: () => setAdding(true) }
@@ -108,63 +133,77 @@ export default function ApiKeys({ apiKeys, clients }: Props) {
                         </ul>
                     </Card>
                 )}
-                <Card heading="Sending a message">
-                    <BlockStack gap="small">
-                        <Text color="subdued">
-                            Post to /api/whatsapp/messages with the key. Leave out the number when the client has only
-                            one, and add reply_to with WhatsApp's ID of a message to quote it.
-                        </Text>
-                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
-                            {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
+            </BlockStack>
+            <Drawer open={docsOpen} onOpenChange={setDocsOpen} swipeable={false} responsive={false}>
+                <Drawer.Content className="whatsapp-api-docs" width="36rem">
+                    <Drawer.Header close={<RoundButton icon="x" label="Close" onClick={() => setDocsOpen(false)} />}>
+                        <Drawer.Title>WhatsApp API</Drawer.Title>
+                    </Drawer.Header>
+                    <Drawer.Body>
+                        <BlockStack gap="base">
+                            <Card heading="Sending a message">
+                                <BlockStack gap="small">
+                                    <Text color="subdued">
+                                        Post to /api/whatsapp/messages with the key. Leave out the number when the
+                                        client has only one, and add reply_to with WhatsApp's ID of a message to quote
+                                        it.
+                                    </Text>
+                                    <CodeBlock>
+                                        {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
   -H "Authorization: Bearer flk_…" \\
   -H "Content-Type: application/json" \\
   -d '{"number": "floki-…", "to": "+212 600 000000", "text": "Your order shipped"}'`}
-                        </pre>
-                    </BlockStack>
-                </Card>
-                <Card heading="Sending a file">
-                    <BlockStack gap="small">
-                        <Text color="subdued">
-                            Send a photo, video, audio, document or sticker as multipart/form-data with the file in
-                            file. Its type follows from its content (add type to say it, and ptt=true for a voice note
-                            in Ogg/Opus), and caption is its text. Photos go as JPEG or PNG up to 16 MB, videos as MP4
-                            up to 64 MB, audio up to 16 MB, documents up to 100 MB and stickers as WebP up to 500 KB.
-                        </Text>
-                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
-                            {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
+                                    </CodeBlock>
+                                </BlockStack>
+                            </Card>
+                            <Card heading="Sending a file">
+                                <BlockStack gap="small">
+                                    <Text color="subdued">
+                                        Send a photo, video, audio, document or sticker as multipart/form-data with the
+                                        file in file. Its type follows from its content (add type to say it, and
+                                        ptt=true for a voice note in Ogg/Opus), and caption is its text. Photos go as
+                                        JPEG or PNG up to 16 MB, videos as MP4 up to 64 MB, audio up to 16 MB, documents
+                                        up to 100 MB and stickers as WebP up to 500 KB.
+                                    </Text>
+                                    <CodeBlock>
+                                        {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
   -H "Authorization: Bearer flk_…" \\
   -F to="+212 600 000000" -F caption="Your invoice" -F file=@invoice.pdf`}
-                        </pre>
-                        <Text color="subdued">
-                            Or as JSON, with the file as base64 in media.data (or media.url, for a public URL that Floki
-                            allows):
-                        </Text>
-                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
-                            {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
+                                    </CodeBlock>
+                                    <Text color="subdued">
+                                        Or as JSON, with the file as base64 in media.data (or media.url, for a public
+                                        URL that Floki allows):
+                                    </Text>
+                                    <CodeBlock>
+                                        {`curl -X POST ${window.location.origin}/api/whatsapp/messages \\
   -H "Authorization: Bearer flk_…" -H "Content-Type: application/json" \\
   -d '{"to": "+212 600 000000", "media": {"mimetype": "application/pdf", "file_name": "invoice.pdf",
        "caption": "Your invoice", "data": "'"$(base64 -w0 invoice.pdf)"'"}}'`}
-                        </pre>
-                    </BlockStack>
-                </Card>
-                <Card heading="Reading chats and files">
-                    <BlockStack gap="small">
-                        <Text color="subdued">
-                            Mark a chat read on WhatsApp (blue ticks), either some messages by their WhatsApp ID in
-                            message_ids or, without them, everything that came in and wasn't marked yet. Download the
-                            file of a message that came in by its WhatsApp ID (or Floki's ID). Floki doesn't keep files:
-                            it decrypts and streams them from WhatsApp on demand.
-                        </Text>
-                        <pre className="overflow-x-auto rounded-lg bg-neutral-950 p-3 text-[12px] leading-5 text-neutral-100">
-                            {`curl -X POST ${window.location.origin}/api/whatsapp/chats/212600000000@s.whatsapp.net/read \\
+                                    </CodeBlock>
+                                </BlockStack>
+                            </Card>
+                            <Card heading="Reading chats and files">
+                                <BlockStack gap="small">
+                                    <Text color="subdued">
+                                        Mark a chat read on WhatsApp (blue ticks), either some messages by their
+                                        WhatsApp ID in message_ids or, without them, everything that came in and wasn't
+                                        marked yet. Download the file of a message that came in by its WhatsApp ID (or
+                                        Floki's ID). Floki doesn't keep files: it decrypts and streams them from
+                                        WhatsApp on demand.
+                                    </Text>
+                                    <CodeBlock>
+                                        {`curl -X POST ${window.location.origin}/api/whatsapp/chats/212600000000@s.whatsapp.net/read \\
   -H "Authorization: Bearer flk_…"
 
 curl -OJ ${window.location.origin}/api/whatsapp/messages/3EB0…/media \\
   -H "Authorization: Bearer flk_…"`}
-                        </pre>
-                    </BlockStack>
-                </Card>
-            </BlockStack>
+                                    </CodeBlock>
+                                </BlockStack>
+                            </Card>
+                        </BlockStack>
+                    </Drawer.Body>
+                </Drawer.Content>
+            </Drawer>
             <NewApiKey open={adding} onClose={() => setAdding(false)} clients={clients} />
             <Modal
                 heading="Copy the API key now"
@@ -180,6 +219,20 @@ curl -OJ ${window.location.origin}/api/whatsapp/messages/3EB0…/media \\
                 </BlockStack>
             </Modal>
         </Page>
+    );
+}
+
+function CodeBlock({ children }: { children: string }) {
+    return (
+        <div className="min-w-0 overflow-hidden rounded-lg bg-neutral-950">
+            <div className="flex items-center justify-between px-3 pt-1.5">
+                <span className="font-mono text-[11px] leading-5 text-neutral-400">cURL</span>
+                <div className="whatsapp-api-copy">
+                    <CopyButton name="command" value={children} />
+                </div>
+            </div>
+            <pre className="overflow-x-auto p-3 pt-1 text-[12px] leading-5 text-neutral-100">{children}</pre>
+        </div>
     );
 }
 

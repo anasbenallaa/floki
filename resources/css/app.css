@@ -550,3 +550,74 @@ body > [data-slot='command-dialog-viewport'] {
         animation: none;
     }
 }
+
+/* The documentation of the WhatsApp API, in a drawer like the assistant's panel. */
+[data-slot='drawer-popup'].whatsapp-api-docs {
+    --drawer-surface: #fff;
+    border: 0;
+    color: var(--color-neutral-700);
+    font-size: 13px;
+    line-height: 1.25rem;
+    box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.1),
+        var(--shadow-xl);
+    transition:
+        transform 360ms cubic-bezier(0.32, 0.72, 0, 1),
+        opacity 260ms ease;
+}
+
+.whatsapp-api-docs [data-slot='drawer-header'] {
+    height: 3.5rem;
+    align-items: center;
+    padding: 0 1rem;
+}
+
+.whatsapp-api-docs [data-slot='drawer-header-actions'] {
+    margin: 0;
+}
+
+.whatsapp-api-docs [data-slot='drawer-title'],
+.whatsapp-api-docs [data-slot='drawer-header'] h2 {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25rem;
+    color: #000;
+}
+
+.whatsapp-api-docs [data-slot='drawer-body'] {
+    padding: 0 1rem 1rem;
+}
+
+.whatsapp-api-copy {
+    display: flex;
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+@media (width < 48rem) {
+    [data-slot='drawer-popup'].whatsapp-api-docs {
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        border-radius: 0 !important;
+    }
+
+    .whatsapp-api-docs [data-slot='drawer-header'] {
+        height: calc(3.5rem + env(safe-area-inset-top));
+        padding-top: env(safe-area-inset-top);
+    }
+
+    .whatsapp-api-docs [data-slot='drawer-body'] {
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-slot='drawer-popup'].whatsapp-api-docs {
+        transition: none;
+    }
+
+    [data-slot='drawer-overlay']:has(+ [data-slot='drawer-viewport'] .whatsapp-api-docs) {
+        transition: none;
+    }
+}
