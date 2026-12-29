@@ -407,6 +407,6 @@ func TestMobileAPIKeepsTheVaultOut(t *testing.T) {
 	phone.GetJSON("/api/v1/search?q=hidden").AssertOK().AssertSee("Hiddenclient").AssertDontSee("hiddenvault")
 	phone.GetJSON("/api/v1/search").AssertBadRequest()
 	phone.GetJSON("/api/v1/home").AssertDontSee("hiddenvault")
-	phone.GetJSON("/api/v1/vault").AssertNotFound()
-	phone.GetJSON("/api/v1/buckets").AssertNotFound()
+	phone.GetJSON("/api/v1/vault/logins").AssertStatus(http.StatusLocked).AssertDontSee("hiddenvault")
+	phone.GetJSON("/api/v1/buckets").AssertStatus(http.StatusLocked)
 }

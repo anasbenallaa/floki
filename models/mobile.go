@@ -4,16 +4,17 @@ import "time"
 
 // MobileDevice is a phone that was let into the API, with the hash of its token.
 type MobileDevice struct {
-	ID                  int64     `json:"id"`
-	UserID              int64     `json:"-"`
-	Name                string    `json:"name"`
-	Hash                string    `json:"-"`
-	PasswordFingerprint string    `json:"-"`
-	IP                  string    `json:"ip"`
-	LastUsedAt          time.Time `json:"last_used_at"`
-	ExpiresAt           time.Time `json:"expires_at"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"-"`
+	ID                  int64      `json:"id"`
+	UserID              int64      `json:"-"`
+	Name                string     `json:"name"`
+	Hash                string     `json:"-"`
+	PasswordFingerprint string     `json:"-"`
+	IP                  string     `json:"ip"`
+	LastUsedAt          time.Time  `json:"last_used_at"`
+	ExpiresAt           time.Time  `json:"expires_at"`
+	ElevatedUntil       *time.Time `json:"-"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"-"`
 }
 
 // MobileLogin is a device that gave the right password and waits for its user to approve it on the web.

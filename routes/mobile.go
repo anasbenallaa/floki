@@ -17,7 +17,7 @@ import (
 	"app/handlers/searchresults"
 )
 
-// mobile is the API of the iOS app. The vault and the buckets stay out of it.
+// mobile is the API of the iOS app.
 func mobile(route *routing.Router) {
 	route.Prefix("/v1").Limits(web.Limits{Body: 64 << 10}).Group(func(route *routing.Router) {
 		route.Post("/login", mobileauth.Store).
@@ -41,6 +41,7 @@ func mobile(route *routing.Router) {
 			route.Post("/alerts/read", alerts.MobileReadAll)
 			route.Patch("/alerts/{alert}", alerts.MobileUpdate)
 			route.Get("/search", searchresults.MobileIndex)
+			mobilePages(route)
 		})
 	})
 }

@@ -39,14 +39,20 @@ type activity struct {
 }
 
 var events = map[string]string{
-	actions.MobileLoginFailed:    "Failed sign-in",
-	actions.MobileLoginRequested: "Sign-in requested",
-	actions.MobileLoginApproved:  "Sign-in approved",
-	actions.MobileLoginDenied:    "Sign-in denied",
-	actions.MobileCodeFailed:     "Wrong approval code",
-	actions.MobileDeviceAdded:    "Device added",
-	actions.MobileDeviceRevoked:  "Device revoked",
-	actions.MobileLoggedOut:      "Signed out",
+	actions.MobileLoginFailed:     "Failed sign-in",
+	actions.MobileLoginRequested:  "Sign-in requested",
+	actions.MobileLoginApproved:   "Sign-in approved",
+	actions.MobileLoginDenied:     "Sign-in denied",
+	actions.MobileCodeFailed:      "Wrong approval code",
+	actions.MobileDeviceAdded:     "Device added",
+	actions.MobileDeviceRevoked:   "Device revoked",
+	actions.MobileLoggedOut:       "Signed out",
+	actions.MobileElevated:        "Vault unlocked",
+	actions.MobileElevationFailed: "Wrong password to unlock",
+	actions.MobileElevationEnded:  "Vault locked",
+	actions.MobileSecretRevealed:  "Secret revealed",
+	actions.MobileKeyCreated:      "API key created",
+	actions.MobilePasswordChanged: "Password changed",
 }
 
 func Index(r *web.Request) *web.Response {
