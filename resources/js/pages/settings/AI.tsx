@@ -24,6 +24,8 @@ interface Props {
     hasApiKey: boolean;
     hasAccessToken: boolean;
     hasAccessClientSecret: boolean;
+    hasOpenAIApiKey: boolean;
+    openAIConfigured: boolean;
     deepseekConfigured: boolean;
 }
 
@@ -43,6 +45,8 @@ export default function AI(props: Props) {
         access_client_secret: '',
         clear_api_key: false,
         clear_access: false,
+        openai_api_key: '',
+        clear_openai_api_key: false,
         fallback: props.fallback,
     });
     const [testing, setTesting] = useState(false);
@@ -52,7 +56,13 @@ export default function AI(props: Props) {
     function save() {
         form.patch('/settings/ai', {
             onSuccess: () =>
-                form.setData((data) => ({ ...data, api_key: '', access_client_id: '', access_client_secret: '' })),
+                form.setData((data) => ({
+                    ...data,
+                    api_key: '',
+                    access_client_id: '',
+                    access_client_secret: '',
+                    openai_api_key: '',
+                })),
         });
     }
 
@@ -163,6 +173,35 @@ export default function AI(props: Props) {
                         </BlockStack>
                     </Card>
                 )}
+                <Card
+                    heading="Voice"
+                    tooltip="The microphone of the assistant turns what you say into text with OpenAI Whisper."
+                >
+                    <BlockStack gap="small">
+                        <PasswordField
+                            label="OpenAI API key (voice / Whisper)"
+                            value={form.data.openai_api_key}
+                            placeholder={props.hasOpenAIApiKey ? '•••••••• saved' : 'sk-…'}
+                            autoComplete="new-password"
+                            onChange={(value) => form.setData('openai_api_key', value)}
+                            error={form.errors.openai_api_key}
+                        />
+                        <Text color="subdued">
+                            {props.hasOpenAIApiKey
+                                ? 'A key is saved. Leave this empty to keep it, or type a new one to replace it.'
+                                : props.openAIConfigured
+                                  ? 'Using OPENAI_API_KEY from the server. A key saved here replaces it.'
+                                  : 'Needed for the microphone of the assistant, on the web and in the iOS app.'}
+                        </Text>
+                        {props.hasOpenAIApiKey && (
+                            <Checkbox
+                                label="Clear the saved OpenAI key"
+                                checked={form.data.clear_openai_api_key}
+                                onChange={(checked) => form.setData('clear_openai_api_key', checked)}
+                            />
+                        )}
+                    </BlockStack>
+                </Card>
                 <Card heading="Fallback">
                     <Checkbox
                         label="Fallback to DeepSeek if unreachable"

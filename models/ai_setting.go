@@ -17,9 +17,11 @@ type AISetting struct {
 	APIKey             *crypt.Encrypted[string] `json:"-"`
 	AccessClientID     *crypt.Encrypted[string] `json:"-"`
 	AccessClientSecret *crypt.Encrypted[string] `json:"-"`
-	Fallback           bool                     `json:"fallback"`
-	CreatedAt          time.Time                `json:"-"`
-	UpdatedAt          time.Time                `json:"-"`
+	// OpenAIAPIKey is the OpenAI key for voice (Whisper), encrypted and never sent to the browser.
+	OpenaiAPIKey *crypt.Encrypted[string] `json:"-"`
+	Fallback     bool                     `json:"fallback"`
+	CreatedAt    time.Time                `json:"-"`
+	UpdatedAt    time.Time                `json:"-"`
 
 	User *User `json:"-" model:"belongs_to"`
 }

@@ -57,7 +57,7 @@ func Options() laravel.Options {
 		},
 		Errors: web.Errors{
 			// Notes and secrets in the vault are encrypted, so the session shouldn't keep a readable copy...
-			DontFlash: []string{"notes", "access_key_id", "secret_access_key", "api_key", "access_client_id", "access_client_secret"},
+			DontFlash: []string{"notes", "access_key_id", "secret_access_key", "api_key", "access_client_id", "access_client_secret", "openai_api_key"},
 		},
 		Views: resources.Views,
 		Head: head.Config{

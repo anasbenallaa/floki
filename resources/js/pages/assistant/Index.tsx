@@ -256,7 +256,7 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                             </p>
                         </div>
                         <div className="w-full max-w-2xl">
-                            <Composer state={state} placeholder="Write a message…" autoFocus />
+                            <Composer state={state} placeholder="Ask Floki" autoFocus />
                         </div>
                         <div className="flex w-full max-w-2xl flex-col items-center gap-1.5">
                             {suggestions.map((suggestion) => (
@@ -283,7 +283,7 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                             </div>
                             <div className="shrink-0 px-4 pt-1 pb-4">
                                 <div className="mx-auto w-full max-w-2xl">
-                                    <Composer state={state} placeholder="Write a message…" autoFocus />
+                                    <Composer state={state} placeholder="Ask Floki" autoFocus />
                                 </div>
                             </div>
                         </>
