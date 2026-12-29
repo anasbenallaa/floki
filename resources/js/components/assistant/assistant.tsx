@@ -1,233 +1,140 @@
-import { router, useHttp } from '@inertiajs/react';
-import { Button, Icon, Spinner } from '@xco-agency/corex-ui';
-import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { Icon, Spinner } from '@xco-agency/corex-ui';
+import { useEffect, useState } from 'react';
 
-import { ProposalCard } from '@/components/assistant/proposal-card';
-import { type Chat, type Proposal } from '@/lib/assistant';
-
-/** A robot face. The icon set has no bot icon, so this one is drawn here. */
-function BotIcon(props: SVGProps<SVGSVGElement>) {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            {...props}
-        >
-            <path d="M12 7V4" />
-            <circle cx="12" cy="3" r="1" />
-            <rect x="4" y="7" width="16" height="12" rx="3" />
-            <path d="M2 12v3" />
-            <path d="M22 12v3" />
-            <circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
-            <path d="M9.5 16h5" />
-        </svg>
-    );
-}
+import { BotBadge, BotIcon, Composer, Messages, RoundButton, Unavailable } from '@/components/assistant/parts';
+import { useChat } from '@/components/assistant/use-chat';
+import { openKey, returnKey } from '@/lib/assistant';
 
 const examples = ['Chhal revenu had l3am?', 'Werrini akhir facture', 'Zid masrouf 20 USD software lyouma'];
 
-/** The button that opens the chat with the assistant, on every page. */
-export function Assistant() {
-    const [open, setOpen] = useState(false);
-    const [chat, setChat] = useState<Chat>();
-    const [draft, setDraft] = useState('');
-    const [sending, setSending] = useState<string>();
-    const [error, setError] = useState<string>();
-    const loader = useHttp<Record<string, never>, Chat>({});
-    const sender = useHttp<Record<string, never>, Chat>({});
-    const end = useRef<HTMLDivElement>(null);
-    const input = useRef<HTMLTextAreaElement>(null);
-    const unavailable = chat?.configured === false;
-
-    useEffect(() => {
-        // Newer browsers return a promise here, which an effect mustn't.
-        end.current?.scrollIntoView({ block: 'end' });
-    }, [chat, sending, open]);
-    useEffect(() => {
-        if (open) input.current?.focus();
-    }, [open, chat?.configured]);
-
-    async function load() {
-        setError(undefined);
-
-        try {
-            setChat(await loader.get('/assistant'));
-        } catch {
-            setError("The chat couldn't be loaded. Close it and open it again.");
-        }
+function remember(key: string, value?: string) {
+    try {
+        if (value === undefined) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, value);
+    } catch {
+        // Without storage, the panel just starts closed.
     }
+}
+
+function remembered(key: string) {
+    try {
+        return sessionStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The assistant as a side panel docked on the right, like a second card beside the page, which the floating bot
+ * button opens. On small screens it covers the page instead.
+ */
+export function Assistant() {
+    const { url } = usePage();
+    const [open, setOpen] = useState(false);
+    const state = useChat();
+    const { chat, sending, unavailable, loadOnce } = state;
+
+    useEffect(() => {
+        if (remembered(openKey) === '1') {
+            remember(openKey);
+            setOpen(true);
+            loadOnce();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // The full page is the assistant itself, so the panel and its button stay away there.
+    if (url.split('?')[0] === '/ai') return null;
 
     function show() {
         setOpen(true);
-        if (!chat) void load();
+        loadOnce();
     }
 
-    async function send(message: string) {
-        if (!chat || sending || !message.trim()) return;
-
-        setSending(message.trim());
-        setDraft('');
-        setError(undefined);
-        sender.transform(() => ({ message: message.trim(), conversation_id: chat.conversation_id }));
-
-        try {
-            const reply = await sender.post('/assistant/messages');
-
-            setChat({ ...reply, configured: true });
-        } catch {
-            setDraft(message);
-            setError("The assistant couldn't answer. Nothing was added to the books. Try again.");
-        } finally {
-            setSending(undefined);
-        }
+    function expand() {
+        remember(returnKey, url);
+        remember(openKey, '1');
+        const query =
+            !chat || !chat.conversation_id ? '?new=1' : `?conversation=${encodeURIComponent(chat.conversation_id)}`;
+        router.visit('/ai' + query);
     }
 
-    function submit(event: SubmitEvent) {
-        event.preventDefault();
-        void send(draft);
-    }
+    const empty = !!chat && !unavailable && chat.messages.length === 0 && !sending;
+    const title = chat?.title || 'New chat';
 
-    function update(proposal: Proposal) {
-        setChat(
-            (shown) =>
-                shown && { ...shown, proposals: shown.proposals.map((p) => (p.id === proposal.id ? proposal : p)) },
-        );
-        // The page under the chat may list what was just added...
-        if (proposal.status === 'saved') router.reload();
-    }
-
-    if (!open) {
-        return (
+    return (
+        <>
             <button
                 type="button"
                 onClick={show}
                 aria-label="Open the assistant"
-                className="focus-ring p-partial-theme-admin-next-dark fixed right-4 bottom-4 z-400 flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white shadow-xl ring-1 ring-white/10 transition-transform hover:scale-105"
+                aria-expanded={open}
+                tabIndex={open ? -1 : 0}
+                className={`focus-ring p-partial-theme-admin-next-dark fixed right-4 bottom-4 z-400 flex size-12 items-center justify-center rounded-full bg-neutral-950 text-white shadow-xl ring-1 ring-white/10 transition-all duration-300 hover:scale-105 motion-reduce:transition-none ${
+                    open ? 'pointer-events-none scale-75 opacity-0' : 'scale-100 opacity-100'
+                }`}
             >
                 <Icon source={BotIcon} />
             </button>
-        );
-    }
 
-    return (
-        <section
-            aria-label="Assistant"
-            onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
-            className="fixed inset-x-2 top-16 bottom-2 z-400 flex flex-col overflow-hidden rounded-2xl bg-white text-[13px] leading-5 text-neutral-700 shadow-2xl ring-1 ring-black/10 md:top-auto md:right-4 md:bottom-4 md:left-auto md:h-[min(40rem,calc(100svh-2rem))] md:w-100"
-        >
-            <header className="flex h-13 shrink-0 items-center gap-2 border-b border-neutral-200 px-3">
-                <h2 className="flex-1 text-base font-medium text-black">Assistant</h2>
-                <Button
-                    variant="tertiary"
-                    disabled={!chat?.messages.length || !!sending}
-                    onClick={() => setChat(chat && { ...chat, conversation_id: '', messages: [], proposals: [] })}
-                >
-                    New chat
-                </Button>
-                <Button variant="tertiary" icon="x" accessibilityLabel="Close" onClick={() => setOpen(false)} />
-            </header>
+            <aside
+                aria-label="Assistant"
+                aria-hidden={!open}
+                inert={!open}
+                onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+                className={`assistant-dock overflow-hidden fixed inset-x-2 top-16 bottom-2 z-400 md:relative md:inset-auto md:z-auto md:h-auto md:shrink-0 ${
+                    open ? 'assistant-dock-open' : ''
+                }`}
+            >
+                <div className="assistant-dock-panel flex h-full flex-col overflow-hidden rounded-2xl bg-white text-[13px] leading-5 text-neutral-700 shadow-xl ring-1 ring-black/10 md:my-1 md:mr-1 md:h-[calc(100%-0.5rem)] md:shadow-none">
+                    <header className="flex h-14 shrink-0 items-center gap-2 px-4">
+                        <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-black">{title}</h2>
+                        <RoundButton icon="maximize" label="Open full page" onClick={expand} disabled={!chat} />
+                        <RoundButton icon="x" label="Close" onClick={() => setOpen(false)} />
+                    </header>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-3" role="log">
-                {!chat && !error && (
-                    <div className="m-auto">
-                        <Spinner accessibilityLabel="Loading the chat" />
+                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-3">
+                        {!chat && !state.error && (
+                            <div className="m-auto">
+                                <Spinner accessibilityLabel="Loading the chat" />
+                            </div>
+                        )}
+                        {unavailable && <Unavailable />}
+                        {empty && (
+                            <div className="assistant-message m-auto flex flex-col items-center gap-4 text-center">
+                                <BotBadge />
+                                <p className="text-2xl font-semibold tracking-tight text-black">
+                                    Where should we begin?
+                                </p>
+                                <div className="flex flex-col items-center gap-2">
+                                    {examples.map((example) => (
+                                        <button
+                                            key={example}
+                                            type="button"
+                                            onClick={() => void state.send(example)}
+                                            className="focus-ring rounded-full border border-neutral-200 px-3 py-1 text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-black"
+                                        >
+                                            {example}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        {state.error && !chat && (
+                            <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">
+                                {state.error}
+                            </p>
+                        )}
+
+                        {chat && !empty && <Messages state={state} className="mt-auto" />}
                     </div>
-                )}
-                {unavailable && (
-                    <p className="rounded-xl bg-amber-50 p-3 text-amber-900">
-                        The assistant isn&apos;t configured. Add DEEPSEEK_API_KEY to the server&apos;s environment, then
-                        deploy again. The rest of Floki works without it.
-                    </p>
-                )}
-                {chat && !unavailable && chat.messages.length === 0 && !sending && (
-                    <div className="m-auto flex flex-col items-center gap-2 text-center">
-                        <p className="text-neutral-500">Ask about your books, or tell me what to add.</p>
-                        {examples.map((example) => (
-                            <button
-                                key={example}
-                                type="button"
-                                onClick={() => void send(example)}
-                                className="focus-ring rounded-full border border-neutral-200 px-3 py-1 hover:bg-neutral-50"
-                            >
-                                {example}
-                            </button>
-                        ))}
+
+                    <div className="shrink-0 p-3 pt-1">
+                        <Composer state={state} autoFocus={open} />
                     </div>
-                )}
-
-                {chat?.messages.map((message, index) => (
-                    <Bubble key={index} mine={message.role === 'user'} text={message.text} />
-                ))}
-                {sending && (
-                    <>
-                        <Bubble mine text={sending} />
-                        <div className="self-start px-1">
-                            <Spinner size="small" accessibilityLabel="The assistant is answering" />
-                        </div>
-                    </>
-                )}
-                {chat?.proposals.map((proposal) => (
-                    <ProposalCard key={proposal.id} proposal={proposal} onChange={update} />
-                ))}
-                {error && (
-                    <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">
-                        {error}
-                    </p>
-                )}
-                <div ref={end} />
-            </div>
-
-            <form onSubmit={submit} className="flex shrink-0 items-end gap-2 border-t border-neutral-200 p-2">
-                <textarea
-                    ref={input}
-                    value={draft}
-                    rows={2}
-                    maxLength={2000}
-                    disabled={!chat || unavailable}
-                    aria-label="Message"
-                    placeholder="Write a message…"
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                            event.preventDefault();
-                            void send(draft);
-                        }
-                    }}
-                    className="focus-ring min-w-0 flex-1 resize-none rounded-xl border border-neutral-300 px-3 py-2 text-base md:text-[13px]"
-                />
-                <Button submit variant="primary" disabled={!draft.trim() || !!sending || !chat || unavailable}>
-                    Send
-                </Button>
-            </form>
-        </section>
-    );
-}
-
-const links = /(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
-
-function Bubble({ mine, text }: { mine: boolean; text: string }) {
-    return (
-        <p
-            dir="auto"
-            className={`max-w-[85%] shrink-0 rounded-2xl px-3 py-2 break-words whitespace-pre-wrap ${
-                mine ? 'self-end bg-neutral-900 text-white' : 'self-start bg-neutral-100 text-neutral-900'
-            }`}
-        >
-            {text.split(links).map((part, index) =>
-                index % 2 ? (
-                    <a key={index} href={part} className="underline">
-                        {part}
-                    </a>
-                ) : (
-                    part
-                ),
-            )}
-        </p>
+                </div>
+            </aside>
+        </>
     );
 }

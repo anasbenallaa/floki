@@ -15,6 +15,7 @@ import (
 	"app/handlers/alerts"
 	"app/handlers/assistant"
 	"app/handlers/assistantconfirmations"
+	"app/handlers/assistantconversations"
 	"app/handlers/assistantmessages"
 	"app/handlers/assistantproposals"
 	"app/handlers/avatars"
@@ -140,6 +141,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
 		route.Post("/assistant/proposals/{proposal}/confirmation", assistantconfirmations.Store)
 		route.Delete("/assistant/proposals/{proposal}", assistantproposals.Destroy)
+		route.Get("/assistant/activity", assistant.Activity)
+		route.Patch("/assistant/conversations/{conversation}", assistantconversations.Update)
+		route.Delete("/assistant/conversations/{conversation}", assistantconversations.Destroy)
+		route.Get("/ai", assistant.Page)
 
 		route.Get("/clients", clients.Index).Name("clients.index")
 		route.Get("/clients/create", clients.Create)

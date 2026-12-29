@@ -38,7 +38,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	chat, err := assistant.Send(r, *provider, form.ConversationID, form.Message)
-	if _, ok := errors.AsType[*ai.ConversationNotFoundError](err); ok {
+	if _, ok := errors.AsType[*ai.ConversationNotFoundError](err); ok || errors.Is(err, assistant.ErrNotFound) {
 		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {
