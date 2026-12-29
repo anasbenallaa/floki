@@ -3,6 +3,7 @@ package aisettings
 
 import (
 	"context"
+	"os"
 	"strings"
 	"time"
 
@@ -30,7 +31,10 @@ type SaveAISettings struct {
 	AccessClientSecret string `json:"access_client_secret"`
 	ClearAPIKey        bool   `json:"clear_api_key"`
 	ClearAccess        bool   `json:"clear_access"`
-	Fallback           bool   `json:"fallback"`
+	// OpenAIAPIKey is the OpenAI key for voice (Whisper). Empty keeps the saved one.
+	OpenAIAPIKey      string `json:"openai_api_key"`
+	ClearOpenAIAPIKey bool   `json:"clear_openai_api_key"`
+	Fallback          bool   `json:"fallback"`
 }
 
 func (f *SaveAISettings) Rules() validation.Rules {
@@ -41,6 +45,7 @@ func (f *SaveAISettings) Rules() validation.Rules {
 		rule.Field(&f.APIKey, rule.Max(500)),
 		rule.Field(&f.AccessClientID, rule.Max(500)),
 		rule.Field(&f.AccessClientSecret, rule.Max(500)),
+		rule.Field(&f.OpenAIAPIKey, rule.Max(500)).Label("OpenAI API key"),
 	)
 }
 
@@ -65,7 +70,8 @@ func Edit(r *web.Request) *web.Response {
 
 	props := inertia.Props{
 		"provider": "deepseek", "baseUrl": "", "model": "", "fallback": true,
-		"hasApiKey": false, "hasAccessToken": false,
+		"hasApiKey": false, "hasAccessToken": false, "hasOpenAIApiKey": false,
+		"openAIConfigured":   strings.TrimSpace(os.Getenv("OPENAI_API_KEY")) != "",
 		"deepseekConfigured": services.From(r).DeepSeek != nil,
 	}
 	if setting != nil {
@@ -75,6 +81,7 @@ func Edit(r *web.Request) *web.Response {
 		props["fallback"] = setting.Fallback
 		props["hasApiKey"] = saved(setting.APIKey)
 		props["hasAccessToken"] = saved(setting.AccessClientID) || saved(setting.AccessClientSecret)
+		props["hasOpenAIApiKey"] = saved(setting.OpenaiAPIKey)
 	}
 
 	head.Merge(r, head.Head{Title: "AI"})
@@ -115,6 +122,13 @@ func Update(r *web.Request) *web.Response {
 		setting.APIKey = nil
 	} else if form.APIKey != "" {
 		if setting.APIKey, err = encrypted(r, form.APIKey); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if form.ClearOpenAIAPIKey {
+		setting.OpenaiAPIKey = nil
+	} else if key := strings.TrimSpace(form.OpenAIAPIKey); key != "" {
+		if setting.OpenaiAPIKey, err = encrypted(r, key); err != nil {
 			return web.Fail(err)
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"app/handlers/assistantconfirmations"
 	"app/handlers/assistantmessages"
 	"app/handlers/assistantproposals"
+	"app/handlers/assistanttranscriptions"
 	"app/handlers/avatars"
 	"app/handlers/bucketfilecontents"
 	"app/handlers/bucketfiles"
@@ -86,6 +87,9 @@ func mobilePages(route *routing.Router) {
 		Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
 	route.Post("/assistant/proposals/{proposal}/confirmation", assistantconfirmations.Store)
 	route.Delete("/assistant/proposals/{proposal}", assistantproposals.Destroy)
+	route.Post("/assistant/transcriptions", assistanttranscriptions.Store).Timeout(3 * time.Minute).
+		Limits(web.Limits{Uploads: 26 << 20}).
+		Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-voice"))
 
 	route.Get("/elevation", mobileauth.ElevationStatus)
 	route.Post("/elevation", mobileauth.ElevateDevice)

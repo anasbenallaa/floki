@@ -1,9 +1,10 @@
 import { Icon } from '@xco-agency/corex-ui';
-import { type SubmitEvent, type SVGProps, useEffect, useRef } from 'react';
+import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
 
 import { PairingCard, pairingOf, UnlockCard } from '@/components/assistant/extras';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type ChatState } from '@/components/assistant/use-chat';
+import { clock, useVoice } from '@/components/assistant/voice';
 
 /** A robot face. The icon set has no bot icon, so this one is drawn here. */
 export function BotIcon(props: SVGProps<SVGSVGElement>) {
@@ -161,72 +162,149 @@ interface ComposerProps {
     autoFocus?: boolean;
 }
 
-/** The rounded input card: the message, and under it the bot, a new chat button and send. */
-export function Composer({ state, placeholder = 'Work with Floki', autoFocus = false }: ComposerProps) {
+/**
+ * The composer, like Grok: a rounded capsule with + on the left, the message, and the microphone on the right,
+ * then a separate round send button.
+ */
+export function Composer({ state, placeholder = 'Ask Floki', autoFocus = false }: ComposerProps) {
     const { chat, draft, setDraft, sending, unavailable, send, startNew } = state;
     const input = useRef<HTMLTextAreaElement>(null);
     const disabled = !chat || unavailable;
+    const [voiceError, setVoiceError] = useState('');
+    const voice = useVoice(
+        (text) => {
+            setVoiceError('');
+            setDraft((current) => (current.trim() ? current.replace(/\s+$/, '') + ' ' + text : text));
+            requestAnimationFrame(() => input.current?.focus());
+        },
+        (message) => setVoiceError(message),
+    );
 
     useEffect(() => {
         if (autoFocus && !disabled) input.current?.focus();
     }, [autoFocus, disabled, chat?.conversation_id]);
+
+    // The message grows with its text, up to a few lines.
+    useEffect(() => {
+        const element = input.current;
+        if (!element) return;
+        element.style.height = 'auto';
+        element.style.height = Math.min(element.scrollHeight, 160) + 'px';
+    }, [draft]);
 
     function submit(event: SubmitEvent) {
         event.preventDefault();
         void send(draft);
     }
 
-    const canSend = !!draft.trim() && !sending && !disabled;
+    const canSend = !!draft.trim() && !sending && !disabled && voice.state === 'idle';
     const inChat = !!chat && (chat.messages.length > 0 || !!chat.conversation_id);
+    const recording = voice.state === 'recording';
 
     return (
-        <form
-            onSubmit={submit}
-            className="assistant-composer rounded-3xl border border-neutral-200 bg-white p-2 shadow-[0_2px_16px_rgb(0_0_0/0.06)] transition-shadow focus-within:border-neutral-300 focus-within:shadow-[0_4px_24px_rgb(0_0_0/0.1)]"
-        >
-            <textarea
-                ref={input}
-                value={draft}
-                rows={2}
-                maxLength={2000}
-                disabled={disabled}
-                aria-label="Message"
-                placeholder={placeholder}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                        event.preventDefault();
-                        void send(draft);
+        <div className="flex flex-col gap-1.5">
+            {voiceError && (
+                <p role="alert" className="assistant-message rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+                    {voiceError}
+                </p>
+            )}
+            <form onSubmit={submit} className="flex items-end gap-2">
+                <div
+                    className={
+                        'assistant-composer flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-[26px] border bg-white py-1.5 pr-1.5 pl-1.5 shadow-[0_2px_16px_rgb(0_0_0/0.06)] transition-shadow focus-within:shadow-[0_4px_24px_rgb(0_0_0/0.1)] ' +
+                        (recording ? 'border-red-300' : 'border-neutral-200 focus-within:border-neutral-300')
                     }
-                }}
-                className="block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 pt-2 text-base text-neutral-900 outline-none placeholder:text-neutral-400 disabled:opacity-60 md:text-sm"
-            />
-            <div className="flex items-center gap-1 px-1 pb-0.5">
-                <span className="flex flex-1 items-center pl-1">
-                    <BotBadge busy={!!sending} size="small" />
-                </span>
-                <button
-                    type="button"
-                    onClick={startNew}
-                    disabled={!inChat || !!sending}
-                    aria-label="New chat"
-                    title="New chat"
-                    className="focus-ring flex size-8 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-40"
                 >
-                    <Icon source="plus" />
-                </button>
+                    <button
+                        type="button"
+                        onClick={startNew}
+                        disabled={!inChat || !!sending}
+                        aria-label="New chat"
+                        title="New chat"
+                        className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                    >
+                        <Icon source="plus" />
+                    </button>
+                    {recording || voice.state === 'transcribing' ? (
+                        <div className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-2 text-sm" role="status">
+                            {recording ? (
+                                <>
+                                    <span
+                                        className="assistant-recording size-2.5 shrink-0 rounded-full bg-red-500"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="text-red-600 tabular-nums">{clock(voice.seconds)}</span>
+                                    <span className="truncate text-neutral-500">Listening… tap stop when done</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span
+                                        className="assistant-dot size-1.5 rounded-full bg-neutral-500"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="truncate text-neutral-500">Turning your voice into text…</span>
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <textarea
+                            ref={input}
+                            value={draft}
+                            rows={1}
+                            maxLength={2000}
+                            disabled={disabled}
+                            aria-label="Message"
+                            placeholder={placeholder}
+                            onChange={(event) => setDraft(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                                    event.preventDefault();
+                                    void send(draft);
+                                }
+                            }}
+                            className="block max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-base leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 disabled:opacity-60 md:text-sm"
+                        />
+                    )}
+                    {voice.supported &&
+                        (recording ? (
+                            <button
+                                type="button"
+                                onClick={voice.stop}
+                                aria-label="Stop recording"
+                                title="Stop recording"
+                                className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 transition-colors hover:bg-red-100"
+                            >
+                                <Icon source="stop-circle" />
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setVoiceError('');
+                                    voice.toggle();
+                                }}
+                                disabled={disabled || voice.state === 'transcribing'}
+                                aria-label="Dictate"
+                                title="Dictate"
+                                className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                            >
+                                <Icon source="microphone" />
+                            </button>
+                        ))}
+                </div>
                 <button
                     type="submit"
                     disabled={!canSend}
                     aria-label="Send"
-                    className={`focus-ring flex size-8 items-center justify-center rounded-full transition-all duration-200 ${
-                        canSend ? 'bg-neutral-950 text-white hover:scale-105' : 'bg-neutral-200 text-neutral-400'
-                    }`}
+                    className={
+                        'focus-ring flex size-12 shrink-0 items-center justify-center rounded-full transition-all duration-200 ' +
+                        (canSend ? 'bg-neutral-950 text-white hover:scale-105' : 'bg-neutral-200 text-neutral-400')
+                    }
                 >
-                    <Icon source="send" />
+                    <Icon source="arrow-up" />
                 </button>
-            </div>
-        </form>
+            </form>
+        </div>
     );
 }
 

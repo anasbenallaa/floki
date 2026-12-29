@@ -398,6 +398,20 @@ body > [data-slot='command-dialog-viewport'] {
     }
 }
 
+@keyframes assistant-recording {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.8);
+    }
+}
+.assistant-recording {
+    animation: assistant-recording 1.2s ease-in-out infinite;
+}
 .assistant-message {
     animation: assistant-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
