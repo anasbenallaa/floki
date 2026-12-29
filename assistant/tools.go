@@ -59,7 +59,8 @@ func (r toolResult) text() string {
 	return r.Content[0].Text
 }
 
-// tools are those of the MCP server, except that create-transaction only prepares what the user has to confirm.
+// tools are those of the MCP server, except that a tool that changes something only prepares what the user has to
+// confirm on its card.
 func tools(turn *Turn) []ai.Tool {
 	all := []ai.Tool{}
 	for _, tool := range mcpservers.Floki().Tools {
@@ -75,6 +76,7 @@ func tools(turn *Turn) []ai.Tool {
 			if err != nil {
 				return nil, err
 			}
+			turn.note(name, result)
 			if result.IsError || result.StructuredContent == nil {
 				return refused(result.text()), nil
 			}
@@ -82,11 +84,10 @@ func tools(turn *Turn) []ai.Tool {
 			return result.StructuredContent, nil
 		}
 
-		if name == createTransaction {
-			description = "Prepares a new transaction of the LLC and shows the user a card with a Confirm button. " +
-				"Nothing is saved until the user presses it, so don't ask for a confirmation in words first. " +
-				"Call list-options before, for the accounts and categories. A day in a locked month is refused."
-			run = turn.propose
+		if _, writes := mcpservers.Writes()[name]; writes {
+			description += " In this chat it only prepares the change and shows the user a card with a Confirm button. " +
+				"Nothing changes until the user presses it, so don't ask for a confirmation in words first."
+			run = turn.propose(name)
 		}
 
 		var schema mcp.Schema

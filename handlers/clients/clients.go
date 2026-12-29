@@ -53,6 +53,11 @@ func (f *SaveClient) Rules() validation.Rules {
 
 // missingIdentifier asks for the number that every client of the country and type has, like the SIREN or SIRET of a
 // company in France. It fails the field of the number, so the form shows it there.
+// MissingIdentifier is missingIdentifier, for callers outside the pages, like the MCP server.
+func (f *SaveClient) MissingIdentifier() error {
+	return f.missingIdentifier()
+}
+
 func (f *SaveClient) missingIdentifier() error {
 	for _, identifier := range models.ClientIdentifiers(f.Type, f.Country) {
 		if !identifier.Required {
@@ -89,6 +94,11 @@ func (f *SaveClient) validateIdentifier(_ context.Context, field validation.Fiel
 	}
 
 	return field.Fail(fmt.Sprintf("Write it like %s.", identifiers[i].Example))
+}
+
+// Fill is fill, for callers outside the pages, like the MCP server.
+func (f *SaveClient) Fill(client *models.Client) {
+	f.fill(client)
 }
 
 func (f *SaveClient) fill(client *models.Client) {

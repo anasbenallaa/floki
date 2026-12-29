@@ -189,3 +189,16 @@ func classOf(action string) string {
 		return "A"
 	}
 }
+
+// ReadMetrics is readMetrics for a period named day, week or month, for callers outside the pages.
+func ReadMetrics(ctx context.Context, storage Storage, bucket, name string) (any, error) {
+	shown, ok := periods[name]
+	if !ok {
+		name, shown = defaultPeriod, periods[defaultPeriod]
+	}
+	if storage.Metrics == nil {
+		return nil, nil
+	}
+
+	return readMetrics(ctx, storage.Metrics, bucket, shown)
+}

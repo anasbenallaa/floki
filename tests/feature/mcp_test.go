@@ -138,16 +138,23 @@ func TestTheMCPServerListsItsTools(t *testing.T) {
 	})
 
 	var names []string
+	writes := map[string]bool{"create-transaction": true, "add-self-employed-income": true, "add-expense": true,
+		"create-client": true, "update-client": true, "update-invoice-design": true, "add-electricity-record": true,
+		"add-loan": true, "add-whatsapp-number": true, "start-whatsapp-pairing": true}
 	for _, tool := range mcpSend(t, client, "tools/list", nil).Result.Tools {
 		names = append(names, tool.Name)
-		if readOnly := tool.Annotations["readOnlyHint"] == true; readOnly == (tool.Name == "create-transaction") {
+		if readOnly := tool.Annotations["readOnlyHint"] == true; readOnly == writes[tool.Name] {
 			t.Errorf("%s has the wrong annotations: %v", tool.Name, tool.Annotations)
 		}
 	}
 	slices.Sort(names)
 
-	want := "create-transaction,get-invoice,get-transaction,list-accounts,list-clients,list-expenses," +
-		"list-invoices,list-options,list-transactions,revenue-summary"
+	want := "add-electricity-record,add-expense,add-loan,add-self-employed-income,add-whatsapp-number,create-client," +
+		"create-transaction,expense-breakdown,get-bucket-metrics,get-client,get-electricity-record,get-expense,get-income," +
+		"get-invoice,get-llc,get-self-employed,get-transaction,get-uptime,get-whatsapp-number,list-accounts," +
+		"list-bucket-files,list-buckets,list-clients,list-electricity-records,list-expenses,list-income," +
+		"list-invoice-designs,list-invoices,list-loans,list-options,list-transactions,list-vault-entries," +
+		"list-whatsapp-numbers,revenue-summary,start-whatsapp-pairing,update-client,update-invoice-design"
 	if got := strings.Join(names, ","); got != want {
 		t.Errorf("the tools are %s", got)
 	}
@@ -234,9 +241,20 @@ func TestMCPAddsTransactions(t *testing.T) {
 	savings := createAccount(client, &llc, "Payoneer EUR", "EUR")
 
 	// The rate of the dirham comes from the latest transaction, as in the form.
+	// Without confirm, the call only says what it would add.
+	preview := callTool(t, client, "create-transaction", map[string]any{
+		"type": "out", "date": "2026-03-12", "account_id": account.ID, "amount": 25.5, "category": "software",
+	})
+	if preview.Result.IsError || !strings.Contains(preview.Result.Content[0].Text, "waiting for confirmation") {
+		t.Errorf("a call without confirm answered %+v", preview.Result)
+	}
+	if count := countTransactions(t, client); count != 1 {
+		t.Errorf("a call without confirm added something: %d transactions", count)
+	}
+
 	answer := callTool(t, client, "create-transaction", map[string]any{
 		"type": "out", "date": "2026-03-12", "account_id": account.ID, "amount": 25.5, "fee": 0.34,
-		"category": "software", "counterparty": "  OpenAI ", "description": "",
+		"category": "software", "counterparty": "  OpenAI ", "description": "", "confirm": true,
 	})
 	if answer.Result.IsError {
 		t.Fatalf("money out was refused: %s", answer.Result.Content[0].Text)
@@ -258,6 +276,7 @@ func TestMCPAddsTransactions(t *testing.T) {
 		{"type": "out", "date": "2026-03-13", "currency": "MAD", "amount": 99, "category": "software"},
 		{"type": "out", "date": "2026-03-13", "account_id": account.ID, "amount": 5, "is_draft": true},
 	} {
+		arguments["confirm"] = true
 		if answer := callTool(t, client, "create-transaction", arguments); answer.Result.IsError {
 			t.Errorf("%v was refused: %s", arguments, answer.Result.Content[0].Text)
 		}

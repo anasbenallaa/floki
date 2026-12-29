@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accounts"
+	"app/handlers/aisettings"
 	"app/handlers/alerts"
 	"app/handlers/assistant"
 	"app/handlers/assistantconfirmations"
@@ -139,9 +140,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/assistant", assistant.Show)
 		route.Post("/assistant/messages", assistantmessages.Store).
 			Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
+		route.Post("/assistant/messages/stream", assistantmessages.Stream).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
 		route.Post("/assistant/proposals/{proposal}/confirmation", assistantconfirmations.Store)
 		route.Delete("/assistant/proposals/{proposal}", assistantproposals.Destroy)
 		route.Get("/assistant/activity", assistant.Activity)
+		route.Get("/assistant/whatsapp/{number}", assistant.Pairing)
 		route.Patch("/assistant/conversations/{conversation}", assistantconversations.Update)
 		route.Delete("/assistant/conversations/{conversation}", assistantconversations.Destroy)
 		route.Get("/ai", assistant.Page)
@@ -307,6 +311,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("passkey-removal"))
 
 		// The page shows a new key once, which browsers shouldn't keep on disk...
+		route.Get("/settings/ai", aisettings.Edit).Name("ai-settings.edit")
+		route.Patch("/settings/ai", aisettings.Update)
+		route.Post("/settings/ai/test", aisettings.Test).Middleware(middleware.ThrottlePerMinute(10).WithBucket("ai-test"))
 		route.Get("/settings/mcp", mcpkeys.Index).Name("mcp-keys.index").
 			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Post("/settings/mcp", mcpkeys.Store).

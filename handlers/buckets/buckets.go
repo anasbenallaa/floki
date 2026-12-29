@@ -56,6 +56,24 @@ func (p folderPage) ScrollMetadata() pagination.ScrollMetadata {
 	return page
 }
 
+// ListBuckets is listBuckets, for callers outside the pages, like the MCP server.
+func ListBuckets(ctx context.Context, user *models.User) ([]storageBuckets, error) {
+	return listBuckets(ctx, user)
+}
+
+// Open returns the storage that a ref names, and the bucket when it opens it, as Find does for a page.
+func Open(ctx context.Context, ref, bucket string) (Storage, string, error) {
+	storage, err := findStorage(ctx, ref)
+	if err != nil {
+		return storage, "", err
+	}
+	if !storage.opens(bucket) {
+		return storage, "", web.Errorf(http.StatusNotFound, "the storage %s doesn't open the bucket %q", storage.Ref, bucket)
+	}
+
+	return storage, bucket, nil
+}
+
 // storageBuckets are the buckets that a storage key, or an account of a Cloudflare token, opens.
 type storageBuckets struct {
 	Ref     string   `json:"ref"`
@@ -308,7 +326,7 @@ func Find(r *web.Request) (Storage, string, error) {
 	return storage, bucket, nil
 }
 
-func findStorage(r *web.Request, ref string) (Storage, error) {
+func findStorage(r context.Context, ref string) (Storage, error) {
 	user := models.CurrentUser(r)
 
 	if match := cloudflareRef.FindStringSubmatch(ref); match != nil {

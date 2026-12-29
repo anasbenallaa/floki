@@ -11,9 +11,9 @@ export function useChat({ conversation, fresh }: Start = {}) {
     const [draft, setDraft] = useState('');
     const [sending, setSending] = useState<string>();
     const [activity, setActivity] = useState<Activity>();
+    const [streamed, setStreamed] = useState('');
     const [error, setError] = useState<string>();
     const loader = useHttp<Record<string, never>, Chat>({});
-    const sender = useHttp<Record<string, never>, Chat>({});
     const changer = useHttp<Record<string, never>, { conversations: ConversationSummary[] }>({});
     const watcher = useHttp<Record<string, never>, Activity>({});
     const loaded = useRef(false);
@@ -69,12 +69,14 @@ export function useChat({ conversation, fresh }: Start = {}) {
         if (!chat || sending || !message.trim()) return;
 
         setSending(message.trim());
+        setStreamed('');
         setDraft('');
         setError(undefined);
-        sender.transform(() => ({ message: message.trim(), conversation_id: chat.conversation_id }));
 
         try {
-            const reply = await sender.post('/assistant/messages');
+            const reply = await streamAnswer(message.trim(), chat.conversation_id, (delta) =>
+                setStreamed((shown) => shown + delta),
+            );
 
             setChat({ ...reply, configured: true });
         } catch {
@@ -142,6 +144,7 @@ export function useChat({ conversation, fresh }: Start = {}) {
         setDraft,
         sending,
         activity,
+        streamed,
         error,
         unavailable,
         load,
@@ -153,6 +156,69 @@ export function useChat({ conversation, fresh }: Start = {}) {
         remove,
         update,
     };
+}
+
+function xsrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+/**
+ * Sends a message and reads the answer as server-sent events, giving each piece of it to onDelta as the model
+ * writes it. Falls back to the plain request when the stream can't be read.
+ */
+async function streamAnswer(message: string, conversation: string, onDelta: (delta: string) => void): Promise<Chat> {
+    const response = await fetch('/assistant/messages/stream', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        body: JSON.stringify({ message, conversation_id: conversation }),
+    });
+    if (!response.ok || !response.body) throw new Error("The assistant couldn't answer.");
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let chat: Chat | undefined;
+    let failure: string | undefined;
+
+    const handle = (block: string) => {
+        let name = 'update';
+        const data: string[] = [];
+        for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) name = line.slice(6).trim();
+            if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+        }
+        if (data.length === 0) return;
+        const payload = JSON.parse(data.join('\n')) as { delta?: string; chat?: Chat; message?: string };
+        if (name === 'delta' && payload.delta) onDelta(payload.delta);
+        if (name === 'done' && payload.chat) chat = payload.chat;
+        if (name === 'error') failure = payload.message ?? "The assistant couldn't answer.";
+    };
+
+    for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        buffer = buffer.replace(/\r\n/g, '\n');
+        let end = buffer.indexOf('\n\n');
+        while (end >= 0) {
+            handle(buffer.slice(0, end));
+            buffer = buffer.slice(end + 2);
+            end = buffer.indexOf('\n\n');
+        }
+        if (done) break;
+    }
+    if (buffer.trim()) handle(buffer);
+
+    if (failure || !chat) throw new Error(failure);
+
+    return chat;
 }
 
 export type ChatState = ReturnType<typeof useChat>;

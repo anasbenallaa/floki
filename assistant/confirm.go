@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/mcpservers"
 	"app/models"
 )
 
@@ -31,7 +32,7 @@ func Cancel(ctx context.Context, p models.AssistantProposal) (Proposal, error) {
 	return reload(ctx, p.ID)
 }
 
-// Confirm adds the transaction of a proposal that still waits, through create-transaction, which checks it again, so
+// Confirm makes the change of a proposal that still waits, through create-transaction, which checks it again, so
 // a month that was locked in between refuses it. Confirming twice adds it once.
 func Confirm(ctx context.Context, p models.AssistantProposal) (Proposal, error) {
 	claimed, err := waiting(p.UserID).WhereEq("id", p.ID).Update(ctx, db.Values{"status": models.ProposalSaving})
@@ -48,23 +49,33 @@ func Confirm(ctx context.Context, p models.AssistantProposal) (Proposal, error) 
 	}
 
 	values := db.Values{}
-	result, err := call(ctx, createTransaction, arguments)
+	result, problem, err := mcpservers.ApplyConfirmed(ctx, toolOf(p), arguments)
 	switch {
 	case err != nil:
 		// Left as saving: whether it was added is unknown, so it isn't offered again.
 		return Proposal{}, err
-	case result.IsError:
-		values["status"], values["error"] = models.ProposalFailed, result.text()
+	case problem != "":
+		values["status"], values["error"] = models.ProposalFailed, problem
 	default:
-		var added struct {
-			Added struct {
-				ID int64 `json:"id"`
-			} `json:"added"`
+		values["status"] = models.ProposalSaved
+		if toolOf(p) == createTransaction {
+			var added struct {
+				Added struct {
+					ID int64 `json:"id"`
+				} `json:"added"`
+			}
+			if encoded, err := json.Marshal(result); err == nil {
+				_ = json.Unmarshal(encoded, &added)
+			}
+			if added.Added.ID != 0 {
+				values["transaction_id"] = added.Added.ID
+			}
 		}
-		if err := json.Unmarshal(result.StructuredContent, &added); err != nil {
+		encoded, err := json.Marshal(result)
+		if err != nil {
 			return Proposal{}, err
 		}
-		values["status"], values["transaction_id"] = models.ProposalSaved, added.Added.ID
+		values["result"] = string(encoded)
 	}
 
 	_, err = model.Query[models.AssistantProposal]().WhereEq("id", p.ID).Update(ctx, values)

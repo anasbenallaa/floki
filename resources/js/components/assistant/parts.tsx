@@ -1,6 +1,7 @@
 import { Icon } from '@xco-agency/corex-ui';
 import { type SubmitEvent, type SVGProps, useEffect, useRef } from 'react';
 
+import { PairingCard, pairingOf, UnlockCard } from '@/components/assistant/extras';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type ChatState } from '@/components/assistant/use-chat';
 
@@ -45,7 +46,7 @@ export function BotBadge({ busy = false, size = 'large' }: { busy?: boolean; siz
 
 const links = /(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
 
-export function Bubble({ mine, text }: { mine: boolean; text: string }) {
+export function Bubble({ mine, text, caret = false }: { mine: boolean; text: string; caret?: boolean }) {
     return (
         <p
             dir="auto"
@@ -62,6 +63,7 @@ export function Bubble({ mine, text }: { mine: boolean; text: string }) {
                     part
                 ),
             )}
+            {caret && <span className="assistant-caret" aria-hidden="true" />}
         </p>
     );
 }
@@ -96,13 +98,13 @@ export function Thinking({ state }: { state: ChatState }) {
 
 /** The messages of a conversation, what the user just sent, and the cards waiting for a confirmation. */
 export function Messages({ state, className = '' }: { state: ChatState; className?: string }) {
-    const { chat, sending, error, update } = state;
+    const { chat, sending, streamed, error, update } = state;
     const end = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         // Newer browsers return a promise here, which an effect mustn't.
         end.current?.scrollIntoView({ block: 'end' });
-    }, [chat, sending]);
+    }, [chat, sending, streamed]);
 
     return (
         <div className={`flex flex-col gap-2.5 ${className}`} role="log">
@@ -112,14 +114,28 @@ export function Messages({ state, className = '' }: { state: ChatState; classNam
             {sending && (
                 <>
                     <Bubble mine text={sending} />
-                    <Thinking state={state} />
+                    {streamed ? <Bubble mine={false} text={streamed} caret /> : <Thinking state={state} />}
                 </>
             )}
-            {chat?.proposals.map((proposal) => (
-                <div key={proposal.id} className="assistant-message shrink-0">
-                    <ProposalCard proposal={proposal} onChange={update} />
-                </div>
-            ))}
+            {chat?.proposals.map((proposal) => {
+                const pairing = pairingOf(proposal);
+
+                return (
+                    <div key={proposal.id} className="assistant-message flex shrink-0 flex-col gap-2.5">
+                        <ProposalCard proposal={proposal} onChange={update} />
+                        {pairing && <PairingCard pairing={pairing} />}
+                    </div>
+                );
+            })}
+            {chat?.pairing && !chat.proposals.some((proposal) => pairingOf(proposal)?.id === chat.pairing?.id) && (
+                <PairingCard pairing={chat.pairing} />
+            )}
+            {chat?.unlock && <UnlockCard prompt={chat.unlock} onUnlocked={() => undefined} />}
+            {chat?.fallback && (
+                <p className="assistant-message shrink-0 self-start px-1 text-xs text-neutral-500">
+                    Your own model couldn&apos;t be reached, so DeepSeek answered.
+                </p>
+            )}
             {error && (
                 <p role="alert" className="assistant-message rounded-xl bg-red-50 p-3 text-red-800">
                     {error}

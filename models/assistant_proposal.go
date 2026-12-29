@@ -15,17 +15,21 @@ const (
 	ProposalFailed   ProposalStatus = "failed"
 )
 
-// AssistantProposal is a transaction that the assistant prepared. It isn't in the books until the user confirms it.
+// AssistantProposal is a change that the assistant prepared. It isn't in the books until the user confirms it.
 type AssistantProposal struct {
 	ID             int64
 	UserID         int64
 	ConversationID string
 	// Arguments are what create-transaction gets, and Lines what the user is shown, both in JSON.
-	Arguments     string
+	Arguments string
+	// Tool is the tool that makes the change once confirmed. Empty is create-transaction, for the cards from before.
+	Tool          *string
 	Lines         string
 	Status        ProposalStatus
 	Error         *string
 	TransactionID *int64
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// Result is what the tool answered once the change was confirmed, in JSON.
+	Result    *string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

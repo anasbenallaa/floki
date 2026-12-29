@@ -188,7 +188,7 @@ func (CreateTransaction) Annotations() mcp.ToolAnnotations {
 }
 
 func (CreateTransaction) Schema() mcp.Schema {
-	return object(map[string]any{
+	return confirming(object(map[string]any{
 		"type":          text("in is money that came in, out is money that went out, transfer is between two accounts.", transactionTypes...),
 		"date":          text("The day that the money moved, as YYYY-MM-DD."),
 		"amount":        property("number", "In the currency of the account, above zero, like 25.50."),
@@ -205,7 +205,7 @@ func (CreateTransaction) Schema() mcp.Schema {
 		"is_draft":      property("boolean", "For details still missing: it counts in the balances but not yet in the numbers."),
 		"usd_rate":      property("number", "Dollars for one unit of a currency other than USD or MAD. By default the latest rate in the books."),
 		"mad_rate":      property("number", "Dirhams for one dollar. By default the latest rate in the books."),
-	}, "type", "date", "amount")
+	}, "type", "date", "amount"))
 }
 
 func categoryValues() []string {
@@ -218,25 +218,40 @@ func categoryValues() []string {
 }
 
 func (CreateTransaction) Handle(r *mcp.Request) (*mcp.Response, error) {
+	return gate(r, CreateTransaction{})
+}
+
+func (CreateTransaction) Apply(r *mcp.Request) (map[string]any, string, error) {
 	form, data, problem, err := read(r)
 	if err != nil || problem != "" {
-		return mcp.Error(problem), err
+		return nil, problem, err
 	}
 
 	added, failed, err := transactions.Add(r, form, data)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	if len(failed) > 0 {
-		return mcp.Error(explain(failed)), nil
+		return nil, explain(failed), nil
 	}
 
 	if err := model.Load(r, &added, "client"); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return mcp.Structured(map[string]any{"added": describe(added)}), nil
+	return map[string]any{"added": describe(added)}, "", nil
+}
+
+func (CreateTransaction) Preview(r *mcp.Request) ([]Line, map[string]any, string, error) {
+	preview, arguments, problem, err := Preview(r)
+	if err != nil || problem != "" {
+		return nil, nil, problem, err
+	}
+
+	lines, err := TransactionLines(r, preview)
+
+	return lines, arguments, "", err
 }
 
 // Preview is the transaction that create-transaction would add, without adding it. The problem says why it would be

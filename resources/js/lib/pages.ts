@@ -244,6 +244,12 @@ export const settingsSections: SettingsSection[] = [
                 keywords: ['security', 'login', 'fingerprint', 'face'],
             },
             {
+                label: 'AI',
+                href: '/settings/ai',
+                icon: 'chat',
+                keywords: ['ai', 'assistant', 'model', 'deepseek', 'ollama', 'qwen'],
+            },
+            {
                 label: 'MCP keys',
                 href: '/settings/mcp',
                 icon: 'key',
