@@ -4,7 +4,7 @@ import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 're
 import { PairingCard, pairingOf, UnlockCard } from '@/components/assistant/extras';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type ChatState } from '@/components/assistant/use-chat';
-import { clock, useVoice } from '@/components/assistant/voice';
+import { clock, LEVELS, useVoice } from '@/components/assistant/voice';
 
 /** A robot face. The icon set has no bot icon, so this one is drawn here. */
 export function BotIcon(props: SVGProps<SVGSVGElement>) {
@@ -156,6 +156,44 @@ export function Unavailable() {
     );
 }
 
+/**
+ * The live waveform while recording, like Grok: thin rounded gray bars. The newest level enters from the right
+ * and the older ones scroll left. How many bars fit depends on the width.
+ */
+function Waveform({ levels }: { levels: number[] }) {
+    const box = useRef<HTMLDivElement>(null);
+    const [count, setCount] = useState(40);
+
+    useEffect(() => {
+        const element = box.current;
+        if (!element) return;
+        const measure = () => setCount(Math.max(8, Math.min(LEVELS, Math.floor(element.clientWidth / 5))));
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
+
+    const shown = Array.from({ length: count }, (_, index) => levels[levels.length - count + index] ?? 0);
+
+    return (
+        <div
+            ref={box}
+            aria-hidden="true"
+            className="flex h-9 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden"
+        >
+            {shown.map((level, index) => (
+                <span
+                    key={index}
+                    className="assistant-wave-bar w-[2px] shrink-0 rounded-full bg-neutral-400"
+                    style={{ height: `${Math.round(3 + level * 25)}px` }}
+                />
+            ))}
+        </div>
+    );
+}
+
 interface ComposerProps {
     state: ChatState;
     placeholder?: string;
@@ -212,39 +250,51 @@ export function Composer({ state, placeholder = 'Ask Floki', autoFocus = false }
                 <div
                     className={
                         'assistant-composer flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-[26px] border bg-white py-1.5 pr-1.5 pl-1.5 shadow-[0_2px_16px_rgb(0_0_0/0.06)] transition-shadow focus-within:shadow-[0_4px_24px_rgb(0_0_0/0.1)] ' +
-                        (recording ? 'border-red-300' : 'border-neutral-200 focus-within:border-neutral-300')
+                        (recording ? 'border-neutral-300' : 'border-neutral-200 focus-within:border-neutral-300')
                     }
                 >
-                    <button
-                        type="button"
-                        onClick={startNew}
-                        disabled={!inChat || !!sending}
-                        aria-label="New chat"
-                        title="New chat"
-                        className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40"
-                    >
-                        <Icon source="plus" />
-                    </button>
-                    {recording || voice.state === 'transcribing' ? (
+                    {recording ? (
+                        <button
+                            type="button"
+                            onClick={voice.cancel}
+                            aria-label="Cancel recording"
+                            title="Cancel recording"
+                            className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100"
+                        >
+                            <Icon source="x" />
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={startNew}
+                            disabled={!inChat || !!sending}
+                            aria-label="New chat"
+                            title="New chat"
+                            className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                        >
+                            <Icon source="plus" />
+                        </button>
+                    )}
+                    {recording ? (
+                        <div className="flex min-h-9 min-w-0 flex-1 items-center gap-3 pr-2 pl-1" role="status">
+                            <span className="shrink-0 text-sm text-neutral-500 tabular-nums">
+                                <span className="sr-only">Recording </span>
+                                {clock(voice.seconds)}
+                            </span>
+                            <Waveform levels={voice.levels} />
+                        </div>
+                    ) : voice.state === 'transcribing' ? (
                         <div className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-2 text-sm" role="status">
-                            {recording ? (
-                                <>
+                            <span className="flex items-center gap-1" aria-hidden="true">
+                                {[0, 1, 2].map((i) => (
                                     <span
-                                        className="assistant-recording size-2.5 shrink-0 rounded-full bg-red-500"
-                                        aria-hidden="true"
+                                        key={i}
+                                        className="assistant-dot size-1.5 rounded-full bg-neutral-400"
+                                        style={{ animationDelay: `${i * 160}ms` }}
                                     />
-                                    <span className="text-red-600 tabular-nums">{clock(voice.seconds)}</span>
-                                    <span className="truncate text-neutral-500">Listening… tap stop when done</span>
-                                </>
-                            ) : (
-                                <>
-                                    <span
-                                        className="assistant-dot size-1.5 rounded-full bg-neutral-500"
-                                        aria-hidden="true"
-                                    />
-                                    <span className="truncate text-neutral-500">Turning your voice into text…</span>
-                                </>
-                            )}
+                                ))}
+                            </span>
+                            <span className="truncate text-neutral-500">Turning your voice into text…</span>
                         </div>
                     ) : (
                         <textarea
@@ -265,44 +315,45 @@ export function Composer({ state, placeholder = 'Ask Floki', autoFocus = false }
                             className="block max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-base leading-5 text-neutral-900 outline-none placeholder:text-neutral-400 disabled:opacity-60 md:text-sm"
                         />
                     )}
-                    {voice.supported &&
-                        (recording ? (
-                            <button
-                                type="button"
-                                onClick={voice.stop}
-                                aria-label="Stop recording"
-                                title="Stop recording"
-                                className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 transition-colors hover:bg-red-100"
-                            >
-                                <Icon source="stop-circle" />
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setVoiceError('');
-                                    voice.toggle();
-                                }}
-                                disabled={disabled || voice.state === 'transcribing'}
-                                aria-label="Dictate"
-                                title="Dictate"
-                                className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-40"
-                            >
-                                <Icon source="microphone" />
-                            </button>
-                        ))}
+                    {voice.supported && !recording && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setVoiceError('');
+                                voice.toggle();
+                            }}
+                            disabled={disabled || voice.state === 'transcribing'}
+                            aria-label="Dictate"
+                            title="Dictate"
+                            className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                        >
+                            <Icon source="microphone" />
+                        </button>
+                    )}
                 </div>
-                <button
-                    type="submit"
-                    disabled={!canSend}
-                    aria-label="Send"
-                    className={
-                        'focus-ring flex size-12 shrink-0 items-center justify-center rounded-full transition-all duration-200 ' +
-                        (canSend ? 'bg-neutral-950 text-white hover:scale-105' : 'bg-neutral-200 text-neutral-400')
-                    }
-                >
-                    <Icon source="arrow-up" />
-                </button>
+                {recording ? (
+                    <button
+                        type="button"
+                        onClick={voice.stop}
+                        aria-label="Finish recording"
+                        title="Finish recording"
+                        className="focus-ring flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white transition-all duration-200 hover:scale-105"
+                    >
+                        <Icon source="check" />
+                    </button>
+                ) : (
+                    <button
+                        type="submit"
+                        disabled={!canSend}
+                        aria-label="Send"
+                        className={
+                            'focus-ring flex size-12 shrink-0 items-center justify-center rounded-full transition-all duration-200 ' +
+                            (canSend ? 'bg-neutral-950 text-white hover:scale-105' : 'bg-neutral-200 text-neutral-400')
+                        }
+                    >
+                        <Icon source="arrow-up" />
+                    </button>
+                )}
             </form>
         </div>
     );

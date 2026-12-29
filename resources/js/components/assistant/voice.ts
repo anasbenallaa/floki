@@ -5,6 +5,10 @@ export type VoiceState = 'idle' | 'recording' | 'transcribing';
 /** The longest recording, in seconds. Whisper takes files up to 25 MB. */
 const MAX_SECONDS = 5 * 60;
 
+/** How many levels the waveform keeps, and how often a new one is measured (ms). */
+export const LEVELS = 80;
+const LEVEL_INTERVAL = 70;
+
 function xsrfToken() {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
 
@@ -35,6 +39,10 @@ function extensionOf(type: string) {
 export function useVoice(onText: (text: string) => void, onError: (message: string) => void) {
     const [state, setState] = useState<VoiceState>('idle');
     const [seconds, setSeconds] = useState(0);
+    /** Recent microphone levels (0 to 1), oldest first, for the live waveform. */
+    const [levels, setLevels] = useState<number[]>([]);
+    const audio = useRef<AudioContext | null>(null);
+    const meter = useRef<number | undefined>(undefined);
     const recorder = useRef<MediaRecorder | null>(null);
     const stream = useRef<MediaStream | null>(null);
     const chunks = useRef<Blob[]>([]);
@@ -52,6 +60,12 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
 
     function release() {
         window.clearInterval(timer.current);
+        window.clearInterval(meter.current);
+        meter.current = undefined;
+        if (audio.current) {
+            void audio.current.close().catch(() => undefined);
+            audio.current = null;
+        }
         stream.current?.getTracks().forEach((track) => track.stop());
         stream.current = null;
         recorder.current = null;
@@ -83,7 +97,10 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
                 },
                 body,
             });
-            const data = (await response.json().catch(() => ({}))) as { text?: string; message?: string };
+            const data = (await response.json().catch(() => ({}))) as {
+                text?: string;
+                message?: string;
+            };
             if (!alive.current) return;
             if (response.status === 401 || response.status === 419) {
                 handlers.current.onError('Your session ended. Reload the page and sign in again.');
@@ -156,7 +173,9 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
             void upload(blob, extensionOf(type));
         };
         rec.start();
+        listen(media);
         setSeconds(0);
+        setLevels([]);
         setState('recording');
         const started = Date.now();
         timer.current = window.setInterval(() => {
@@ -164,6 +183,29 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
             setSeconds(elapsed);
             if (elapsed >= MAX_SECONDS) stop();
         }, 250);
+    }
+
+    /** Measures the microphone level a few times a second, so the waveform follows the voice. */
+    function listen(media: MediaStream) {
+        try {
+            const context = new AudioContext();
+            const analyser = context.createAnalyser();
+            analyser.fftSize = 1024;
+            context.createMediaStreamSource(media).connect(analyser);
+            audio.current = context;
+            const samples = new Float32Array(analyser.fftSize);
+            meter.current = window.setInterval(() => {
+                analyser.getFloatTimeDomainData(samples);
+                let sum = 0;
+                for (const sample of samples) sum += sample * sample;
+                const rms = Math.sqrt(sum / samples.length);
+                // Speech sits well below full scale, so stretch it on a curve.
+                const level = Math.min(1, Math.pow(rms * 8, 0.6));
+                setLevels((current) => [...current.slice(-(LEVELS - 1)), level]);
+            }, LEVEL_INTERVAL);
+        } catch {
+            // Without the Web Audio API the waveform stays flat; recording still works.
+        }
     }
 
     function stop() {
@@ -182,7 +224,7 @@ export function useVoice(onText: (text: string) => void, onError: (message: stri
         else if (state === 'idle') void start();
     }
 
-    return { state, seconds, supported, toggle, stop, cancel };
+    return { state, seconds, levels, supported, toggle, stop, cancel };
 }
 
 export function clock(seconds: number) {

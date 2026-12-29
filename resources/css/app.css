@@ -409,6 +409,10 @@ body > [data-slot='command-dialog-viewport'] {
         transform: scale(0.8);
     }
 }
+.assistant-wave-bar {
+    transition: height 70ms linear;
+}
+
 .assistant-recording {
     animation: assistant-recording 1.2s ease-in-out infinite;
 }
