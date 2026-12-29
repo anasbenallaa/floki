@@ -2,6 +2,7 @@ package invoices
 
 import (
 	"context"
+	"strings"
 
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
@@ -18,8 +19,10 @@ import (
 type SaveInvoice struct {
 	actions.InvoiceDetails
 
-	Number          string `json:"number"`
-	InvoiceDesignID *int64 `json:"invoice_design_id"`
+	Number string `json:"number"`
+	// Note is only written on the invoices that the user wants it on.
+	Note            validation.Sometimes[*string] `json:"note"`
+	InvoiceDesignID *int64                        `json:"invoice_design_id"`
 
 	organizationID int64
 	invoice        *models.Invoice
@@ -36,6 +39,7 @@ func (f *SaveInvoice) Rules() validation.Rules {
 				Message("Another invoice has this number.")),
 		rule.Field(&f.InvoiceDesignID,
 			model.Exists[models.InvoiceDesign]().Where("organization_id", f.organizationID)).Label("design"),
+		rule.Field(&f.Note, rule.Max(2000)),
 	)
 }
 
@@ -116,7 +120,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invoice := models.Invoice{Number: form.Number, InvoiceDesignID: form.InvoiceDesignID}
+	invoice := models.Invoice{Number: form.Number, InvoiceDesignID: form.InvoiceDesignID, Note: noteOf(form.Note.Value)}
 	if err := actions.AddProforma(r, &organization, form.InvoiceDetails, &invoice); err != nil {
 		return web.Fail(err)
 	}
@@ -169,6 +173,10 @@ func Update(r *web.Request) *web.Response {
 
 	invoice.Number = form.Number
 	invoice.InvoiceDesignID = form.InvoiceDesignID
+	// A request that doesn't send the note, like one from before there was one, leaves it as it is...
+	if note, sent := form.Note.Get(); sent {
+		invoice.Note = noteOf(note)
+	}
 
 	update := actions.UpdateInvoice
 	if renumber {
@@ -215,6 +223,19 @@ func find(r *web.Request) (models.Invoice, error) {
 	return model.Related[models.Invoice](models.CurrentUser(r), "invoices").
 		With("organization", "income", "client").
 		FromRoute(r, "invoice")
+}
+
+// noteOf keeps an empty note as nothing, so the invoice stays as one without a note.
+func noteOf(note *string) *string {
+	if note == nil {
+		return nil
+	}
+
+	if trimmed := strings.TrimSpace(*note); trimmed != "" {
+		return &trimmed
+	}
+
+	return nil
 }
 
 func kindOf(invoice models.Invoice) string {

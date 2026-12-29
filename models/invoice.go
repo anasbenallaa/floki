@@ -33,6 +33,8 @@ type Invoice struct {
 	Lines           db.JSON[[]InvoiceLine] `json:"lines"`
 	// Currency is only for an invoice in euros, as the ones without are in dirhams.
 	Currency *string `json:"currency"`
+	// Note is only for an invoice that the user wrote one on, and is printed on it.
+	Note *string `json:"note"`
 	// SavedCustomer is only for a client who was deleted since.
 	SavedCustomer *db.JSON[Customer] `json:"-"`
 	CreatedAt     time.Time          `json:"created_at"`

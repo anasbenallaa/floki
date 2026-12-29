@@ -66,4 +66,5 @@ var All = []db.Migration{
 	{Name: "2026_12_24_115900_create_ai_tables", Run: ai.CreateTables},
 	{Name: "2026_12_24_120000_create_assistant_proposals_table", Run: createAssistantProposalsTable},
 	{Name: "2026_12_24_140000_create_mcp_keys_table", Run: createMCPKeysTable},
+	{Name: "2026_12_24_150000_add_note_to_invoices_table", Run: addNoteToInvoicesTable},
 }
