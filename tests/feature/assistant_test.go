@@ -39,8 +39,13 @@ func (f *fakeDeepSeek) app(t *testing.T) *laraveltest.Client {
 
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, f.answers[0])
+		if strings.Contains(string(body), `"stream":true`) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			io.WriteString(w, streamed(f.answers[0]))
+		} else {
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, f.answers[0])
+		}
 		f.answers = f.answers[1:]
 	}))
 	t.Cleanup(server.Close)
@@ -280,4 +285,42 @@ func TestTheAssistantAnswersWhenDeepSeekFails(t *testing.T) {
 	if res.Status != http.StatusBadGateway || strings.Contains(res.Body, "test-key") {
 		t.Errorf("answered %d: %s", res.Status, res.Body)
 	}
+}
+
+// streamed turns an answer into the server-sent events of a streamed answer, a few characters at a time.
+func streamed(answer string) string {
+	var message struct {
+		Choices []struct {
+			Message struct {
+				Content   string `json:"content"`
+				ToolCalls []any  `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	_ = json.Unmarshal([]byte(answer), &message)
+	var out strings.Builder
+	event := func(delta map[string]any, finish any) {
+		encoded, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": delta, "finish_reason": finish}}})
+		out.WriteString("data: " + string(encoded) + "\n\n")
+	}
+	if len(message.Choices) > 0 {
+		choice := message.Choices[0].Message
+		run := []rune(choice.Content)
+		for i := 0; i < len(run); i += 4 {
+			event(map[string]any{"content": string(run[i:min(i+4, len(run))])}, nil)
+		}
+		for i, call := range choice.ToolCalls {
+			c := call.(map[string]any)
+			function := c["function"].(map[string]any)
+			arguments := function["arguments"].(string)
+			event(map[string]any{"tool_calls": []any{map[string]any{"index": i, "id": c["id"],
+				"function": map[string]any{"name": function["name"], "arguments": arguments[:len(arguments)/2]}}}}, nil)
+			event(map[string]any{"tool_calls": []any{map[string]any{"index": i,
+				"function": map[string]any{"arguments": arguments[len(arguments)/2:]}}}}, nil)
+		}
+	}
+	event(map[string]any{}, "stop")
+	out.WriteString("data: [DONE]\n\n")
+
+	return out.String()
 }

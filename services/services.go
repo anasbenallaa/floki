@@ -38,6 +38,8 @@ type Services struct {
 	MCP MCP
 	// Assistant is the AI provider of the app, which is nil without its key.
 	Assistant *ai.ProviderTarget
+	// DeepSeek is the assistant's DeepSeek provider from the environment, which is nil without its key.
+	DeepSeek *deepseek.Provider
 }
 
 type MCP struct {
@@ -78,6 +80,20 @@ func New(env *config.Env, app *laravel.App) Services {
 		WhatsApp:     newWhatsApp(env),
 		MCP:          MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
 		Assistant:    newAssistant(env),
+		DeepSeek:     deepseekFromEnv(env),
+	}
+}
+
+func deepseekFromEnv(env *config.Env) *deepseek.Provider {
+	key := env.String("DEEPSEEK_API_KEY", "")
+	if key == "" {
+		return nil
+	}
+
+	return &deepseek.Provider{
+		BaseURL: cmp.Or(env.String("DEEPSEEK_BASE_URL", ""), "https://api.deepseek.com"),
+		APIKey:  key,
+		Model:   cmp.Or(env.String("DEEPSEEK_MODEL", ""), "deepseek-flash"),
 	}
 }
 

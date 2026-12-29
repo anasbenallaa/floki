@@ -34,7 +34,7 @@ func Package() *mcp.Servers {
 	))
 }
 
-// Floki is the server with its tools. None of them change or delete anything that's saved.
+// Floki is the server with its tools. The ones that change something only do it once the change is confirmed.
 func Floki() *mcp.Server {
 	return &mcp.Server{
 		Name:    "Floki",
@@ -54,6 +54,33 @@ func Floki() *mcp.Server {
 			GetInvoice{},
 			ListClients{},
 			ListExpenses{},
+			ListIncome{},
+			GetIncome{},
+			AddSelfEmployedIncome{},
+			GetSelfEmployed{},
+			GetExpense{},
+			ExpenseBreakdown{},
+			AddExpense{},
+			GetClient{},
+			CreateClient{},
+			UpdateClient{},
+			GetLLC{},
+			ListInvoiceDesigns{},
+			UpdateInvoiceDesign{},
+			ListElectricityRecords{},
+			GetElectricityRecord{},
+			AddElectricityRecord{},
+			GetUptime{},
+			ListLoans{},
+			AddLoan{},
+			ListWhatsAppNumbers{},
+			GetWhatsAppNumber{},
+			AddWhatsAppNumber{},
+			StartWhatsAppPairing{},
+			ListBuckets{},
+			ListBucketFiles{},
+			GetBucketMetrics{},
+			ListVaultEntries{},
 		},
 		ValidateInput: true,
 	}

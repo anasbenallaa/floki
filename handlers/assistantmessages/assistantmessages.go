@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/assistant"
-	"app/services"
 )
 
 type SendMessage struct {
@@ -27,7 +26,7 @@ func (f *SendMessage) Rules(*web.Request) (validation.Rules, error) {
 }
 
 func Store(r *web.Request) *web.Response {
-	provider := services.From(r).Assistant
+	provider := assistant.Provider(r)
 	if provider == nil {
 		return problem(http.StatusServiceUnavailable, "The assistant isn't configured. Set DEEPSEEK_API_KEY.")
 	}
@@ -37,8 +36,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	chat, err := assistant.Send(r, *provider, form.ConversationID, form.Message)
-	if _, ok := errors.AsType[*ai.ConversationNotFoundError](err); ok {
+	chat, err := assistant.Send(r, assistant.Target(*provider), form.ConversationID, form.Message)
+	if _, ok := errors.AsType[*ai.ConversationNotFoundError](err); ok || errors.Is(err, assistant.ErrNotFound) {
 		return web.Abort(http.StatusNotFound)
 	}
 	if err != nil {

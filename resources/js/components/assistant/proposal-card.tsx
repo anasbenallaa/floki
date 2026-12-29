@@ -10,12 +10,12 @@ interface Props {
 }
 
 const titles = {
-    pending: 'Add this transaction?',
-    saving: 'Check your transactions before adding it again',
-    saved: 'Saved to your books',
-    cancelled: 'Cancelled, nothing was added',
+    pending: 'Confirm this change?',
+    saving: 'Check before confirming it again',
+    saved: 'Saved',
+    cancelled: 'Cancelled, nothing was changed',
     replaced: 'Replaced by a newer one',
-    failed: 'Not added',
+    failed: 'Not saved',
 };
 
 /** What the assistant wants to add, which is saved only with its button. */
