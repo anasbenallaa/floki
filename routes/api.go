@@ -18,6 +18,7 @@ import (
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
+	mobile(route)
 
 	// A file comes in the body, as base64 JSON or multipart, and uploads to WhatsApp before the response.
 	limits := whatsapp.LimitsFromEnv(os.Getenv)

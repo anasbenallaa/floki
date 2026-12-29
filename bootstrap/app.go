@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -18,6 +19,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/mobileauth"
 	"app/jobs"
 	"app/listeners"
 	"app/mcpservers"
@@ -39,6 +41,11 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// In production, the proxy that handles HTTPS reaches the app over a private Docker network...
 			m.Proxies = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
+
+			m.Global.Remove(middleware.HandleCORS{})
+			m.Global.Prepend(mobileauth.CORS{}, mobileauth.Transport{
+				RequireHTTPS: cfg.App.Env != config.Local && cfg.App.Env != config.Testing,
+			})
 
 			m.Web.Append(auth.Session[models.User]{})
 
