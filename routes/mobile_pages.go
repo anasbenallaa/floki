@@ -85,6 +85,9 @@ func mobilePages(route *routing.Router) {
 	route.Get("/assistant", assistant.Show)
 	route.Post("/assistant/messages", assistantmessages.Store).Timeout(3 * time.Minute).
 		Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
+	// The same server-sent events as the web chat, so the app can show the answer as it is written.
+	route.Post("/assistant/messages/stream", assistantmessages.Stream).Timeout(3 * time.Minute).
+		Middleware(middleware.ThrottlePerMinute(20).WithBucket("assistant-messages"))
 	route.Post("/assistant/proposals/{proposal}/confirmation", assistantconfirmations.Store)
 	route.Delete("/assistant/proposals/{proposal}", assistantproposals.Destroy)
 	route.Post("/assistant/transcriptions", assistanttranscriptions.Store).Timeout(3 * time.Minute).
