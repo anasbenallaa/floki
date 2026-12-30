@@ -74,6 +74,7 @@ var mobilePageRoutes = []struct {
 }{
 	{"GET", "/assistant", false},
 	{"POST", "/assistant/messages", false},
+	{"POST", "/assistant/messages/stream", false},
 	{"POST", "/assistant/proposals/1/confirmation", false},
 	{"DELETE", "/assistant/proposals/1", false},
 	{"GET", "/elevation", false},
@@ -752,5 +753,37 @@ func TestMobileAssistant(t *testing.T) {
 	}
 	if countTransactions(t, client) != 2 {
 		t.Fatal("expected exactly one confirmed transaction")
+	}
+}
+
+func TestMobileAssistantStreamsItsAnswer(t *testing.T) {
+	deepSeek := &fakeDeepSeek{answers: []string{saying("Salam, labas?")}}
+	client := deepSeek.app(t)
+	user := client.Create(factories.User)
+	phone := mobileApp(t, client, &user)
+
+	res := phone.PostJSON(api("/assistant/messages/stream"), obj{"message": "Salam"})
+	if res.Status != 200 || !strings.Contains(res.Body, "event: delta") || !strings.Contains(res.Body, "event: done") ||
+		!strings.Contains(res.Body, "Salam, labas?") {
+		t.Fatalf("the mobile stream answered %d: %s", res.Status, res.Body)
+	}
+	for name, want := range map[string]string{
+		"Content-Type": "text/event-stream", "X-Accel-Buffering": "no", "Cache-Control": "no-store",
+	} {
+		if got := res.Header.Get(name); !strings.HasPrefix(got, want) {
+			t.Errorf("%s is %q, want %q", name, got, want)
+		}
+	}
+
+	// The answer was saved to the conversation, like the plain request.
+	phone.GetJSON(api("/assistant")).AssertOK().AssertJSONCount("messages", 2)
+
+	// Another phone can't continue this conversation.
+	stranger := client.Create(factories.User)
+	deepSeek.answers = []string{saying("Hi")}
+	other := mobileApp(t, client, &stranger).PostJSON(api("/assistant/messages/stream"),
+		obj{"message": "hi", "conversation_id": decodeReply[chatReply](t, phone.GetJSON(api("/assistant"))).ConversationID})
+	if !strings.Contains(other.Body, "event: error") || strings.Contains(other.Body, "event: done") {
+		t.Errorf("a stranger's stream answered %d: %s", other.Status, other.Body)
 	}
 }
