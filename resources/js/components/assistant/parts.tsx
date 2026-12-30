@@ -1,10 +1,12 @@
 import { Icon } from '@xco-agency/corex-ui';
 import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
 
+import { DocumentDownload } from '@/components/assistant/document-download';
 import { PairingCard, pairingOf, UnlockCard } from '@/components/assistant/extras';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type ChatState } from '@/components/assistant/use-chat';
 import { clock, LEVELS, useVoice } from '@/components/assistant/voice';
+import { messageParts } from '@/lib/assistant-documents';
 
 /** A robot face. The icon set has no bot icon, so this one is drawn here. */
 export function BotIcon(props: SVGProps<SVGSVGElement>) {
@@ -48,6 +50,10 @@ export function BotBadge({ busy = false, size = 'large' }: { busy?: boolean; siz
 const links = /(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
 
 export function Bubble({ mine, text, caret = false }: { mine: boolean; text: string; caret?: boolean }) {
+    // Answers can link to documents of Floki, which get a download button instead of the address. The user's own
+    // messages keep their text as it is.
+    const parts = mine ? null : messageParts(text, window.location.host, caret);
+
     return (
         <p
             dir="auto"
@@ -55,15 +61,27 @@ export function Bubble({ mine, text, caret = false }: { mine: boolean; text: str
                 mine ? 'self-end bg-neutral-900 text-white' : 'self-start bg-neutral-100 text-neutral-900'
             }`}
         >
-            {text.split(links).map((part, index) =>
-                index % 2 ? (
-                    <a key={index} href={part} className="underline">
-                        {part}
-                    </a>
-                ) : (
-                    part
-                ),
-            )}
+            {parts
+                ? parts.map((part, index) =>
+                      part.type === 'document' ? (
+                          <DocumentDownload key={index} document={part.document} />
+                      ) : part.type === 'link' ? (
+                          <a key={index} href={part.text} className="underline">
+                              {part.text}
+                          </a>
+                      ) : (
+                          part.text
+                      ),
+                  )
+                : text.split(links).map((part, index) =>
+                      index % 2 ? (
+                          <a key={index} href={part} className="underline">
+                              {part}
+                          </a>
+                      ) : (
+                          part
+                      ),
+                  )}
             {caret && <span className="assistant-caret" aria-hidden="true" />}
         </p>
     );
