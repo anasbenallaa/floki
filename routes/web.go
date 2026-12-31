@@ -90,6 +90,11 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Redirect("/", "/login")
 	mobileSettings(route)
+	route.Get("/internal/invoice-exports/{export}", invoiceexports.Print)
+	route.Post("/internal/invoice-exports/{export}/file", invoiceexports.StoreFile).
+		Without(middleware.ValidateCSRFToken{}).
+		Limits(web.Limits{Body: 200 << 20})
+
 	route.Post("/webhooks/stripe", stripewebhooks.Store).
 		Without(middleware.ValidateCSRFToken{})
 
@@ -173,7 +178,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/income/{income}", incomes.Destroy)
 		route.Put("/income/{income}/receipt", incomereceipts.Update)
 		route.Get("/income/{organization}", incomes.Redirect)
-		route.Get("/income/self-employed/{year}/invoice-export", invoiceexports.Show)
+		route.Post("/income/self-employed/{year}/invoice-export", invoiceexports.Store)
+		route.Get("/income/invoice-exports/{export}", invoiceexports.Download)
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
 		route.Put("/income/declarations/{year}/{quarter}", declarations.Update).
 			Limits(web.Limits{Uploads: 25 << 20}).

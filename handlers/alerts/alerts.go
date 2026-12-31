@@ -1,8 +1,11 @@
 package alerts
 
 import (
+	"strings"
+
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -43,6 +46,11 @@ func Update(r *web.Request) *web.Response {
 		if err := model.Update(r, &alert, db.Values{"read_at": date.Now(r)}); err != nil {
 			return web.Fail(err)
 		}
+	}
+
+	if strings.HasPrefix(alert.URL, "/income/invoice-exports/") {
+		// A download isn't a page, so the browser opens it itself...
+		return inertia.Location(alert.URL)
 	}
 
 	return web.Redirect(alert.URL)

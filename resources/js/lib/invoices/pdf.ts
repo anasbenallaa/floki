@@ -20,7 +20,7 @@ export async function savePdfs(papers: HTMLElement[], name: string) {
     pdf.save(name.endsWith('.pdf') ? name : `${name}.pdf`);
 }
 
-async function pdfOfPapers(papers: HTMLElement[], name: string) {
+export async function pdfOfPapers(papers: HTMLElement[], name: string) {
     const [{ domToJpeg }, { jsPDF }] = await Promise.all([import('modern-screenshot'), import('jspdf')]);
 
     let pdf: jsPDF | undefined;

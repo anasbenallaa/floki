@@ -38,6 +38,13 @@ var Ticks = []laravel.Tick{
 		Run:         actions.ProcessOutboundWhatsAppMessages,
 	},
 	{
+		Name:        "invoice-exports",
+		Every:       actions.InvoiceExportInterval,
+		Immediately: true,
+		When:        func(host laravel.Host) bool { return host.IsServer() },
+		Run:         actions.ProcessInvoiceExports,
+	},
+	{
 		Name:  "whatsapp-prune-media",
 		Every: time.Hour,
 		When:  func(host laravel.Host) bool { return host.IsServer() },

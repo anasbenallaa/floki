@@ -14,7 +14,7 @@ void createInertiaApp({
         if (name === 'Error') return null;
         if (name.startsWith('auth/')) return AuthLayout;
         if (name === 'invoices/Editor') return EditorLayout;
-        if (name === 'assistant/Index') return null;
+        if (name === 'assistant/Index' || name === 'invoices/ExportPrint') return null;
 
         return AppLayout;
     },

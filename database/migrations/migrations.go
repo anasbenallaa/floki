@@ -71,4 +71,5 @@ var All = []db.Migration{
 	{Name: "2026_12_29_151000_add_result_to_assistant_proposals_table", Run: addResultToAssistantProposalsTable},
 	{Name: "2026_12_29_160000_create_ai_settings_table", Run: createAISettingsTable},
 	{Name: "2026_12_31_120000_create_stripe_sync_tables", Run: createStripeSyncTables},
+	{Name: "2026_12_31_150000_create_invoice_exports_table", Run: createInvoiceExportsTable},
 }
