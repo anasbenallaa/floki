@@ -71,6 +71,7 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/storagekeyconnections"
 	"app/handlers/storagekeys"
+	"app/handlers/stripewebhooks"
 	"app/handlers/transactions"
 	"app/handlers/unreadalerts"
 	"app/handlers/vaultunlocks"
@@ -88,6 +89,8 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Redirect("/", "/login")
 	mobileSettings(route)
+	route.Post("/webhooks/stripe", stripewebhooks.Store).
+		Without(middleware.ValidateCSRFToken{})
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")

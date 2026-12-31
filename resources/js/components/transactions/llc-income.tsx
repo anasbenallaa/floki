@@ -6,6 +6,7 @@ import { QuarterCards } from '@/components/income/quarter-cards';
 import { BalancesCard } from '@/components/transactions/balances-card';
 import { MonthCard } from '@/components/transactions/month-card';
 import { OwnerCard, ProfitAndLossCard } from '@/components/transactions/profit-and-loss-card';
+import { StripeCard } from '@/components/transactions/stripe-card';
 import { WiseCard } from '@/components/transactions/wise-card';
 import type { Rates } from '@/lib/accounts';
 import { formatDate, today } from '@/lib/dates';
@@ -98,6 +99,7 @@ export function LLCIncome({ ledger, year, rates, onAdd, onEdit }: Props) {
                     <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-17">
                         <BalancesCard accounts={ledger.accounts} rates={rates} />
                         {ledger.wise && <WiseCard wise={ledger.wise} />}
+                        {ledger.stripe && <StripeCard stripe={ledger.stripe} />}
                         <ProfitAndLossCard ledger={ledger} />
                         <OwnerCard lines={ledger.owner} />
                     </div>

@@ -37,6 +37,8 @@ const (
 	wiseMaxDays = 460
 	// A transaction that was written by hand may be a couple of days away from the day that Wise says.
 	wiseMatchDays = 2
+	// A Stripe payout transfer recorded via webhook may arrive in Wise a few business days apart.
+	wiseStripeMatchDays = 7
 	// The dirham rate for books that don't have a transaction yet.
 	wiseDefaultMADRate = 9.928
 )
@@ -369,6 +371,10 @@ func importWiseStatement(ctx context.Context, organization *models.Organization,
 		}
 
 		if !sameWay && !imported[movement.key+string(movement.direction)] {
+			// Also recognize a Stripe payout transfer already recorded via Stripe webhook so Wise sync never double-counts it.
+			if matchWiseStripePayout(history, account, movement, claimed) {
+				known[movement] = true
+			}
 			continue
 		}
 		known[movement] = true
@@ -470,6 +476,44 @@ func rememberWise(ctx context.Context, organization *models.Organization, accoun
 		Reference:      movement.key,
 		Direction:      string(movement.direction),
 	})
+}
+
+// matchWiseStripePayout links an incoming "STRIPE" Wise movement to an existing Stripe->Wise payout transfer
+// of the same amount within wiseStripeMatchDays so Wise sync never double-counts Stripe payouts.
+func matchWiseStripePayout(history []models.Transaction, account models.Account, movement *wiseMovement, claimed map[int64]bool) bool {
+	if movement.direction != models.MoneyIn {
+		return false
+	}
+	if !strings.Contains(normalizeName(movement.name()), "stripe") &&
+		!strings.Contains(normalizeName(movement.line.Details.Description), "stripe") {
+		return false
+	}
+
+	best, bestDays := int64(0), math.MaxInt
+	for _, transaction := range history {
+		if claimed[transaction.ID] || transaction.Type != models.Transfer {
+			continue
+		}
+		if transaction.ToAccountID == nil || *transaction.ToAccountID != account.ID {
+			continue
+		}
+		if transaction.ChangeTo(account.ID) != movement.change() {
+			continue
+		}
+		days := daysApart(transaction.Date, movement.day)
+		if days > wiseStripeMatchDays {
+			continue
+		}
+		if days < bestDays {
+			best, bestDays = transaction.ID, days
+		}
+	}
+	if best == 0 {
+		return false
+	}
+	claimed[best] = true
+
+	return true
 }
 
 // matchWise claims the transaction, or the one with its fee, that has the amount of the movement around its day.

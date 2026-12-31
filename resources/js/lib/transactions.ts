@@ -94,6 +94,8 @@ export interface Ledger {
     lastRates: { mad: number | null; usd: Record<string, number> };
     /** Null unless an account of the company is with Wise. */
     wise: WiseStatus | null;
+    /** Null unless an account of the company is with Stripe. */
+    stripe: StripeStatus | null;
 }
 
 export interface WiseStatus {
@@ -106,6 +108,22 @@ export interface WiseStatus {
         skipped: string[];
         /** In cents. */
         balances: { account: string; currency: string; wise: number; floki: number }[];
+        error?: string;
+    } | null;
+}
+
+export interface StripeStatus {
+    /** Whether STRIPE_WEBHOOK_SECRET is configured on the server. */
+    connected: boolean;
+    /** Whether STRIPE_API_KEY is configured to fetch Stripe fees and customer details. */
+    hasApiKey: boolean;
+    lastEventAt: string | null;
+    openDrafts: number;
+    report: {
+        eventType: string;
+        added: number;
+        drafts: number;
+        skipped: string[];
         error?: string;
     } | null;
 }
