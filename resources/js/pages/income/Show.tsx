@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { DeleteIncome } from '@/components/income/delete-income';
+import { ExportInvoices } from '@/components/income/export-invoices';
 import { IncomeDialog } from '@/components/income/income-dialog';
 import { IncomeStats } from '@/components/income/income-stats';
 import { ReceiptDialog } from '@/components/income/receipt-dialog';
@@ -53,6 +54,7 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
     const dialog = useDialog<Income>();
     const [deleting, setDeleting] = useState<Income>();
     const receipt = useDialog<Income>();
+    const [exporting, setExporting] = useState(false);
     const { starts_on, ends_on } = books.quarters[books.quarter - 1];
 
     return (
@@ -68,6 +70,7 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
                 phoneIcon: 'plus',
                 onClick: () => dialog.show(newDayIn(starts_on, ends_on)),
             }}
+            secondaryActions={[{ label: 'Export invoices (PDF)', icon: 'download', onClick: () => setExporting(true) }]}
         >
             {/* Large pages have room for a scrollbar on the right, which other ones are already next to... */}
             <div className="flex flex-col gap-4 max-md:pt-2 md:pr-3">
@@ -102,6 +105,7 @@ function SelfEmployedPage({ organization, year, firstYear, lastYear, books }: Pr
                 onClose={receipt.close}
             />
             <DeleteIncome income={deleting} onClose={() => setDeleting(undefined)} />
+            <ExportInvoices year={year} open={exporting} onClose={() => setExporting(false)} />
         </Page>
     );
 }

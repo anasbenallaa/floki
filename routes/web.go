@@ -49,6 +49,7 @@ import (
 	"app/handlers/incomes"
 	"app/handlers/invoiceconfirmations"
 	"app/handlers/invoicedesigns"
+	"app/handlers/invoiceexports"
 	"app/handlers/invoiceimages"
 	"app/handlers/invoices"
 	"app/handlers/llc"
@@ -172,6 +173,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/income/{income}", incomes.Destroy)
 		route.Put("/income/{income}/receipt", incomereceipts.Update)
 		route.Get("/income/{organization}", incomes.Redirect)
+		route.Get("/income/self-employed/{year}/invoice-export", invoiceexports.Show)
 		route.Get("/income/{organization}/{year}", incomes.Show).Name("income.show")
 		route.Put("/income/declarations/{year}/{quarter}", declarations.Update).
 			Limits(web.Limits{Uploads: 25 << 20}).
