@@ -1,29 +1,20 @@
 package feature_test
 
 import (
+	"strconv"
 	"testing"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/webtest"
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
 )
-
-type invoiceExport struct {
-	Invoices []struct {
-		ID       int64  `json:"id"`
-		Number   string `json:"number"`
-		IssuedOn string `json:"issued_on"`
-		Proforma bool   `json:"proforma"`
-	} `json:"invoices"`
-	Organization *struct {
-		Type string `json:"type"`
-	} `json:"organization"`
-	Filename string `json:"filename"`
-}
 
 // datedInvoice adds a paid invoice, with its income, on a day.
 func datedInvoice(client *laraveltest.Client, organization *models.Organization, number, day string) models.Invoice {
@@ -37,125 +28,230 @@ func datedInvoice(client *laraveltest.Client, organization *models.Organization,
 		})
 }
 
-func readExport(response *webtest.Response) invoiceExport {
-	return response.JSON[invoiceExport]()
-}
+func exportsOf(t *testing.T, client *laraveltest.Client) []models.InvoiceExport {
+	t.Helper()
 
-func numbersOf(export invoiceExport) []string {
-	numbers := make([]string, len(export.Invoices))
-	for i, invoice := range export.Invoices {
-		numbers[i] = invoice.Number
+	exports, err := model.Query[models.InvoiceExport]().OrderBy("id").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	return numbers
+	return exports
+}
+
+func alertsOf(t *testing.T, client *laraveltest.Client) []models.Alert {
+	t.Helper()
+
+	alerts, err := model.Query[models.Alert]().OrderBy("id").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return alerts
+}
+
+func fingerprintOf(t *testing.T, client *laraveltest.Client, organization *models.Organization, quarter int) string {
+	t.Helper()
+
+	invoices, err := actions.FindExportInvoices(client.Context(), organization, 2026, quarter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint, err := actions.InvoiceExportFingerprint(client.Context(), organization, invoices)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return fingerprint
 }
 
 func TestInvoiceExportNeedsAVerifiedUser(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/income/self-employed/2026/invoice-export").AssertRedirect("/login")
+	client.Post("/income/self-employed/2026/invoice-export", nil).AssertRedirect("/login")
 
 	user := client.Create(factories.User, func(u *models.User) { u.EmailVerifiedAt = nil })
-	client.ActingAs(&user).Get("/income/self-employed/2026/invoice-export").AssertRedirect("/email/verify")
+	client.ActingAs(&user).Post("/income/self-employed/2026/invoice-export", nil).AssertRedirect("/email/verify")
+	client.AssertDatabaseCount("invoice_exports", 0)
 }
 
-func TestInvoiceExportHasTheInvoicesOfTheYearByDateAndNumber(t *testing.T) {
+func TestInvoiceExportIsQueuedOncePerPeriod(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
 	browser := client.ActingAs(&user)
 
-	datedInvoice(client, &organization, "2026-10", "2026-11-02")
-	datedInvoice(client, &organization, "2026-9", "2026-11-02")
-	datedInvoice(client, &organization, "2026-2", "2026-02-15")
-	datedInvoice(client, &organization, "2026-1", "2026-01-05")
+	datedInvoice(client, &organization, "2026-1", "2026-02-15")
+	datedInvoice(client, &organization, "2026-2", "2026-11-02")
 	createProforma(client, &organization, "PF2026001")
 
-	response := browser.Get("/income/self-employed/2026/invoice-export").AssertOK()
-	export := readExport(response)
+	browser.WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+	browser.WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+	browser.WithoutRedirects().Post("/income/self-employed/2026/invoice-export", nil).AssertFound()
 
-	if got := numbersOf(export); !equal(got, []string{"2026-1", "2026-2", "2026-9", "2026-10"}) {
-		t.Errorf("invoices = %v", got)
+	exports := exportsOf(t, client)
+	if len(exports) != 2 {
+		t.Fatalf("exports = %d, want 2", len(exports))
 	}
-	for _, invoice := range export.Invoices {
-		if invoice.Proforma {
-			t.Errorf("%s is a proforma", invoice.Number)
-		}
+	if exports[0].Quarter != 4 || exports[0].Status != models.InvoiceExportPending || exports[0].Filename != "invoices-2026-Q4.pdf" {
+		t.Errorf("first export = %+v", exports[0])
 	}
-	if export.Organization == nil || export.Organization.Type != "self-employed" {
-		t.Errorf("organization = %+v", export.Organization)
+	if exports[1].Quarter != 0 || exports[1].Filename != "invoices-2026.pdf" {
+		t.Errorf("second export = %+v", exports[1])
 	}
-	if export.Filename != "invoices-2026.pdf" {
-		t.Errorf("filename = %q", export.Filename)
-	}
+
+	browser.Post("/income/self-employed/2026/invoice-export?quarter=5", nil).AssertNotFound()
+	browser.Post("/income/self-employed/2025/invoice-export", nil).AssertNotFound()
 }
 
-func TestInvoiceExportCanBeOneQuarter(t *testing.T) {
+func TestInvoiceExportOfAPeriodWithoutInvoicesIsNotQueued(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
-	browser := client.ActingAs(&user)
 
-	datedInvoice(client, &organization, "Q1", "2026-03-31")
-	datedInvoice(client, &organization, "Q2-start", "2026-04-01")
-	datedInvoice(client, &organization, "Q2-end", "2026-06-30")
-	datedInvoice(client, &organization, "Q3", "2026-07-01")
-	datedInvoice(client, &organization, "Q4", "2026-12-31")
+	createProforma(client, &organization, "PF2026001")
+	datedInvoice(client, &organization, "2026-1", "2026-02-15")
 
-	for quarter, want := range map[string][]string{
-		"1":  {"Q1"},
-		"Q2": {"Q2-start", "Q2-end"},
-		"3":  {"Q3"},
-		"4":  {"Q4"},
-	} {
-		export := readExport(browser.Get("/income/self-employed/2026/invoice-export?quarter=" + quarter).AssertOK())
-		if got := numbersOf(export); !equal(got, want) {
-			t.Errorf("quarter %s: invoices = %v, want %v", quarter, got, want)
-		}
-	}
-
-	export := readExport(browser.Get("/income/self-employed/2026/invoice-export?quarter=4").AssertOK())
-	if export.Filename != "invoices-2026-Q4.pdf" {
-		t.Errorf("filename = %q", export.Filename)
-	}
-
-	browser.Get("/income/self-employed/2026/invoice-export?quarter=5").AssertNotFound()
-	browser.Get("/income/self-employed/2026/invoice-export?quarter=abc").AssertNotFound()
-	browser.Get("/income/self-employed/2025/invoice-export").AssertNotFound()
+	client.ActingAs(&user).WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+	client.AssertDatabaseCount("invoice_exports", 0)
 }
 
-func TestInvoiceExportLeavesOutOtherOrganizationsAndYears(t *testing.T) {
-	client := tests.New(t)
+func TestInvoiceExportDownloadIsOnlyForItsOrganization(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
 	user := client.Create(factories.User)
 	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
-	llc := client.Create(factories.Organization.For(&user, "user"))
 	other := client.Create(factories.User)
-	theirs := client.Create(factories.Organization.State(factories.SelfEmployed).For(&other, "user"))
+	client.Create(factories.Organization.State(factories.SelfEmployed).For(&other, "user"))
 
-	datedInvoice(client, &organization, "mine", "2026-05-05")
-	datedInvoice(client, &organization, "next-year", "2027-01-05")
-	datedInvoice(client, &llc, "llc", "2026-05-06")
-	datedInvoice(client, &theirs, "theirs", "2026-05-07")
-
-	export := readExport(client.ActingAs(&user).Get("/income/self-employed/2026/invoice-export").AssertOK())
-	if got := numbersOf(export); !equal(got, []string{"mine"}) {
-		t.Errorf("invoices = %v", got)
+	path := "invoice-exports/1/abc.pdf"
+	if err := storage.Put(client.Context(), path, []byte("%PDF-1.7 test")); err != nil {
+		t.Fatal(err)
 	}
+	export := models.InvoiceExport{
+		OrganizationID: organization.ID,
+		UserID:         user.ID,
+		Year:           2026,
+		Quarter:        4,
+		Status:         models.InvoiceExportReady,
+		Path:           &path,
+		Filename:       "invoices-2026-Q4.pdf",
+	}
+	if err := model.Create(client.Context(), &export); err != nil {
+		t.Fatal(err)
+	}
+	url := "/income/invoice-exports/" + itoa(export.ID)
 
-	empty := readExport(client.ActingAs(&other).Get("/income/self-employed/2026/invoice-export?quarter=1").AssertOK())
-	if len(empty.Invoices) != 0 {
-		t.Errorf("other user sees %v", numbersOf(empty))
+	client.Get(url).AssertRedirect("/login")
+	client.ActingAs(&other).Get(url).AssertNotFound()
+
+	response := client.ActingAs(&user).Get(url).AssertOK()
+	response.AssertHeader("Content-Disposition", "attachment; filename=\"invoices-2026-Q4.pdf\"")
+	if response.Body != "%PDF-1.7 test" {
+		t.Errorf("body = %q", response.Body)
 	}
 }
 
-func equal(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
+func TestInvoiceExportReusesAPDFThatWasMadeBefore(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	datedInvoice(client, &organization, "2026-1", "2026-11-02")
+
+	fingerprint := fingerprintOf(t, client, &organization, 4)
+	path := actions.InvoiceExportPath(organization.ID, fingerprint)
+	if err := storage.Put(client.Context(), path, []byte("%PDF-1.7 cached")); err != nil {
+		t.Fatal(err)
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+
+	client.ActingAs(&user).WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+
+	exports := exportsOf(t, client)
+	if len(exports) != 1 || exports[0].Status != models.InvoiceExportReady || exports[0].Path == nil || *exports[0].Path != path {
+		t.Fatalf("exports = %+v", exports)
+	}
+	alerts := alertsOf(t, client)
+	if len(alerts) != 1 || alerts[0].Title != "Invoices PDF ready — 2026 (Q4)" || alerts[0].URL != "/income/invoice-exports/"+itoa(exports[0].ID) {
+		t.Errorf("alerts = %+v", alerts)
+	}
+}
+
+func TestInvoiceExportIsMadeAgainWhenAnInvoiceChanges(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	invoice := datedInvoice(client, &organization, "2026-1", "2026-11-02")
+
+	fingerprint := fingerprintOf(t, client, &organization, 4)
+	if err := storage.Put(client.Context(), actions.InvoiceExportPath(organization.ID, fingerprint), []byte("%PDF-1.7 cached")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := model.Query[models.Invoice]().WhereEq("id", invoice.ID).
+		Update(client.Context(), db.Values{"note": "Changed", "updated_at": invoice.UpdatedAt.AddDate(0, 0, 1)}); err != nil {
+		t.Fatal(err)
+	}
+	if fingerprintOf(t, client, &organization, 4) == fingerprint {
+		t.Fatal("the fingerprint didn't change")
+	}
+
+	client.ActingAs(&user).WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+
+	exports := exportsOf(t, client)
+	if len(exports) != 1 || exports[0].Status != models.InvoiceExportPending {
+		t.Fatalf("exports = %+v", exports)
+	}
+	client.AssertDatabaseCount("alerts", 0)
+}
+
+func TestInvoiceExportThatFailsTellsTheUser(t *testing.T) {
+	t.Setenv("CHROME_PATH", "/nonexistent/chrome")
+	client := tests.New(t, laraveltest.FakeDisk())
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	datedInvoice(client, &organization, "2026-1", "2026-11-02")
+
+	client.ActingAs(&user).WithoutRedirects().Post("/income/self-employed/2026/invoice-export?quarter=4", nil).AssertFound()
+
+	for range 2 {
+		if err := actions.ProcessInvoiceExports(client.Context()); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return true
+
+	exports := exportsOf(t, client)
+	if len(exports) != 1 || exports[0].Status != models.InvoiceExportFailed || exports[0].Attempts != 2 {
+		t.Fatalf("exports = %+v", exports)
+	}
+	alerts := alertsOf(t, client)
+	if len(alerts) != 1 || alerts[0].Title != "Invoices PDF failed — 2026 (Q4)" {
+		t.Errorf("alerts = %+v", alerts)
+	}
+}
+
+func TestInvoiceExportPrintPageNeedsItsToken(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	organization := client.Create(factories.Organization.State(factories.SelfEmployed).For(&user, "user"))
+	token := "secret-token"
+	hash := actions.HashExportToken(token)
+	export := models.InvoiceExport{
+		OrganizationID: organization.ID,
+		UserID:         user.ID,
+		Year:           2026,
+		Status:         models.InvoiceExportProcessing,
+		TokenHash:      &hash,
+		Filename:       "invoices-2026.pdf",
+	}
+	if err := model.Create(client.Context(), &export); err != nil {
+		t.Fatal(err)
+	}
+	url := "/internal/invoice-exports/" + itoa(export.ID)
+
+	client.Get(url).AssertNotFound()
+	client.Get(url + "?token=wrong").AssertNotFound()
+	client.Get(url + "?token=" + token).AssertOK()
+}
+
+func itoa(id int64) string {
+	return strconv.FormatInt(id, 10)
 }

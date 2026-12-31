@@ -22,8 +22,10 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 # Runtime
 FROM alpine:3.23
-RUN apk add --no-cache ca-certificates tzdata \
+# Chromium draws the PDFs of invoice exports in the background, the way the browser of the user draws one invoice.
+RUN apk add --no-cache ca-certificates tzdata chromium font-noto font-liberation \
     && adduser -D -u 1000 laravel
+ENV CHROME_PATH=/usr/bin/chromium-browser
 WORKDIR /srv
 COPY --from=build /out/app ./app
 COPY --from=assets /src/public ./public
