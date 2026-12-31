@@ -82,6 +82,8 @@ type Organization struct {
 	Filings        []Filing        `json:"-" model:"has_many"`
 	WiseSyncs      []WiseSync      `json:"-" model:"has_many"`
 	WiseImports    []WiseImport    `json:"-" model:"has_many"`
+	StripeSyncs    []StripeSync    `json:"-" model:"has_many"`
+	StripeImports  []StripeImport  `json:"-" model:"has_many"`
 }
 
 // Directory holds all of the organization's files, so they can be found and deleted together.

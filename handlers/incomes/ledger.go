@@ -39,6 +39,8 @@ type ledger struct {
 	LastRates lastRates `json:"lastRates"`
 	// Wise is missing unless an account of the company is with Wise.
 	Wise *wiseStatus `json:"wise"`
+	// Stripe is missing unless an account of the company is with Stripe.
+	Stripe *stripeStatus `json:"stripe"`
 }
 
 type wiseStatus struct {
@@ -46,6 +48,16 @@ type wiseStatus struct {
 	// SyncedAt and Report are of the last sync, if there was one.
 	SyncedAt *time.Time         `json:"syncedAt"`
 	Report   *models.WiseReport `json:"report"`
+}
+
+type stripeStatus struct {
+	Connected bool `json:"connected"`
+	HasAPIKey bool `json:"hasApiKey"`
+	// LastEventAt and Report are of the last webhook event, if there was one.
+	LastEventAt *time.Time           `json:"lastEventAt"`
+	Report      *models.StripeReport `json:"report"`
+	// OpenDrafts counts draft transactions currently waiting for a category on the Stripe account.
+	OpenDrafts int `json:"openDrafts"`
 }
 
 type ledgerEntry struct {
@@ -142,6 +154,9 @@ func readLedger(r *web.Request, year int) (l ledger, err error) {
 	}
 
 	if l.Wise, err = readWiseStatus(r, &organization, l.Accounts); err != nil {
+		return l, err
+	}
+	if l.Stripe, err = readStripeStatus(r, &organization, l.Accounts, transactions); err != nil {
 		return l, err
 	}
 
@@ -262,6 +277,35 @@ func readWiseStatus(r *web.Request, organization *models.Organization, accounts 
 	}
 
 	status.SyncedAt = &last[0].CreatedAt
+
+	return status, json.Unmarshal([]byte(last[0].Report), &status.Report)
+}
+
+func readStripeStatus(r *web.Request, organization *models.Organization, accounts []actions.AccountBalance, transactions []models.Transaction) (*stripeStatus, error) {
+	index := slices.IndexFunc(accounts, func(a actions.AccountBalance) bool { return a.Provider != nil && *a.Provider == models.Stripe })
+	if index < 0 {
+		return nil, nil
+	}
+
+	client := services.From(r).Stripe
+	status := &stripeStatus{
+		Connected: client.IsConnected(),
+		HasAPIKey: client.HasAPIKey(),
+	}
+
+	stripeAccountID := accounts[index].ID
+	for _, transaction := range transactions {
+		if transaction.IsDraft && transaction.AccountID != nil && *transaction.AccountID == stripeAccountID {
+			status.OpenDrafts++
+		}
+	}
+
+	last, err := model.Related[models.StripeSync](organization, "stripe_syncs").OrderByDesc("id").Limit(1).Get(r)
+	if err != nil || len(last) == 0 {
+		return status, err
+	}
+
+	status.LastEventAt = &last[0].CreatedAt
 
 	return status, json.Unmarshal([]byte(last[0].Report), &status.Report)
 }

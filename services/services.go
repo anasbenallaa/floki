@@ -13,6 +13,7 @@ import (
 
 	"app/deepseek"
 	"app/models"
+	"app/stripe"
 	"app/uptimekuma"
 	"app/whatsapp"
 	"app/wise"
@@ -32,6 +33,8 @@ type Services struct {
 	// Wise reads the statements of the Wise account, and WiseSyncFrom is the first day that it may add, if set.
 	Wise         *wise.Client
 	WiseSyncFrom string
+	// Stripe verifies Stripe webhooks and reads balance transactions with a restricted read-only key.
+	Stripe *stripe.Client
 	// WhatsApp is Floki's embedded whatsmeow engine, limits and outbound pacing settings.
 	WhatsApp *whatsapp.Engine
 	// MCP is who may use the MCP server, which is closed without a token.
@@ -77,10 +80,15 @@ func New(env *config.Env, app *laravel.App) Services {
 			int64(env.Int("WISE_PROFILE_ID", 0)),
 		),
 		WiseSyncFrom: env.String("WISE_SYNC_FROM", ""),
-		WhatsApp:     newWhatsApp(env),
-		MCP:          MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
-		Assistant:    newAssistant(env),
-		DeepSeek:     deepseekFromEnv(env),
+		Stripe: stripe.NewClient(
+			env.String("STRIPE_API_URL", ""),
+			env.String("STRIPE_API_KEY", ""),
+			env.String("STRIPE_WEBHOOK_SECRET", ""),
+		),
+		WhatsApp:  newWhatsApp(env),
+		MCP:       MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
+		Assistant: newAssistant(env),
+		DeepSeek:  deepseekFromEnv(env),
 	}
 }
 
