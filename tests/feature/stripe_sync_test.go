@@ -285,6 +285,7 @@ func TestStripeWebhookPayoutAndWiseDeduplication(t *testing.T) {
 func TestStripeWebhookRefundAndLockedMonth(t *testing.T) {
 	client := tests.New(t, withStripe())
 	_, organization, stripeAcc, _ := stripeBooks(client)
+	httpclienttest.New(client).PreventStrayRequests()
 
 	now := time.Now().UTC()
 

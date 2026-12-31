@@ -146,6 +146,26 @@ func handleStripeCharge(
 		return nil
 	}
 
+	// Fast-path idempotency and locked-month checks before making any outbound Stripe API calls.
+	earlyIDs := []string{charge.ID}
+	if charge.BalanceTransaction.ID != "" {
+		earlyIDs = append([]string{charge.BalanceTransaction.ID}, earlyIDs...)
+	}
+	already, err := stripeAlreadyImported(ctx, organization, account.ID, earlyIDs)
+	if err != nil || already {
+		return err
+	}
+
+	day := unixUTCDate(charge.Created, event.Created)
+	locked, err := isMonthLocked(ctx, organization, day)
+	if err != nil {
+		return err
+	}
+	if locked {
+		report.Skipped = append(report.Skipped, fmt.Sprintf("%s, %s, +%s: its month is locked.", day.Format("Jan 2"), charge.ID, amountIn(account.Currency, charge.Amount)))
+		return nil
+	}
+
 	// Resolve balance transaction to get exact settlement currency, gross amount, and Stripe fee.
 	var bt *stripe.BalanceTransaction
 	if charge.BalanceTransaction.Object != nil {
@@ -198,7 +218,7 @@ func handleStripeCharge(
 		return nil
 	}
 
-	already, err := stripeAlreadyImported(ctx, organization, account.ID, externalIDs)
+	already, err = stripeAlreadyImported(ctx, organization, account.ID, externalIDs)
 	if err != nil || already {
 		return err
 	}
@@ -213,16 +233,6 @@ func handleStripeCharge(
 
 	if noteHasAnyID(history, account.ID, externalIDs) {
 		return rememberStripeIDs(ctx, organization, account, event.Type, externalIDs)
-	}
-
-	day := unixUTCDate(charge.Created, event.Created)
-	locked, err := isMonthLocked(ctx, organization, day)
-	if err != nil {
-		return err
-	}
-	if locked {
-		report.Skipped = append(report.Skipped, fmt.Sprintf("%s, %s, +%s: its month is locked.", day.Format("Jan 2"), primaryRef, amountIn(account.Currency, gross)))
-		return nil
 	}
 
 	usdRate, madRate, ok := accountRates(account, history)
