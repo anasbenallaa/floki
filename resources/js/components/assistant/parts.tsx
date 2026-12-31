@@ -218,6 +218,51 @@ interface ComposerProps {
     autoFocus?: boolean;
 }
 
+/** Hugeicons SendIcon, from the free @hugeicons/core-free-icons package (v4.5.2).
+ *
+ * MIT License
+ *
+ * Copyright (c) 2025 Hugeicons
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+function SendIcon() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            width={22}
+            height={22}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-[22px] shrink-0"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <path d="M8.87038 6.13264L14.7327 4.19538C18.033 3.10476 19.6831 2.55945 20.5579 3.43426C21.4327 4.30907 20.8874 5.95922 19.7968 9.25953L17.8595 15.1218C16.6236 18.8619 16.0056 20.7319 14.8796 20.9603C14.6411 21.0087 14.3955 21.0129 14.1549 20.9727C13.019 20.7832 12.3132 18.9359 10.9016 15.2413C10.6328 14.5376 10.4983 14.1858 10.2574 13.9127C10.2018 13.8497 10.1424 13.7903 10.0795 13.7348C9.80638 13.4938 9.45455 13.3594 8.75089 13.0906C5.05627 11.679 3.20896 10.9732 3.01945 9.83727C2.97931 9.59669 2.98353 9.35108 3.03189 9.11259C3.26025 7.98657 5.13029 7.36859 8.87038 6.13264Z" />
+            <path d="M12.8008 11.1865L15.498 8.48926" />
+        </svg>
+    );
+}
+
 /**
  * The composer, like Grok: a rounded capsule with + on the left, the message, and the microphone on the right,
  * then a separate round send button.
@@ -365,11 +410,11 @@ export function Composer({ state, placeholder = 'Ask Floki', autoFocus = false }
                         disabled={!canSend}
                         aria-label="Send"
                         className={
-                            'focus-ring flex size-12 shrink-0 items-center justify-center rounded-full transition-all duration-200 ' +
-                            (canSend ? 'bg-neutral-950 text-white hover:scale-105' : 'bg-neutral-200 text-neutral-400')
+                            'focus-ring flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white transition-all duration-200 ' +
+                            (canSend ? 'hover:scale-105' : 'opacity-50 cursor-default')
                         }
                     >
-                        <Icon source="arrow-up" />
+                        <SendIcon />
                     </button>
                 )}
             </form>
