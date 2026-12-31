@@ -26,16 +26,17 @@ Proformas aren't included. Invoices are ordered by date, then number.
 ## Coolify
 
 - Nothing to start: the queue runs inside the app. Chromium is installed in the Docker image.
-- Storage in R2, set these environment variables:
-  - `R2_ACCOUNT_ID` (the Cloudflare account id; the endpoint is `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`)
-  - `R2_ACCESS_KEY_ID`
-  - `R2_SECRET_ACCESS_KEY`
-  - `R2_BUCKET`
-  - `R2_ENDPOINT` only if the bucket uses another endpoint (for example an EU jurisdiction endpoint)
-- Or, if the app already stores its files in R2 with `FILESYSTEM_DISK=s3`, leave the `R2_*` variables empty and the
-  exports use that bucket (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_ENDPOINT`,
-  `AWS_DEFAULT_REGION=auto`).
-- If neither is set, the PDFs are kept on the local disk `storage/app/private/invoice-exports`, which is lost on
-  redeploy unless that folder is a persistent volume.
+- Storage uses the app's existing `s3` disk, with the same credentials and Cloudflare R2 bucket as the rest of the app.
+  Invoice exports use this disk whenever `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_BUCKET` are set,
+  even if `FILESYSTEM_DISK` is `local`. No new environment variables are needed if these are already set in Coolify:
+  - `AWS_ACCESS_KEY_ID`
+  - `AWS_SECRET_ACCESS_KEY`
+  - `AWS_BUCKET`
+  - `AWS_ENDPOINT`: the S3 endpoint of the R2 account, `https://<account-id>.r2.cloudflarestorage.com`
+  - `AWS_DEFAULT_REGION`: `auto` for R2
+  - `AWS_USE_PATH_STYLE_ENDPOINT` (optional): `true` to put the bucket name in the URL path
+  - `AWS_SESSION_TOKEN` (optional): only for temporary credentials
+- If the credentials and bucket aren't set, the PDFs are kept on the local disk `storage/app/private/invoice-exports`,
+  which is lost on redeploy unless that folder is a persistent volume.
 - `CHROME_PATH` is only needed outside Docker, when Chromium isn't on the `PATH`.
 - Keep the bucket private. Downloads always go through Floki.
