@@ -1,7 +1,7 @@
 import type { Button, IconType } from '@xco-agency/corex-ui';
 import type { ComponentProps } from 'react';
 
-import { cloudflareTokensView, emailAccountsView, loginsView, storageKeysView } from '@/lib/vault';
+import { cloudflareTokensView, emailAccountsView, loginsView, serversView, storageKeysView } from '@/lib/vault';
 import { apiKeysView, numbersView, sendView } from '@/lib/whatsapp';
 
 // Icon and Button each know icons that the other doesn't, and pages are shown with both...
@@ -185,12 +185,16 @@ export const mainSections: MainSection[] = [
                     'email',
                     'smtp',
                     'cloudflare',
+                    'ssh',
+                    'servers',
+                    'terminal',
                 ],
                 children: [
                     { ...loginsView, also: ['/vault/logins'], keywords: ['passwords', 'websites', 'usernames'] },
                     { ...storageKeysView, keywords: ['access keys', 'secrets', 'bucket', 'r2', 's3'] },
                     { ...emailAccountsView, keywords: ['mail', 'smtp', 'resend', 'brevo', 'api keys', 'secrets'] },
                     { ...cloudflareTokensView, keywords: ['r2', 'api token', 'buckets', 'metrics', 'secrets'] },
+                    { ...serversView, keywords: ['ssh', 'vps', 'terminal', 'shell', 'hosts', 'secrets'] },
                 ],
             },
         ],

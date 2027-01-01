@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Form } from '@/components/form';
 import { Page } from '@/components/page';
 import { PasskeyUnlock } from '@/components/passkey-unlock';
-import { cloudflareTokensView, emailAccountsView, storageKeysView } from '@/lib/vault';
+import { cloudflareTokensView, emailAccountsView, serversView, storageKeysView } from '@/lib/vault';
 
 interface Props {
     /** What the page opens once the vault is unlocked, like the website of a login. */
@@ -17,7 +17,7 @@ export default function Locked({ heading, hasPasskey }: Props) {
     const form = useForm({ password: '' });
     const [passkeyError, setPasskeyError] = useState<string>();
     const { url } = usePage();
-    const view = [storageKeysView, emailAccountsView, cloudflareTokensView].find(({ href }) =>
+    const view = [storageKeysView, emailAccountsView, cloudflareTokensView, serversView].find(({ href }) =>
         url.startsWith(`${href}/`),
     );
     const opens = url.startsWith('/buckets/')
@@ -28,7 +28,9 @@ export default function Locked({ heading, hasPasskey }: Props) {
             ? 'email account'
             : view === cloudflareTokensView
               ? 'Cloudflare token'
-              : 'login';
+              : view === serversView
+                ? 'server'
+                : 'login';
 
     function unlock() {
         setPasskeyError(undefined);

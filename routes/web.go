@@ -69,6 +69,10 @@ import (
 	"app/handlers/readalerts"
 	"app/handlers/searchresults"
 	"app/handlers/selfemployed"
+	"app/handlers/serverhostkeys"
+	"app/handlers/servers"
+	"app/handlers/serverterminals"
+	"app/handlers/serverterminaltickets"
 	"app/handlers/sessions"
 	"app/handlers/storagekeyconnections"
 	"app/handlers/storagekeys"
@@ -318,6 +322,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.CacheHeaders{NoStore: true})
 		route.Patch("/vault/cloudflare-tokens/{token}", cloudflaretokens.Update)
 		route.Delete("/vault/cloudflare-tokens/{token}", cloudflaretokens.Destroy)
+		route.Get("/vault/servers", servers.Index).Name("servers.index")
+		route.Post("/vault/servers", servers.Store)
+		route.Get("/vault/servers/{server}", servers.Show).Name("servers.show").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Patch("/vault/servers/{server}", servers.Update)
+		route.Delete("/vault/servers/{server}", servers.Destroy)
+		route.Delete("/vault/servers/{server}/host-key", serverhostkeys.Destroy)
+		route.Get("/vault/servers/{server}/terminal", serverterminals.Show).Name("servers.terminal").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Post("/vault/servers/{server}/terminal/ticket", serverterminaltickets.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("ssh-terminal-connect"))
+		route.Get("/vault/servers/{server}/terminal/ws", serverterminals.Connect).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("ssh-terminal-connect"))
 
 		route.Get("/settings/passkeys", passkeys.Index).Name("passkeys.index")
 		route.Post("/settings/passkeys/options", passkeys.Create).

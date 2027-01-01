@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	sessionKey = "vault_unlocked_at"
-	duration   = 15 * time.Minute
+	sessionKey             = "vault_unlocked_at"
+	duration               = 15 * time.Minute
+	TerminalUnlockDuration = 10 * time.Minute
 )
 
 type UnlockVault struct {
@@ -44,9 +45,14 @@ func Unlock(r *web.Request) {
 
 // IsUnlocked reports whether the user confirmed who they are recently enough to see what's in the vault.
 func IsUnlocked(r *web.Request) bool {
+	return IsUnlockedWithin(r, duration)
+}
+
+// IsUnlockedWithin reports whether the user confirmed who they are within the given window.
+func IsUnlockedWithin(r *web.Request, window time.Duration) bool {
 	unlockedAt, ok := r.Session().Value[time.Time](sessionKey)
 
-	return ok && date.Now(r).Sub(unlockedAt) < duration
+	return ok && date.Now(r).Sub(unlockedAt) < window
 }
 
 // Locked asks to unlock the vault before it shows what's in it, with the props that the page's sidebar needs.
