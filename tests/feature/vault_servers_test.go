@@ -74,7 +74,7 @@ func TestVaultServerSecretsAreEncryptedAndWriteOnly(t *testing.T) {
 		AssertDontSee(secretPassword)
 
 	// Unlock the vault with account password.
-	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).
+	browser.From(serverPath).Post("/vault/unlock", url.Values{"password": {"password"}}).
 		AssertRedirectBackWithoutErrors()
 
 	// Even when unlocked, Show page MUST NOT return the saved password.
@@ -155,7 +155,7 @@ func TestVaultServerOwnershipIsolation(t *testing.T) {
 
 	// Other user unlocks their own vault, still cannot touch owner's server.
 	otherBrowser := client.ActingAs(&other)
-	otherBrowser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
+	otherBrowser.From("/vault/servers").Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	otherBrowser.Get("/vault/servers/" + id).AssertNotFound()
 	otherBrowser.Patch("/vault/servers/"+id, url.Values{"name": {"Hacked"}}).AssertNotFound()
@@ -195,7 +195,7 @@ func TestTerminalRequiresRecentReauthAndValidOriginAndTicket(t *testing.T) {
 		AssertStatus(http.StatusLocked)
 
 	// Unlock vault.
-	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
+	browser.From("/vault/servers/"+id+"/terminal").Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
 
 	// Terminal page opens now, without leaking secret.
 	browser.Get("/vault/servers/"+id+"/terminal").
@@ -282,8 +282,8 @@ func TestVaultServerHostKeyReset(t *testing.T) {
 	}
 
 	// Unlock vault and reset host key.
-	browser.Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
-	browser.Delete("/vault/servers/" + id + "/host-key").AssertRedirectBackWithoutErrors()
+	browser.From("/vault/servers/"+id).Post("/vault/unlock", url.Values{"password": {"password"}}).AssertRedirectBackWithoutErrors()
+	browser.From("/vault/servers/" + id).Delete("/vault/servers/" + id + "/host-key").AssertRedirectBackWithoutErrors()
 
 	reloaded, _ = model.Find[models.Server](client.Context(), server.ID)
 	if reloaded.HostKeyFingerprint != nil || reloaded.HostKeyAlgorithm != nil || reloaded.HostKeyPinnedAt != nil {
