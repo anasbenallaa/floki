@@ -24,9 +24,12 @@ func Find(ctx context.Context, id int64) (models.AssistantProposal, bool, error)
 
 // Cancel drops a proposal that still waits.
 func Cancel(ctx context.Context, p models.AssistantProposal) (Proposal, error) {
-	_, err := waiting(p.UserID).WhereEq("id", p.ID).Update(ctx, db.Values{"status": models.ProposalCancelled})
+	updated, err := waiting(p.UserID).WhereEq("id", p.ID).Update(ctx, db.Values{"status": models.ProposalCancelled})
 	if err != nil {
 		return Proposal{}, err
+	}
+	if updated > 0 && toolOf(p) == remoteMCPCallTool {
+		recordRemoteMCPCancel(ctx, p)
 	}
 
 	return reload(ctx, p.ID)
@@ -49,7 +52,15 @@ func Confirm(ctx context.Context, p models.AssistantProposal) (Proposal, error) 
 	}
 
 	values := db.Values{}
-	result, problem, err := mcpservers.ApplyConfirmed(ctx, toolOf(p), arguments)
+	var (
+		result  any
+		problem string
+	)
+	if toolOf(p) == remoteMCPCallTool {
+		result, problem, err = confirmRemoteMCPCall(ctx, p, arguments)
+	} else {
+		result, problem, err = mcpservers.ApplyConfirmed(ctx, toolOf(p), arguments)
+	}
 	switch {
 	case err != nil:
 		// Left as saving: whether it was added is unknown, so it isn't offered again.
