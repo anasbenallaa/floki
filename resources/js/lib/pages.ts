@@ -93,6 +93,8 @@ export const mainSections: MainSection[] = [
                     'money',
                     'costs',
                     'spending',
+                    'personal',
+                    'daily',
                     'fixed',
                     'variable',
                     'recurring',

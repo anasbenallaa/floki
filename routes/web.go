@@ -65,6 +65,7 @@ import (
 	"app/handlers/passkeyunlocks"
 	"app/handlers/passwordresets"
 	"app/handlers/passwords"
+	"app/handlers/personalexpenses"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
 	"app/handlers/searchresults"
@@ -210,6 +211,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/invoices/{invoice}/confirmation", invoiceconfirmations.Store)
 
 		route.Get("/expenses", expenses.Index).Name("expenses.index")
+		route.Get("/expenses/personal", personalexpenses.Index).Name("expenses.personal.index")
+		route.Get("/expenses/personal/{year}/{month}", personalexpenses.Show).Name("expenses.personal.show")
+		route.Post("/expenses/personal", personalexpenses.Store)
+		route.Patch("/expenses/personal/{expense}", personalexpenses.Update)
+		route.Delete("/expenses/personal/{expense}", personalexpenses.Destroy)
 		route.Get("/expenses/{organization}/{year}", expenses.Edit).Name("expenses.edit")
 		route.Put("/expenses/{organization}/{year}", expenses.Update)
 
