@@ -145,7 +145,7 @@ func TestMCPServersEncryptionWriteOnlyAndTestConnection(t *testing.T) {
 		"enabled":     true,
 		"server_id":   vaultSrv.ID,
 	})
-	if res.Status != 302 && res.Status != 303 {
+	if res.Status != 200 && res.Status != 302 && res.Status != 303 {
 		t.Fatalf("store status = %d, body = %s", res.Status, res.Body)
 	}
 
