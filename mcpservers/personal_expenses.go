@@ -18,7 +18,7 @@ type listPersonalExpensesInput struct {
 	Month int `json:"month"`
 }
 
-type ListPersonalExpenses struct{}
+type ListPersonalExpenses struct{ readOnly }
 
 func (ListPersonalExpenses) Description() string {
 	return "Lists daily personal expenses (in MAD) for a month, grouped by day with daily totals and the month total."
