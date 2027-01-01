@@ -142,7 +142,15 @@ func vault(ctx context.Context) ([]search.Searchable, error) {
 		return nil, err
 	}
 
-	records := make([]search.Searchable, 0, len(logins)+len(keys)+len(accounts)+len(tokens))
+	servers, err := model.Related[models.Server](models.CurrentUser(ctx), "servers").
+		OrderByRaw("lower(name)").OrderBy("id").
+		Select("id", "name", "tag", "host", "username").
+		Get[models.Server](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	records := make([]search.Searchable, 0, len(logins)+len(keys)+len(accounts)+len(tokens)+len(servers))
 	for _, login := range logins {
 		records = append(records, login)
 	}
@@ -154,6 +162,9 @@ func vault(ctx context.Context) ([]search.Searchable, error) {
 	}
 	for _, token := range tokens {
 		records = append(records, token)
+	}
+	for _, server := range servers {
+		records = append(records, server)
 	}
 
 	return records, nil

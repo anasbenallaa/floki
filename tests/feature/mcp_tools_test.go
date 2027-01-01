@@ -74,7 +74,7 @@ func TestMCPToolsForExpenses(t *testing.T) {
 	client := mcpApp(t)
 	client.Create(factories.User)
 
-	expense := map[string]any{"name": "Internet", "amount": 300, "month": 3, "type": "fixed"}
+	expense := map[string]any{"name": "Internet", "amount": 300, "month": 3, "year": 2026, "type": "fixed"}
 	if preview := callTool(t, client, "add-expense", expense); !strings.Contains(text(preview), "waiting for confirmation") {
 		t.Fatalf("the preview answered %s", text(preview))
 	}

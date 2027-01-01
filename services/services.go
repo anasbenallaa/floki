@@ -13,6 +13,7 @@ import (
 
 	"app/deepseek"
 	"app/models"
+	"app/sshterminal"
 	"app/stripe"
 	"app/uptimekuma"
 	"app/whatsapp"
@@ -43,6 +44,12 @@ type Services struct {
 	Assistant *ai.ProviderTarget
 	// DeepSeek is the assistant's DeepSeek provider from the environment, which is nil without its key.
 	DeepSeek *deepseek.Provider
+	// SSHTickets issues short-lived single-use tickets for SSH terminal WebSockets.
+	SSHTickets *sshterminal.TicketStore
+	// SSHConfig configures timeouts for browser SSH terminal sessions.
+	SSHConfig sshterminal.Config
+	// AppURL is the configured application origin URL.
+	AppURL string
 }
 
 type MCP struct {
@@ -85,10 +92,13 @@ func New(env *config.Env, app *laravel.App) Services {
 			env.String("STRIPE_API_KEY", ""),
 			env.String("STRIPE_WEBHOOK_SECRET", ""),
 		),
-		WhatsApp:  newWhatsApp(env),
-		MCP:       MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
-		Assistant: newAssistant(env),
-		DeepSeek:  deepseekFromEnv(env),
+		WhatsApp:   newWhatsApp(env),
+		MCP:        MCP{Token: env.String("MCP_TOKEN", ""), UserEmail: env.String("MCP_USER_EMAIL", "")},
+		Assistant:  newAssistant(env),
+		DeepSeek:   deepseekFromEnv(env),
+		SSHTickets: sshterminal.NewTicketStore(sshterminal.DefaultTicketTTL),
+		SSHConfig:  sshterminal.Config{},
+		AppURL:     app.Config().App.URL,
 	}
 }
 
