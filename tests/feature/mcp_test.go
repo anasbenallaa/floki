@@ -140,7 +140,7 @@ func TestTheMCPServerListsItsTools(t *testing.T) {
 	var names []string
 	writes := map[string]bool{"create-transaction": true, "add-self-employed-income": true, "add-expense": true,
 		"create-client": true, "update-client": true, "update-invoice-design": true, "add-electricity-record": true,
-		"add-loan": true, "add-whatsapp-number": true, "start-whatsapp-pairing": true}
+		"add-loan": true, "add-personal-expense": true, "add-whatsapp-number": true, "start-whatsapp-pairing": true}
 	for _, tool := range mcpSend(t, client, "tools/list", nil).Result.Tools {
 		names = append(names, tool.Name)
 		if readOnly := tool.Annotations["readOnlyHint"] == true; readOnly == writes[tool.Name] {
@@ -149,11 +149,11 @@ func TestTheMCPServerListsItsTools(t *testing.T) {
 	}
 	slices.Sort(names)
 
-	want := "add-electricity-record,add-expense,add-loan,add-self-employed-income,add-whatsapp-number,create-client," +
+	want := "add-electricity-record,add-expense,add-loan,add-personal-expense,add-self-employed-income,add-whatsapp-number,create-client," +
 		"create-transaction,expense-breakdown,get-bucket-metrics,get-client,get-electricity-record,get-expense,get-income," +
 		"get-invoice,get-llc,get-self-employed,get-transaction,get-uptime,get-whatsapp-number,list-accounts," +
 		"list-bucket-files,list-buckets,list-clients,list-electricity-records,list-expenses,list-income," +
-		"list-invoice-designs,list-invoices,list-loans,list-options,list-transactions,list-vault-entries," +
+		"list-invoice-designs,list-invoices,list-loans,list-options,list-personal-expenses,list-transactions,list-vault-entries," +
 		"list-whatsapp-numbers,revenue-summary,start-whatsapp-pairing,update-client,update-invoice-design"
 	if got := strings.Join(names, ","); got != want {
 		t.Errorf("the tools are %s", got)

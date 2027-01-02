@@ -61,6 +61,8 @@ func Floki() *mcp.Server {
 			GetExpense{},
 			ExpenseBreakdown{},
 			AddExpense{},
+			ListPersonalExpenses{},
+			AddPersonalExpense{},
 			GetClient{},
 			CreateClient{},
 			UpdateClient{},

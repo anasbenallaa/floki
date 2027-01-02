@@ -14,6 +14,7 @@ import (
 	"app/handlers/invoices"
 	"app/handlers/mobileauth"
 	"app/handlers/mobiledevices"
+	"app/handlers/personalexpenses"
 	"app/handlers/searchresults"
 )
 
@@ -31,6 +32,11 @@ func mobile(route *routing.Router) {
 			route.Get("/income/{organization}/{year}", incomes.MobileShow)
 			route.Get("/invoices", invoices.MobileIndex)
 			route.Get("/invoices/{invoice}", invoices.MobileShow)
+			route.Get("/expenses/personal", personalexpenses.MobileIndex)
+			route.Post("/expenses/personal", personalexpenses.MobileStore)
+			route.Put("/expenses/personal/{expense}", personalexpenses.MobileUpdate)
+			route.Patch("/expenses/personal/{expense}", personalexpenses.MobileUpdate)
+			route.Delete("/expenses/personal/{expense}", personalexpenses.MobileDestroy)
 			route.Get("/expenses/{organization}/{year}", expenses.MobileShow)
 			route.Post("/expenses/{organization}/{year}", expenses.MobileStore)
 			route.Get("/clients", clients.MobileIndex)
