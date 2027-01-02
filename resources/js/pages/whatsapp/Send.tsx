@@ -8,7 +8,6 @@ import {
     DescriptionList,
     Drawer,
     DropZone,
-    EmptyState,
     InlineStack,
     Select,
     Text,
@@ -17,6 +16,12 @@ import {
 import { useState } from 'react';
 
 import { Form } from '@/components/form';
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { Page } from '@/components/page';
 import { type NumberStatus, statusLabels } from '@/lib/whatsapp';
 
@@ -132,7 +137,6 @@ function snippet(entry: LogEntry) {
 
 export default function Send({ numbers, defaultNumberId, log, filters }: Props) {
     const connected = numbers.some((number) => number.status === 'connected');
-    const [refreshing, setRefreshing] = useState(false);
     const [opened, setOpened] = useState<number>();
 
     const form = useForm<{ number_id: string; to: string; kind: Kind; text: string; file: File | null }>({
@@ -294,39 +298,57 @@ export default function Send({ numbers, defaultNumberId, log, filters }: Props) 
                     </Card>
                 </BlockStack>
 
-                <Card
-                    heading="Sent messages"
-                    actions={
-                        <Button
-                            icon="refresh"
-                            loading={refreshing}
-                            onClick={() =>
-                                router.reload({
-                                    only: ['log', 'numbers'],
-                                    onStart: () => setRefreshing(true),
-                                    onFinish: () => setRefreshing(false),
-                                })
-                            }
-                        >
-                            Refresh
-                        </Button>
+                <ActivityFeed
+                    title="Sent messages"
+                    events={log.data.map((entry): ActivityEvent => ({
+                        id: String(entry.id),
+                        at: entry.created_at,
+                        title: 'Message to ' + entry.recipient,
+                        badgeText: messageStatusLabels[entry.status] ?? entry.status,
+                        badgeTone: messageStatusTones[entry.status] ?? 'neutral',
+                        icon:
+                            entry.status === 'failed'
+                                ? 'alert-triangle'
+                                : entry.kind === 'image'
+                                  ? 'image'
+                                  : entry.kind === 'document'
+                                    ? 'file'
+                                    : 'chat',
+                        description: snippet(entry).length > 160 ? snippet(entry).slice(0, 157) + '…' : snippet(entry),
+                        details: activityDetails([
+                            ['Recipient', entry.recipient],
+                            ['From', entry.sender?.name],
+                            ['Type', kindLabel(entry)],
+                            ['Attachment', entry.media?.file_name],
+                            ['Scheduled for', entry.scheduled_at ? formatActivityDate(entry.scheduled_at) : null],
+                            [
+                                'Error',
+                                entry.status === 'failed' ? (entry.error ?? 'WhatsApp did not accept it.') : null,
+                            ],
+                        ]),
+                        actions: [{ label: 'View message', variant: 'secondary', onClick: () => setOpened(entry.id) }],
+                        payload: { ...entry },
+                    }))}
+                    refreshOnly={['log', 'numbers']}
+                    emptyMessage={
+                        filters.number
+                            ? 'No messages match the selected filters.'
+                            : 'Messages sent from this page, from the API or from your phone show up here.'
                     }
-                >
-                    <BlockStack gap="base">
+                    serverFilter={{
+                        value: filters.status || 'all',
+                        options: [
+                            { label: 'All statuses', value: 'all' },
+                            { label: 'Queued', value: 'queued' },
+                            { label: 'Sent', value: 'sent' },
+                            { label: 'Delivered', value: 'delivered' },
+                            { label: 'Read', value: 'read' },
+                            { label: 'Failed', value: 'failed' },
+                        ],
+                        onChange: (status) => filter({ status: status === 'all' ? '' : status }),
+                    }}
+                    before={
                         <div className="grid gap-2 sm:grid-cols-2">
-                            <Select
-                                label="Status"
-                                options={[
-                                    { label: 'All statuses', value: '' },
-                                    { label: 'Queued', value: 'queued' },
-                                    { label: 'Sent', value: 'sent' },
-                                    { label: 'Delivered', value: 'delivered' },
-                                    { label: 'Read', value: 'read' },
-                                    { label: 'Failed', value: 'failed' },
-                                ]}
-                                value={filters.status}
-                                onChange={(status) => filter({ status })}
-                            />
                             <Select
                                 label="From number"
                                 options={[
@@ -340,57 +362,28 @@ export default function Send({ numbers, defaultNumberId, log, filters }: Props) 
                                 onChange={(number) => filter({ number })}
                             />
                         </div>
-                        {log.data.length === 0 ? (
-                            <EmptyState heading="Nothing sent yet">
-                                Messages sent from this page, from the API or from your phone show up here.
-                            </EmptyState>
-                        ) : (
-                            <ul className="divide-y divide-neutral-100 text-[13px]">
-                                {log.data.map((entry) => (
-                                    <li key={entry.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setOpened(entry.id)}
-                                            className="flex w-full flex-col gap-1 py-2.5 text-left hover:bg-neutral-50"
-                                        >
-                                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                                <span className="font-medium text-neutral-950">{entry.recipient}</span>
-                                                <MessageStatusBadge status={entry.status} />
-                                                <span className="text-neutral-500">{kindLabel(entry)}</span>
-                                                <span className="ml-auto text-neutral-500">
-                                                    {when(entry.created_at)}
-                                                </span>
-                                            </span>
-                                            <span className="flex flex-wrap gap-x-3 text-neutral-500">
-                                                <span className="truncate">{snippet(entry)}</span>
-                                                {entry.sender && <span>from {entry.sender.name}</span>}
-                                            </span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        {log.last_page > 1 && (
-                            <InlineStack align="space-between" blockAlign="center">
-                                <Button
-                                    disabled={log.current_page <= 1}
-                                    onClick={() => filter({ page: log.current_page - 1 })}
-                                >
-                                    Newer
-                                </Button>
-                                <Text color="subdued">
-                                    Page {log.current_page} of {log.last_page} · {log.total} messages
-                                </Text>
-                                <Button
-                                    disabled={log.current_page >= log.last_page}
-                                    onClick={() => filter({ page: log.current_page + 1 })}
-                                >
-                                    Older
-                                </Button>
-                            </InlineStack>
-                        )}
-                    </BlockStack>
-                </Card>
+                    }
+                >
+                    {log.last_page > 1 && (
+                        <InlineStack align="space-between" blockAlign="center">
+                            <Button
+                                disabled={log.current_page <= 1}
+                                onClick={() => filter({ page: log.current_page - 1 })}
+                            >
+                                Newer
+                            </Button>
+                            <Text color="subdued">
+                                Page {log.current_page} of {log.last_page} · {log.total} messages
+                            </Text>
+                            <Button
+                                disabled={log.current_page >= log.last_page}
+                                onClick={() => filter({ page: log.current_page + 1 })}
+                            >
+                                Older
+                            </Button>
+                        </InlineStack>
+                    )}
+                </ActivityFeed>
             </div>
 
             <Drawer open={detail !== undefined} onOpenChange={(open) => !open && setOpened(undefined)}>

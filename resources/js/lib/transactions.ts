@@ -98,6 +98,13 @@ export interface Ledger {
     stripe: StripeStatus | null;
 }
 
+interface SyncEntry<Report> {
+    id: number;
+    createdAt: string;
+    eventId?: string;
+    report: Report;
+}
+
 export interface WiseStatus {
     /** Whether the server has an API token. */
     connected: boolean;
@@ -110,6 +117,7 @@ export interface WiseStatus {
         balances: { account: string; currency: string; wise: number; floki: number }[];
         error?: string;
     } | null;
+    history?: SyncEntry<NonNullable<WiseStatus['report']>>[];
 }
 
 export interface StripeStatus {
@@ -126,6 +134,7 @@ export interface StripeStatus {
         skipped: string[];
         error?: string;
     } | null;
+    history?: SyncEntry<NonNullable<StripeStatus['report']>>[];
 }
 
 export const ledgerCurrency = 'USD';

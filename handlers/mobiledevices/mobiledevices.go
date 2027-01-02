@@ -2,6 +2,8 @@
 package mobiledevices
 
 import (
+	"time"
+
 	"go.laravel.com/date"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
@@ -31,11 +33,12 @@ type listed struct {
 }
 
 type activity struct {
-	ID     int64   `json:"id"`
-	Event  string  `json:"event"`
-	Device *string `json:"device"`
-	IP     string  `json:"ip"`
-	When   string  `json:"when"`
+	ID        int64     `json:"id"`
+	Event     string    `json:"event"`
+	Device    *string   `json:"device"`
+	IP        string    `json:"ip"`
+	When      string    `json:"when"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 var events = map[string]string{
@@ -81,7 +84,7 @@ func Index(r *web.Request) *web.Response {
 		waiting = append(waiting, listed{ID: l.ID, Name: l.Name, IP: l.IP, Added: date.ForHumans(r, l.CreatedAt)})
 	}
 	for _, a := range audits {
-		history = append(history, activity{a.ID, events[a.Event], a.Device, a.IP, date.ForHumans(r, a.CreatedAt)})
+		history = append(history, activity{ID: a.ID, Event: events[a.Event], Device: a.Device, IP: a.IP, When: date.ForHumans(r, a.CreatedAt), CreatedAt: a.CreatedAt})
 	}
 
 	head.Merge(r, head.Head{Title: "Mobile devices"})

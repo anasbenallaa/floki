@@ -101,14 +101,15 @@ type vaultServerOption struct {
 }
 
 type listedAudit struct {
-	ID           int64   `json:"id"`
-	ServerName   string  `json:"server_name"`
-	ToolName     string  `json:"tool_name"`
-	Access       string  `json:"access"`
-	Status       string  `json:"status"`
-	ErrorMessage *string `json:"error_message"`
-	DurationMs   *int64  `json:"duration_ms"`
-	When         string  `json:"when"`
+	ID           int64     `json:"id"`
+	ServerName   string    `json:"server_name"`
+	ToolName     string    `json:"tool_name"`
+	Access       string    `json:"access"`
+	Status       string    `json:"status"`
+	ErrorMessage *string   `json:"error_message"`
+	DurationMs   *int64    `json:"duration_ms"`
+	When         string    `json:"when"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 // Index shows the user's remote MCP servers, Vault server link options, and recent audit log.
@@ -187,6 +188,7 @@ func Index(r *web.Request) *web.Response {
 			ErrorMessage: a.ErrorMessage,
 			DurationMs:   a.DurationMs,
 			When:         date.ForHumans(r, a.CreatedAt),
+			CreatedAt:    a.CreatedAt,
 		}
 	}
 

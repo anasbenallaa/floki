@@ -43,11 +43,19 @@ type ledger struct {
 	Stripe *stripeStatus `json:"stripe"`
 }
 
+type syncEntry[T any] struct {
+	ID        int64     `json:"id"`
+	CreatedAt time.Time `json:"createdAt"`
+	EventID   string    `json:"eventId,omitempty"`
+	Report    T         `json:"report"`
+}
+
 type wiseStatus struct {
 	Connected bool `json:"connected"`
 	// SyncedAt and Report are of the last sync, if there was one.
-	SyncedAt *time.Time         `json:"syncedAt"`
-	Report   *models.WiseReport `json:"report"`
+	SyncedAt *time.Time                     `json:"syncedAt"`
+	Report   *models.WiseReport             `json:"report"`
+	History  []syncEntry[models.WiseReport] `json:"history,omitempty"`
 }
 
 type stripeStatus struct {
@@ -57,7 +65,8 @@ type stripeStatus struct {
 	LastEventAt *time.Time           `json:"lastEventAt"`
 	Report      *models.StripeReport `json:"report"`
 	// OpenDrafts counts draft transactions currently waiting for a category on the Stripe account.
-	OpenDrafts int `json:"openDrafts"`
+	OpenDrafts int                              `json:"openDrafts"`
+	History    []syncEntry[models.StripeReport] `json:"history,omitempty"`
 }
 
 type ledgerEntry struct {
@@ -271,14 +280,23 @@ func readWiseStatus(r *web.Request, organization *models.Organization, accounts 
 	}
 
 	status := &wiseStatus{Connected: services.From(r).Wise.IsConnected()}
-	last, err := model.Related[models.WiseSync](organization, "wise_syncs").OrderByDesc("id").Limit(1).Get(r)
+	last, err := model.Related[models.WiseSync](organization, "wise_syncs").OrderByDesc("id").Limit(10).Get(r)
 	if err != nil || len(last) == 0 {
 		return status, err
 	}
 
 	status.SyncedAt = &last[0].CreatedAt
 
-	return status, json.Unmarshal([]byte(last[0].Report), &status.Report)
+	for _, sync := range last {
+		var report models.WiseReport
+		if err := json.Unmarshal([]byte(sync.Report), &report); err != nil {
+			return status, err
+		}
+		status.History = append(status.History, syncEntry[models.WiseReport]{ID: sync.ID, CreatedAt: sync.CreatedAt, Report: report})
+	}
+	status.Report = &status.History[0].Report
+
+	return status, nil
 }
 
 func readStripeStatus(r *web.Request, organization *models.Organization, accounts []actions.AccountBalance, transactions []models.Transaction) (*stripeStatus, error) {
@@ -300,12 +318,23 @@ func readStripeStatus(r *web.Request, organization *models.Organization, account
 		}
 	}
 
-	last, err := model.Related[models.StripeSync](organization, "stripe_syncs").OrderByDesc("id").Limit(1).Get(r)
+	last, err := model.Related[models.StripeSync](organization, "stripe_syncs").OrderByDesc("id").Limit(10).Get(r)
 	if err != nil || len(last) == 0 {
 		return status, err
 	}
 
 	status.LastEventAt = &last[0].CreatedAt
 
-	return status, json.Unmarshal([]byte(last[0].Report), &status.Report)
+	for _, sync := range last {
+		var report models.StripeReport
+		if err := json.Unmarshal([]byte(sync.Report), &report); err != nil {
+			return status, err
+		}
+		status.History = append(status.History, syncEntry[models.StripeReport]{
+			ID: sync.ID, CreatedAt: sync.CreatedAt, EventID: sync.EventID, Report: report,
+		})
+	}
+	status.Report = &status.History[0].Report
+
+	return status, nil
 }

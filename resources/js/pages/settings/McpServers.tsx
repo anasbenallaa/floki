@@ -12,7 +12,6 @@ import {
     PasswordField,
     SearchField,
     Select,
-    Table,
     Text,
     TextField,
 } from '@xco-agency/corex-ui';
@@ -20,6 +19,12 @@ import { useState } from 'react';
 
 import { useConfirm, visit } from '@/components/confirm-dialog';
 import { Form } from '@/components/form';
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { Page } from '@/components/page';
 import { hasWords } from '@/lib/search';
 
@@ -54,6 +59,7 @@ interface ListedAudit {
     error_message: string | null;
     duration_ms: number | null;
     when: string;
+    created_at: string;
 }
 
 interface Props {
@@ -241,48 +247,13 @@ export default function McpServers({ mcpServers, vaultServers, auditLogs }: Prop
                 </BlockStack>
             </Card>
 
-            {auditLogs.length > 0 && (
-                <Card heading="Recent MCP activity">
-                    <Table>
-                        <Table.HeaderRow>
-                            <Table.HeaderCell listSlot="primary">Server / Tool</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Access</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Status</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">When</Table.HeaderCell>
-                        </Table.HeaderRow>
-                        <Table.Body>
-                            {auditLogs.map((entry) => (
-                                <Table.Row key={entry.id}>
-                                    <Table.Cell>
-                                        <span className="font-mono text-xs">
-                                            {entry.server_name}/{entry.tool_name}
-                                        </span>
-                                    </Table.Cell>
-                                    <Table.Cell>
-                                        <Badge tone={entry.access === 'write' ? 'warning' : 'neutral'}>
-                                            {entry.access}
-                                        </Badge>
-                                    </Table.Cell>
-                                    <Table.Cell>
-                                        <Badge
-                                            tone={
-                                                entry.status === 'ok' || entry.status === 'confirmed'
-                                                    ? 'success'
-                                                    : entry.status === 'error'
-                                                      ? 'critical'
-                                                      : 'neutral'
-                                            }
-                                        >
-                                            {entry.status}
-                                        </Badge>
-                                    </Table.Cell>
-                                    <Table.Cell>{entry.when}</Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
-                </Card>
-            )}
+            <ActivityFeed
+                title="Recent MCP activity"
+                events={(auditLogs ?? []).map(mcpActivity)}
+                refreshOnly={['auditLogs']}
+                emptyMessage="MCP tool calls made by Floki AI will appear here."
+                limit={10}
+            />
 
             <McpServerModal open={adding} onClose={() => setAdding(false)} vaultServers={vaultServers} />
             {editing && (
@@ -296,6 +267,50 @@ export default function McpServers({ mcpServers, vaultServers, auditLogs }: Prop
             )}
         </Page>
     );
+}
+
+const mcpStatuses: Record<string, { label: string; tone: NonNullable<ActivityEvent['badgeTone']> }> = {
+    ok: { label: 'Success', tone: 'success' },
+    confirmed: { label: 'Confirmed', tone: 'success' },
+    error: { label: 'Error', tone: 'critical' },
+    proposed: { label: 'Waiting for confirmation', tone: 'warning' },
+    cancelled: { label: 'Cancelled', tone: 'neutral' },
+};
+
+function mcpActivity(entry: ListedAudit): ActivityEvent {
+    const status = mcpStatuses[entry.status] ?? { label: entry.status, tone: 'neutral' as const };
+    const write = entry.access === 'write';
+
+    return {
+        id: String(entry.id),
+        at: entry.created_at,
+        title: entry.tool_name,
+        badgeText: status.label,
+        badgeTone: status.tone,
+        icon: entry.status === 'error' ? 'alert-triangle' : write ? 'edit' : 'view',
+        description:
+            entry.error_message ||
+            (write
+                ? 'Floki AI action that changes ' + entry.server_name
+                : 'Floki AI read data from ' + entry.server_name),
+        details: activityDetails([
+            ['Server', entry.server_name],
+            ['Tool', entry.tool_name],
+            ['Access', entry.access === 'read' ? 'Read' : write ? 'Write' : entry.access],
+            ['Duration', entry.duration_ms != null ? entry.duration_ms + ' ms' : null],
+            ['Time', formatActivityDate(entry.created_at)],
+        ]),
+        payload: {
+            id: entry.id,
+            server: entry.server_name,
+            tool: entry.tool_name,
+            access: entry.access,
+            status: entry.status,
+            error: entry.error_message,
+            duration_ms: entry.duration_ms,
+            created_at: entry.created_at,
+        },
+    };
 }
 
 function McpServerModal({

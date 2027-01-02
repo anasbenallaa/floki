@@ -1,6 +1,12 @@
 import { router } from '@inertiajs/react';
-import { BlockStack, Card, Segment, Table, Text } from '@xco-agency/corex-ui';
+import { BlockStack, Card, Segment, Text } from '@xco-agency/corex-ui';
 
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { ResponseChart } from '@/components/response-chart';
 import { StatusBadge } from '@/components/status-badge';
 import { StatusBar } from '@/components/status-bar';
@@ -12,6 +18,7 @@ import {
     type History,
     type Monitor,
     type Period,
+    statusLabels,
     typeLabel,
 } from '@/lib/uptime';
 
@@ -85,7 +92,7 @@ export function MonitorDetails({ monitor, period, history, checkedAt }: Props) {
                     <Text color="subdued">There were no responses in this period.</Text>
                 )}
             </Card>
-            <Changes changes={history.changes} now={checkedAt} />
+            <Changes changes={history.changes} now={checkedAt} monitor={monitor} />
         </BlockStack>
     );
 }
@@ -102,40 +109,40 @@ function Figure({ label, period, value }: { label: string; period: string; value
     );
 }
 
-function Changes({ changes, now }: { changes: Change[]; now: string }) {
+const changeTones = { up: 'success', down: 'critical', pending: 'warning', maintenance: 'info' } as const;
+
+function Changes({ changes, now, monitor }: { changes: Change[]; now: string; monitor: Monitor }) {
+    const events: ActivityEvent[] = changes.map(({ status, at, until }) => ({
+        id: at,
+        at,
+        title:
+            status === 'up'
+                ? monitor.name + ' is up'
+                : status === 'down'
+                  ? monitor.name + ' went down'
+                  : status === 'pending'
+                    ? 'Checking ' + monitor.name
+                    : monitor.name + ' is in maintenance',
+        badgeText: statusLabels[status],
+        badgeTone: changeTones[status],
+        icon: status === 'up' ? 'check-circle' : status === 'down' ? 'alert-triangle' : 'clock',
+        description: monitor.address || typeLabel(monitor.type),
+        details: activityDetails([
+            ['Since', formatActivityDate(at)],
+            ['Until', until ? formatActivityDate(until) : 'Still current'],
+            ['Lasted', duration(at, until ?? now) + (!until ? ' so far' : '')],
+        ]),
+        payload: { monitor: monitor.name, status, at, until },
+    }));
+
     return (
-        <Card heading="Status changes">
-            {changes.length === 0 ? (
-                <Text color="subdued">This app records the status every 30 seconds, and starts with the next one.</Text>
-            ) : (
-                <Table>
-                    <Table.HeaderRow>
-                        <Table.HeaderCell listSlot="primary">Status</Table.HeaderCell>
-                        <Table.HeaderCell listSlot="labeled">Since</Table.HeaderCell>
-                        <Table.HeaderCell listSlot="labeled">Lasted</Table.HeaderCell>
-                    </Table.HeaderRow>
-                    <Table.Body>
-                        {changes.map(({ status, at, until }) => (
-                            <Table.Row key={at}>
-                                <Table.Cell>
-                                    <StatusBadge status={status} />
-                                </Table.Cell>
-                                <Table.Cell>
-                                    {new Date(at).toLocaleString(undefined, {
-                                        dateStyle: 'medium',
-                                        timeStyle: 'short',
-                                    })}
-                                </Table.Cell>
-                                <Table.Cell>
-                                    {duration(at, until ?? now)}
-                                    {!until && ' so far'}
-                                </Table.Cell>
-                            </Table.Row>
-                        ))}
-                    </Table.Body>
-                </Table>
-            )}
-        </Card>
+        <ActivityFeed
+            title="Status changes"
+            events={events}
+            refreshOnly={['history', 'uptime']}
+            emptyMessage="This app records the status every 30 seconds, and starts with the next one."
+            limit={10}
+        />
     );
 }
 
