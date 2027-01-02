@@ -2,7 +2,15 @@ import { Head, router } from '@inertiajs/react';
 import { Icon, Spinner } from '@xco-agency/corex-ui';
 import { useEffect, useState } from 'react';
 
-import { BotBadge, Composer, Messages, RoundButton, suggestions, Unavailable } from '@/components/assistant/parts';
+import {
+    BotBadge,
+    Composer,
+    NewChatIcon,
+    Messages,
+    RoundButton,
+    suggestions,
+    Unavailable,
+} from '@/components/assistant/parts';
 import { useChat } from '@/components/assistant/use-chat';
 import { useConfirm } from '@/components/confirm-dialog';
 import { type ConversationSummary, returnKey } from '@/lib/assistant';
@@ -100,18 +108,17 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                 type="button"
                 onClick={startNew}
                 disabled={!chat || !!sending}
-                className="focus-ring flex items-center gap-2 rounded-xl px-2 py-2 text-left font-medium text-neutral-900 transition-colors hover:bg-neutral-200/60 disabled:opacity-50"
+                className="focus-ring flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-200/70 disabled:opacity-50"
             >
-                <span className="flex size-6 items-center justify-center rounded-full bg-neutral-950 text-white">
-                    <Icon source="compose" />
-                </span>
+                <NewChatIcon />
                 New conversation
             </button>
 
-            <nav aria-label="Conversations" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-                <p className="px-2 pb-1 text-[11px] font-medium tracking-wider text-neutral-400 uppercase">
-                    Conversations
-                </p>
+            <nav
+                aria-label="Conversations"
+                className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto"
+            >
+                <p className="px-3 pb-1 text-xs font-medium tracking-wider text-neutral-400 uppercase">Conversations</p>
                 {conversations.length === 0 && <p className="px-2 py-1 text-neutral-400">No conversations yet</p>}
                 {conversations.map((item) => {
                     const current = item.id === chat?.conversation_id;
@@ -142,20 +149,21 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                     return (
                         <div
                             key={item.id}
-                            className={`group flex items-center rounded-lg transition-colors ${current ? 'bg-white shadow-sm ring-1 ring-black/5' : 'hover:bg-neutral-200/60'}`}
+                            className={`group relative flex shrink-0 items-center rounded-lg transition-colors ${current ? 'bg-neutral-200/80' : 'hover:bg-neutral-200/50'}`}
                         >
                             <button
                                 type="button"
                                 onClick={() => choose(item.id)}
                                 dir="auto"
                                 aria-current={current ? 'page' : undefined}
-                                className={`focus-ring min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left ${
-                                    current ? 'text-black' : 'text-neutral-600'
+                                title={item.title || 'New conversation'}
+                                className={`assistant-conversation focus-ring block w-full min-w-0 truncate rounded-lg py-2 pl-3 text-left text-sm ${
+                                    current ? 'font-medium text-black' : 'text-neutral-600'
                                 }`}
                             >
                                 {item.title || 'New conversation'}
                             </button>
-                            <span className="flex shrink-0 items-center pr-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+                            <span className="assistant-conversation-actions absolute top-1/2 right-1 flex -translate-y-1/2 items-center rounded-md">
                                 <button
                                     type="button"
                                     aria-label={`Rename ${item.title}`}
@@ -181,21 +189,30 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                 })}
             </nav>
 
-            <p className="px-2 pb-1 text-[11px] leading-4 text-neutral-400">
-                Floki AI only uses the tools of your MCP server. A new transaction is saved only when you confirm it.
-            </p>
+            <div className="mt-auto shrink-0 border-t border-neutral-200 pt-3">
+                <button
+                    type="button"
+                    onClick={back}
+                    className="focus-ring flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-200/70 hover:text-black"
+                >
+                    <Icon source="arrow-left" />
+                    Back
+                </button>
+            </div>
         </div>
     );
 
     return (
-        <div className="flex h-svh bg-neutral-100 text-[13px] leading-5 text-neutral-700">
+        <div className="flex h-dvh w-full overflow-hidden bg-neutral-100 text-sm leading-5 text-neutral-700">
             <Head title="Floki AI" />
 
             <aside
                 aria-label="Past chats"
-                className={`assistant-sidebar hidden shrink-0 overflow-hidden md:block ${collapsed ? 'w-0' : 'w-72'}`}
+                className={`assistant-sidebar hidden h-full shrink-0 overflow-hidden bg-neutral-100 md:block ${collapsed ? 'w-0' : 'w-[264px] border-r border-neutral-200'}`}
             >
-                <div className="h-full w-72">{sidebar}</div>
+                <div className="h-full w-[264px]" inert={collapsed}>
+                    {sidebar}
+                </div>
             </aside>
 
             {drawer && (
@@ -215,8 +232,8 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                 </div>
             )}
 
-            <main className="relative m-0 flex min-w-0 flex-1 flex-col overflow-hidden bg-white md:my-1 md:mr-1 md:rounded-2xl md:ring-1 md:ring-black/5">
-                <header className="flex h-14 shrink-0 items-center gap-2 px-3 md:px-4">
+            <main className="relative m-0 flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-white">
+                <header className="flex h-14 shrink-0 items-center gap-2 px-4 md:px-6">
                     <span className="md:hidden">
                         <RoundButton icon="menu" label="Show the chats" onClick={() => setDrawer(true)} />
                     </span>
@@ -230,14 +247,6 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                         </span>
                     )}
                     <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-black">{title}</h1>
-                    <button
-                        type="button"
-                        onClick={back}
-                        className="focus-ring flex h-8 items-center gap-1.5 rounded-full bg-neutral-100 px-3 font-medium text-neutral-800 transition-colors hover:bg-neutral-200"
-                    >
-                        <Icon source="arrow-left" />
-                        Back
-                    </button>
                 </header>
 
                 {!chat && !state.error && (
@@ -255,10 +264,10 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                                 Ask about your income, expenses, invoices or clients, or tell me what to add.
                             </p>
                         </div>
-                        <div className="w-full max-w-2xl">
+                        <div className="w-full max-w-[800px]">
                             <Composer state={state} placeholder="Ask Floki" autoFocus />
                         </div>
-                        <div className="flex w-full max-w-2xl flex-col items-center gap-1.5">
+                        <div className="flex w-full max-w-[800px] flex-col items-center gap-1.5">
                             {suggestions.map((suggestion) => (
                                 <button
                                     key={suggestion.text}
@@ -275,14 +284,14 @@ export default function AssistantPage({ conversation, fresh }: Props) {
                 ) : (
                     chat && (
                         <>
-                            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-                                <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col">
+                            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-5 md:px-8">
+                                <div className="mx-auto flex min-h-full w-full max-w-[800px] flex-col">
                                     {unavailable && <Unavailable />}
-                                    <Messages state={state} className="mt-auto" />
+                                    <Messages state={state} fullPage />
                                 </div>
                             </div>
-                            <div className="shrink-0 px-4 pt-1 pb-4">
-                                <div className="mx-auto w-full max-w-2xl">
+                            <div className="shrink-0 px-4 pt-2 pb-4 md:px-8 md:pb-6">
+                                <div className="mx-auto w-full max-w-[800px]">
                                     <Composer state={state} placeholder="Ask Floki" autoFocus />
                                 </div>
                             </div>

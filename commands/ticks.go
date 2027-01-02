@@ -6,6 +6,7 @@ import (
 	laravel "go.laravel.com"
 
 	"app/actions"
+	"app/assistant"
 )
 
 var Ticks = []laravel.Tick{
@@ -36,6 +37,13 @@ var Ticks = []laravel.Tick{
 		Immediately: true,
 		When:        func(host laravel.Host) bool { return host.IsServer() },
 		Run:         actions.ProcessOutboundWhatsAppMessages,
+	},
+	{
+		Name:        "assistant-mcp-followups",
+		Every:       5 * time.Second,
+		Immediately: true,
+		When:        func(host laravel.Host) bool { return host.IsServer() },
+		Run:         assistant.ProcessMCPFollowups,
 	},
 	{
 		Name:        "invoice-exports",

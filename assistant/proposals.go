@@ -29,6 +29,10 @@ type Proposal struct {
 	Error  *string               `json:"error"`
 	// Result is what the tool answered once the change was confirmed.
 	Result jsontext.Value `json:"result,omitzero"`
+	// Position is the number of displayed messages before this card.
+	Position *int `json:"position,omitzero"`
+	// Watching is true while Floki follows the remote operation in the background.
+	Watching bool `json:"watching,omitzero"`
 }
 
 func describe(p models.AssistantProposal) Proposal {
@@ -164,8 +168,15 @@ func (t *Turn) save(ctx context.Context, userID int64, conversation string) erro
 		return err
 	}
 
+	anchor, err := lastMessageID(ctx, conversation)
+	if err != nil {
+		return err
+	}
 	for i := range t.prepared {
 		t.prepared[i].UserID, t.prepared[i].ConversationID = userID, conversation
+		if anchor != "" {
+			t.prepared[i].AnchorID = &anchor
+		}
 		if err := model.Create(ctx, &t.prepared[i]); err != nil {
 			return err
 		}

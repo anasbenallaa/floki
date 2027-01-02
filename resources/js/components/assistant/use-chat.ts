@@ -17,6 +17,42 @@ export function useChat({ conversation, fresh }: Start = {}) {
     const changer = useHttp<Record<string, never>, { conversations: ConversationSummary[] }>({});
     const watcher = useHttp<Record<string, never>, Activity>({});
     const loaded = useRef(false);
+    const current = useRef<Chat | undefined>(undefined);
+    const busy = useRef(false);
+    const version = useRef(0);
+
+    // Any change to the conversation makes an older refresh irrelevant.
+    useEffect(() => {
+        current.current = chat;
+        version.current++;
+    }, [chat]);
+
+    useEffect(() => {
+        busy.current = !!sending;
+        version.current++;
+    }, [sending]);
+
+    async function refresh(id: string) {
+        if (!id || busy.current) return;
+        const before = version.current;
+        try {
+            const response = await fetch('/assistant?conversation=' + encodeURIComponent(id), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok) throw new Error("The chat couldn't be loaded.");
+            const next = (await response.json()) as Chat;
+            if (busy.current || version.current !== before || current.current?.conversation_id !== id) {
+                return;
+            }
+            setChat((shown) => (shown && shown.conversation_id === id ? next : shown));
+
+            return true;
+        } catch {
+            // The next refresh tries again; the messages already shown stay.
+            return false;
+        }
+    }
     const unavailable = chat?.configured === false;
 
     async function load(start: Start = { conversation, fresh }) {
@@ -39,6 +75,32 @@ export function useChat({ conversation, fresh }: Start = {}) {
         loaded.current = true;
         void load();
     }
+
+    const conversationID = chat?.conversation_id ?? '';
+    const watching = !!chat?.proposals.some((proposal) => proposal.watching);
+
+    // Follow remote operations confirmed in this conversation while the chat is open.
+    useEffect(() => {
+        if (!watching || !conversationID || sending) return;
+        let stopped = false;
+        let timer: ReturnType<typeof setTimeout>;
+        const tick = async () => {
+            await refresh(conversationID);
+            if (!stopped) timer = setTimeout(() => void tick(), 4000);
+        };
+        timer = setTimeout(() => void tick(), 4000);
+        const visible = () => {
+            if (document.visibilityState === 'visible') void refresh(conversationID);
+        };
+        document.addEventListener('visibilitychange', visible);
+
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', visible);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [watching, conversationID, sending]);
 
     // While the assistant answers, ask what it's doing, so a running tool can be shown.
     useEffect(() => {
@@ -68,14 +130,20 @@ export function useChat({ conversation, fresh }: Start = {}) {
     async function send(message: string) {
         if (!chat || sending || !message.trim()) return;
 
+        busy.current = true;
+        version.current++;
         setSending(message.trim());
         setStreamed('');
         setDraft('');
         setError(undefined);
 
         try {
-            const reply = await streamAnswer(message.trim(), chat.conversation_id, (delta) =>
-                setStreamed((shown) => shown + delta),
+            const reply = await streamAnswer(
+                message.trim(),
+                chat.conversation_id,
+                (delta) => setStreamed((shown) => shown + delta),
+                // What was written before a tool call gives way to the answer written after it.
+                () => setStreamed(''),
             );
 
             setChat({ ...reply, configured: true });
@@ -83,6 +151,7 @@ export function useChat({ conversation, fresh }: Start = {}) {
             setDraft(message);
             setError("The assistant couldn't answer. Nothing was added to the books. Try again.");
         } finally {
+            busy.current = false;
             setSending(undefined);
         }
     }
@@ -130,12 +199,46 @@ export function useChat({ conversation, fresh }: Start = {}) {
     }
 
     function update(proposal: Proposal) {
+        const id = current.current?.conversation_id ?? chat?.conversation_id ?? '';
+        version.current++;
         setChat(
             (shown) =>
-                shown && { ...shown, proposals: shown.proposals.map((p) => (p.id === proposal.id ? proposal : p)) },
+                shown && {
+                    ...shown,
+                    proposals: shown.proposals.map((p) =>
+                        p.id === proposal.id ? { ...proposal, position: p.position } : p,
+                    ),
+                },
         );
+        if (proposal.tool === 'mcp_call' && id) {
+            // Fetch what the assistant posted about the confirmed action.
+            void fetch('/assistant?conversation=' + encodeURIComponent(id), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            })
+                .then(async (response) => {
+                    if (!response.ok) {
+                        await new Promise((resolve) => setTimeout(resolve, 1000));
+                        await refresh(id);
+
+                        return;
+                    }
+                    const next = (await response.json()) as Chat;
+                    setChat((shown) => {
+                        if (!shown || shown.conversation_id !== id || busy.current) return shown;
+                        // Don't overwrite a newer state of another card.
+                        const updated = next.proposals.find((p) => p.id === proposal.id);
+                        if (!updated || updated.status !== proposal.status) return shown;
+
+                        return next;
+                    });
+                })
+                .catch(() => {
+                    setTimeout(() => void refresh(id), 1000);
+                });
+        }
         // The page under the chat may list what was just added...
-        if (proposal.status === 'saved') router.reload();
+        if (proposal.status === 'saved' && proposal.tool !== 'mcp_call') router.reload();
     }
 
     return {
@@ -168,7 +271,12 @@ function xsrfToken() {
  * Sends a message and reads the answer as server-sent events, giving each piece of it to onDelta as the model
  * writes it. Falls back to the plain request when the stream can't be read.
  */
-async function streamAnswer(message: string, conversation: string, onDelta: (delta: string) => void): Promise<Chat> {
+async function streamAnswer(
+    message: string,
+    conversation: string,
+    onDelta: (delta: string) => void,
+    onTool: () => void,
+): Promise<Chat> {
     const response = await fetch('/assistant/messages/stream', {
         method: 'POST',
         credentials: 'same-origin',
@@ -198,6 +306,7 @@ async function streamAnswer(message: string, conversation: string, onDelta: (del
         if (data.length === 0) return;
         const payload = JSON.parse(data.join('\n')) as { delta?: string; chat?: Chat; message?: string };
         if (name === 'delta' && payload.delta) onDelta(payload.delta);
+        if (name === 'tool') onTool();
         if (name === 'done' && payload.chat) chat = payload.chat;
         if (name === 'error') failure = payload.message ?? "The assistant couldn't answer.";
     };

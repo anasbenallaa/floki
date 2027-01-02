@@ -80,6 +80,10 @@ func Delete(ctx context.Context, id string) error {
 	if err := ai.Conversations().Delete(ctx, ai.ConversationID(id), ai.OwnerFromContext(ctx)); err != nil {
 		return err
 	}
+	if _, err := model.Query[models.AssistantMCPFollowup]().
+		WhereEq("user_id", models.CurrentUser(ctx).ID).WhereEq("conversation_id", id).Delete(ctx); err != nil {
+		return err
+	}
 	_, err := model.Query[models.AssistantProposal]().
 		WhereEq("user_id", models.CurrentUser(ctx).ID).WhereEq("conversation_id", id).Delete(ctx)
 

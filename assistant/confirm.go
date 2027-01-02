@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json/v2"
+	"log/slog"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -89,9 +90,18 @@ func Confirm(ctx context.Context, p models.AssistantProposal) (Proposal, error) 
 		values["result"] = string(encoded)
 	}
 
+	// The remote action already ran, even if the browser that confirmed it has gone.
+	if toolOf(p) == remoteMCPCallTool {
+		ctx = context.WithoutCancel(ctx)
+	}
 	_, err = model.Query[models.AssistantProposal]().WhereEq("id", p.ID).Update(ctx, values)
 	if err != nil {
 		return Proposal{}, err
+	}
+	if toolOf(p) == remoteMCPCallTool {
+		if followErr := postRemoteFollowup(ctx, p, arguments, result, problem, nil); followErr != nil {
+			slog.ErrorContext(ctx, "The assistant couldn't post the result of a remote action.", "proposal", p.ID, "error", followErr)
+		}
 	}
 
 	return reload(ctx, p.ID)

@@ -29,7 +29,9 @@ type AssistantProposal struct {
 	Error         *string
 	TransactionID *int64
 	// Result is what the tool answered once the change was confirmed, in JSON.
-	Result    *string
+	Result *string
+	// AnchorID is the last message of the turn that proposed the change.
+	AnchorID  *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
