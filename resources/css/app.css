@@ -555,6 +555,134 @@ body > [data-slot='command-dialog-viewport'] {
     }
 }
 
+.assistant-answer > :first-child {
+    margin-top: 0;
+}
+.assistant-answer > :last-child {
+    margin-bottom: 0;
+}
+.assistant-answer p,
+.assistant-answer ul,
+.assistant-answer ol,
+.assistant-answer pre,
+.assistant-answer blockquote,
+.assistant-answer .assistant-table {
+    margin: 0.75em 0;
+}
+.assistant-answer ul {
+    list-style: disc;
+    padding-inline-start: 1.5em;
+}
+.assistant-answer ol {
+    list-style: decimal;
+    padding-inline-start: 1.5em;
+}
+.assistant-answer li + li {
+    margin-top: 0.25em;
+}
+.assistant-answer li > ul,
+.assistant-answer li > ol,
+.assistant-answer li p,
+.assistant-answer blockquote p {
+    margin: 0.25em 0;
+}
+.assistant-answer li::marker {
+    color: #737373;
+}
+.assistant-answer h2,
+.assistant-answer h3 {
+    margin: 1.25em 0 0.5em;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #0a0a0a;
+}
+.assistant-answer h2 {
+    font-size: 1.25em;
+}
+.assistant-answer h3 {
+    font-size: 1.1em;
+}
+.assistant-answer strong {
+    font-weight: 600;
+}
+.assistant-inline-code {
+    border-radius: 0.3em;
+    background: #f4f4f5;
+    padding: 0.1em 0.35em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.875em;
+}
+.assistant-answer pre {
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: 0.75rem;
+    background: #171717;
+    padding: 0.875rem 1rem;
+    color: #fafafa;
+    font-size: 0.875em;
+    line-height: 1.6;
+    text-align: left;
+}
+.assistant-answer pre code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.assistant-answer blockquote {
+    border-inline-start: 2px solid #e5e5e5;
+    padding-inline-start: 1em;
+    color: #525252;
+}
+.assistant-answer hr {
+    margin: 1.25em 0;
+    border-color: #e5e5e5;
+}
+.assistant-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.assistant-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9em;
+}
+.assistant-table th,
+.assistant-table td {
+    border-bottom: 1px solid #e5e5e5;
+    padding: 0.5em 0.75em;
+    text-align: start;
+}
+.assistant-table th {
+    font-weight: 600;
+}
+.assistant-conversation {
+    padding-right: 0.75rem;
+}
+.assistant-conversation-actions {
+    display: none;
+}
+@media (hover: hover) and (min-width: 48rem) {
+    .group:hover > .assistant-conversation-actions,
+    .group:focus-within > .assistant-conversation-actions {
+        display: flex;
+    }
+    .group:hover > .assistant-conversation,
+    .group:focus-within > .assistant-conversation {
+        padding-right: 4.25rem;
+    }
+}
+@media (hover: none), (max-width: 47.999rem) {
+    .assistant-conversation {
+        padding-right: 4.25rem;
+    }
+    .assistant-conversation-actions {
+        display: flex;
+        background: transparent;
+    }
+}
+
+.assistant-conversation-actions {
+    background: transparent;
+}
+
 /* The documentation of the WhatsApp API, in a drawer like the assistant's panel. */
 [data-slot='drawer-popup'].whatsapp-api-docs {
     --drawer-surface: #fff;

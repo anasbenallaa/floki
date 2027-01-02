@@ -5,6 +5,9 @@ export interface Proposal {
     error: string | null;
     tool?: string;
     result?: unknown;
+    /** Number of displayed messages before this card: it stays where it was proposed. */
+    position?: number;
+    watching?: boolean;
 }
 
 export interface ConversationSummary {

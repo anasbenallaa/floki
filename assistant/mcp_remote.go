@@ -414,11 +414,15 @@ func confirmRemoteMCPCall(ctx context.Context, p models.AssistantProposal, argum
 	}
 
 	recordMCPAudit(ctx, p.UserID, &srv.ID, srv.Name, toolName, mcpclient.AccessWrite, "confirmed", "", &durationMs)
-	return map[string]any{
+	answer := map[string]any{
 		"server": srv.Name,
 		"tool":   toolName,
 		"output": res.Text(),
-	}, "", nil
+	}
+	if len(res.StructuredContent) > 0 {
+		answer["structured"] = res.StructuredContent
+	}
+	return answer, "", nil
 }
 
 func recordRemoteMCPCancel(ctx context.Context, p models.AssistantProposal) {
@@ -458,9 +462,9 @@ func recordMCPAudit(ctx context.Context, userID int64, serverID *int64, serverNa
 }
 
 // handlePendingMCPTextReply provides a text confirmation fallback ("yes"/"no") for clients without card buttons (e.g. older iOS builds).
-func handlePendingMCPTextReply(ctx context.Context, conversation, text string) {
+func handlePendingMCPTextReply(ctx context.Context, conversation, text string) []int64 {
 	if conversation == "" {
-		return
+		return nil
 	}
 	normalized := strings.ToLower(strings.TrimSpace(text))
 	normalized = strings.TrimRight(normalized, ".!?,")
@@ -472,7 +476,7 @@ func handlePendingMCPTextReply(ctx context.Context, conversation, text string) {
 	case "no", "n", "cancel", "la", "non":
 		action = "cancel"
 	default:
-		return
+		return nil
 	}
 
 	pendingProposals, err := waiting(models.CurrentUser(ctx).ID).
@@ -481,11 +485,11 @@ func handlePendingMCPTextReply(ctx context.Context, conversation, text string) {
 		Limit(1).
 		Get(ctx)
 	if err != nil || len(pendingProposals) == 0 {
-		return
+		return nil
 	}
 	latest := pendingProposals[0]
 	if toolOf(latest) != remoteMCPCallTool {
-		return
+		return nil
 	}
 
 	if action == "confirm" {
@@ -493,4 +497,15 @@ func handlePendingMCPTextReply(ctx context.Context, conversation, text string) {
 	} else {
 		_, _ = Cancel(ctx, latest)
 	}
+	followups, err := model.Query[models.AssistantMCPFollowup]().
+		WhereEq("user_id", latest.UserID).WhereEq("proposal_id", latest.ID).Get(ctx)
+	if err != nil {
+		return nil
+	}
+	var ids []int64
+	for _, f := range followups {
+		ids = append(ids, f.ID)
+	}
+
+	return ids
 }

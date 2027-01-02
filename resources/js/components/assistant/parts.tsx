@@ -1,12 +1,12 @@
 import { Icon } from '@xco-agency/corex-ui';
-import { type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
+import { Fragment, type SubmitEvent, type SVGProps, useEffect, useRef, useState } from 'react';
 
-import { DocumentDownload } from '@/components/assistant/document-download';
+import { Markdown } from '@/components/assistant/markdown';
 import { PairingCard, pairingOf, UnlockCard } from '@/components/assistant/extras';
 import { ProposalCard } from '@/components/assistant/proposal-card';
 import { type ChatState } from '@/components/assistant/use-chat';
+import { type Proposal } from '@/lib/assistant';
 import { clock, LEVELS, useVoice } from '@/components/assistant/voice';
-import { messageParts } from '@/lib/assistant-documents';
 
 /** A robot face. The icon set has no bot icon, so this one is drawn here. */
 export function BotIcon(props: SVGProps<SVGSVGElement>) {
@@ -49,40 +49,48 @@ export function BotBadge({ busy = false, size = 'large' }: { busy?: boolean; siz
 
 const links = /(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
 
-export function Bubble({ mine, text, caret = false }: { mine: boolean; text: string; caret?: boolean }) {
-    // Answers can link to documents of Floki, which get a download button instead of the address. The user's own
-    // messages keep their text as it is.
-    const parts = mine ? null : messageParts(text, window.location.host, caret);
+export function Bubble({
+    mine,
+    text,
+    caret = false,
+    fullPage = false,
+}: {
+    mine: boolean;
+    text: string;
+    caret?: boolean;
+    fullPage?: boolean;
+}) {
+    if (!mine) {
+        return (
+            <div
+                dir="auto"
+                className={
+                    'assistant-message assistant-answer w-full min-w-0 shrink-0 break-words text-neutral-900 ' +
+                    (fullPage ? 'text-[15px] leading-7 md:text-base' : 'text-sm leading-6')
+                }
+            >
+                <Markdown text={text} writing={caret} />
+            </div>
+        );
+    }
 
     return (
         <p
             dir="auto"
-            className={`assistant-message max-w-[85%] shrink-0 rounded-2xl px-3.5 py-2 break-words whitespace-pre-wrap ${
-                mine ? 'self-end bg-neutral-900 text-white' : 'self-start bg-neutral-100 text-neutral-900'
-            }`}
+            className={
+                'assistant-message w-fit max-w-[85%] shrink-0 self-end rounded-3xl bg-neutral-100 px-4 py-2 break-words whitespace-pre-wrap text-neutral-900 ' +
+                (fullPage ? 'text-[15px] leading-6' : 'text-sm leading-6')
+            }
         >
-            {parts
-                ? parts.map((part, index) =>
-                      part.type === 'document' ? (
-                          <DocumentDownload key={index} document={part.document} />
-                      ) : part.type === 'link' ? (
-                          <a key={index} href={part.text} className="underline">
-                              {part.text}
-                          </a>
-                      ) : (
-                          part.text
-                      ),
-                  )
-                : text.split(links).map((part, index) =>
-                      index % 2 ? (
-                          <a key={index} href={part} className="underline">
-                              {part}
-                          </a>
-                      ) : (
-                          part
-                      ),
-                  )}
-            {caret && <span className="assistant-caret" aria-hidden="true" />}
+            {text.split(links).map((part, index) =>
+                index % 2 ? (
+                    <a key={index} href={part} className="underline">
+                        {part}
+                    </a>
+                ) : (
+                    part
+                ),
+            )}
         </p>
     );
 }
@@ -116,36 +124,68 @@ export function Thinking({ state }: { state: ChatState }) {
 }
 
 /** The messages of a conversation, what the user just sent, and the cards waiting for a confirmation. */
-export function Messages({ state, className = '' }: { state: ChatState; className?: string }) {
+export function Messages({
+    state,
+    className = '',
+    fullPage = false,
+}: {
+    state: ChatState;
+    className?: string;
+    fullPage?: boolean;
+}) {
     const { chat, sending, streamed, error, update } = state;
     const end = useRef<HTMLDivElement>(null);
+
+    const count = chat?.messages.length ?? 0;
 
     useEffect(() => {
         // Newer browsers return a promise here, which an effect mustn't.
         end.current?.scrollIntoView({ block: 'end' });
-    }, [chat, sending, streamed]);
+    }, [chat?.conversation_id, count, sending, streamed]);
+
+    function card(proposal: Proposal) {
+        const pairing = pairingOf(proposal);
+
+        return (
+            <div key={'proposal-' + proposal.id} className="assistant-message flex w-full shrink-0 flex-col gap-2.5">
+                <ProposalCard proposal={proposal} onChange={update} />
+                {pairing && <PairingCard pairing={pairing} />}
+            </div>
+        );
+    }
+
+    const anchored = new Map<number, Proposal[]>();
+    const unanchored: Proposal[] = [];
+    for (const proposal of chat?.proposals ?? []) {
+        if (proposal.position !== undefined && proposal.position >= 0 && proposal.position <= count) {
+            const list = anchored.get(proposal.position) ?? [];
+            list.push(proposal);
+            anchored.set(proposal.position, list);
+        } else {
+            unanchored.push(proposal);
+        }
+    }
 
     return (
-        <div className={`flex flex-col gap-2.5 ${className}`} role="log">
+        <div className={'flex flex-col gap-5 ' + className} role="log">
             {chat?.messages.map((message, index) => (
-                <Bubble key={`${chat.conversation_id}-${index}`} mine={message.role === 'user'} text={message.text} />
+                <Fragment key={chat.conversation_id + '-' + index}>
+                    {anchored.get(index)?.map(card)}
+                    <Bubble mine={message.role === 'user'} text={message.text} fullPage={fullPage} />
+                </Fragment>
             ))}
+            {anchored.get(count)?.map(card)}
+            {unanchored.map(card)}
             {sending && (
                 <>
-                    <Bubble mine text={sending} />
-                    {streamed ? <Bubble mine={false} text={streamed} caret /> : <Thinking state={state} />}
+                    <Bubble mine text={sending} fullPage={fullPage} />
+                    {streamed ? (
+                        <Bubble mine={false} text={streamed} caret fullPage={fullPage} />
+                    ) : (
+                        <Thinking state={state} />
+                    )}
                 </>
             )}
-            {chat?.proposals.map((proposal) => {
-                const pairing = pairingOf(proposal);
-
-                return (
-                    <div key={proposal.id} className="assistant-message flex shrink-0 flex-col gap-2.5">
-                        <ProposalCard proposal={proposal} onChange={update} />
-                        {pairing && <PairingCard pairing={pairing} />}
-                    </div>
-                );
-            })}
             {chat?.pairing && !chat.proposals.some((proposal) => pairingOf(proposal)?.id === chat.pairing?.id) && (
                 <PairingCard pairing={chat.pairing} />
             )}
@@ -259,6 +299,51 @@ function SendIcon() {
         >
             <path d="M8.87038 6.13264L14.7327 4.19538C18.033 3.10476 19.6831 2.55945 20.5579 3.43426C21.4327 4.30907 20.8874 5.95922 19.7968 9.25953L17.8595 15.1218C16.6236 18.8619 16.0056 20.7319 14.8796 20.9603C14.6411 21.0087 14.3955 21.0129 14.1549 20.9727C13.019 20.7832 12.3132 18.9359 10.9016 15.2413C10.6328 14.5376 10.4983 14.1858 10.2574 13.9127C10.2018 13.8497 10.1424 13.7903 10.0795 13.7348C9.80638 13.4938 9.45455 13.3594 8.75089 13.0906C5.05627 11.679 3.20896 10.9732 3.01945 9.83727C2.97931 9.59669 2.98353 9.35108 3.03189 9.11259C3.26025 7.98657 5.13029 7.36859 8.87038 6.13264Z" />
             <path d="M12.8008 11.1865L15.498 8.48926" />
+        </svg>
+    );
+}
+
+/** Hugeicons PencilEdit02Icon, from the free @hugeicons/core-free-icons package (v4.5.2).
+ *
+ * MIT License
+ *
+ * Copyright (c) 2025 Hugeicons
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+export function NewChatIcon() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            width={20}
+            height={20}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-5 shrink-0"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <path d="M16.4249 4.60509L17.4149 3.6151C18.2351 2.79497 19.5648 2.79497 20.3849 3.6151C21.205 4.43524 21.205 5.76493 20.3849 6.58507L19.3949 7.57506M16.4249 4.60509L9.76558 11.2644C9.25807 11.772 8.89804 12.4078 8.72397 13.1041L8 16L10.8959 15.276C11.5922 15.102 12.228 14.7419 12.7356 14.2344L19.3949 7.57506M16.4249 4.60509L19.3949 7.57506" />
+            <path d="M18.9999 13.5C18.9999 16.7875 18.9999 18.4312 18.092 19.5376C17.9258 19.7401 17.7401 19.9258 17.5375 20.092C16.4312 21 14.7874 21 11.4999 21H11C7.22876 21 5.34316 21 4.17159 19.8284C3.00003 18.6569 3 16.7712 3 13V12.5C3 9.21252 3 7.56879 3.90794 6.46244C4.07417 6.2599 4.2599 6.07417 4.46244 5.90794C5.56879 5 7.21252 5 10.5 5" />
         </svg>
     );
 }
