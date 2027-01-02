@@ -11,7 +11,7 @@ import { YearSwitcher } from '@/components/year-switcher';
 import { type Line, type LineType, months, startYear, totals } from '@/lib/expenses';
 import { currencies, type OrganizationType } from '@/lib/invoices/invoice';
 import { formatMoney, sum } from '@/lib/money';
-import { organizationViews } from '@/lib/organizations';
+import { expenseViews } from '@/lib/organizations';
 
 interface Props {
     organization: OrganizationType;
@@ -64,7 +64,7 @@ export default function Expenses({ organization, year, firstYear, lastYear, late
     return (
         <Page
             heading="Expenses"
-            views={organizationViews('/expenses', year)}
+            views={expenseViews(year)}
             inlineSize="large"
             controls={
                 <YearSwitcher

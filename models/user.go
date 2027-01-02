@@ -43,6 +43,7 @@ type User struct {
 	EmailAccounts    []EmailAccount    `json:"-" model:"has_many"`
 	CloudflareTokens []CloudflareToken `json:"-" model:"has_many"`
 	Servers          []Server          `json:"-" model:"has_many"`
+	PersonalExpenses []PersonalExpense `json:"-" model:"has_many"`
 	WhatsappClients  []WhatsappClient  `json:"-" model:"has_many"`
 	WhatsappNumbers  []WhatsappNumber  `json:"-" model:"has_many"`
 
