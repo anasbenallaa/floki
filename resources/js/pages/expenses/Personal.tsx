@@ -1,8 +1,9 @@
 import { router, useForm } from '@inertiajs/react';
-import { Badge, Button, Card, EmptyState, FormLayout, MetricCard, Modal, Table, TextField } from '@xco-agency/corex-ui';
+import { Badge, Button, Card, EmptyState, FormLayout, MetricCard, Modal, TextField } from '@xco-agency/corex-ui';
 import { type FormEvent, useRef, useState } from 'react';
 
 import { AmountField } from '@/components/amount-field';
+import { PersonalExpenseDatePicker } from '@/components/expenses/personal-expense-date-picker';
 import { Form } from '@/components/form';
 import { Page } from '@/components/page';
 import { months } from '@/lib/expenses';
@@ -199,22 +200,14 @@ export default function PersonalExpenses({
 
                 <Card>
                     <form onSubmit={submitQuickAdd} className="flex flex-col gap-3">
-                        <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[140px_1fr_140px_auto]">
-                            <div className="flex flex-col gap-1">
-                                <label
-                                    htmlFor="personal-expense-date"
-                                    className="text-[13px] font-medium text-neutral-700"
-                                >
-                                    Date
-                                </label>
-                                <input
-                                    id="personal-expense-date"
-                                    type="date"
-                                    value={quickForm.data.date}
-                                    onChange={(e) => quickForm.setData('date', e.target.value)}
-                                    className="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-[13px] text-neutral-900 shadow-xs outline-none focus:border-neutral-500"
-                                />
-                            </div>
+                        <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[156px_minmax(0,1fr)_140px_auto]">
+                            <PersonalExpenseDatePicker
+                                id="personal-expense-date"
+                                value={quickForm.data.date}
+                                today={today}
+                                onChange={(date) => quickForm.setData('date', date)}
+                                error={quickForm.errors.date}
+                            />
                             <TextField
                                 ref={labelRef}
                                 label="What did you spend on?"
@@ -297,63 +290,56 @@ export default function PersonalExpenses({
                                         Add
                                     </Button>
                                 </div>
-                                <Table>
-                                    <Table.Body>
-                                        {day.entries.map((entry) => (
-                                            <Table.Row key={entry.id}>
-                                                <Table.Cell>
-                                                    <div className="flex flex-col">
-                                                        <span className="text-neutral-900">{entry.label}</span>
-                                                        {entry.note && (
-                                                            <span className="text-xs text-neutral-500">
-                                                                {entry.note}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </Table.Cell>
-                                                <Table.Cell>
-                                                    <div className="text-right font-medium text-neutral-900 tabular-nums">
-                                                        {formatDH(entry.amount)}
-                                                    </div>
-                                                </Table.Cell>
-                                                <Table.Cell>
-                                                    <div className="flex justify-end gap-1">
-                                                        <Button
-                                                            variant="tertiary"
-                                                            icon="edit"
-                                                            accessibilityLabel={`Edit ${entry.label}`}
-                                                            onClick={() =>
-                                                                setEditing({
-                                                                    entry,
-                                                                    key: (editing?.key ?? 0) + 1,
-                                                                })
-                                                            }
-                                                        />
-                                                        <Button
-                                                            variant="tertiary"
-                                                            icon="delete"
-                                                            tone="critical"
-                                                            accessibilityLabel={`Delete ${entry.label}`}
-                                                            loading={deletingId === entry.id}
-                                                            onClick={() => removeEntry(entry)}
-                                                        />
-                                                    </div>
-                                                </Table.Cell>
-                                            </Table.Row>
-                                        ))}
-                                        <Table.Row>
-                                            <Table.Cell>
-                                                <span className="font-semibold text-neutral-900">Total</span>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <div className="text-right font-semibold text-neutral-900 tabular-nums">
-                                                    {formatDH(day.total)}
-                                                </div>
-                                            </Table.Cell>
-                                            <Table.Cell />
-                                        </Table.Row>
-                                    </Table.Body>
-                                </Table>
+                                <ul className="divide-y divide-neutral-100">
+                                    {day.entries.map((entry) => (
+                                        <li
+                                            key={entry.id}
+                                            className="flex items-center gap-2 px-3 py-2 text-[13px] transition-colors hover:bg-neutral-50 sm:gap-3 sm:px-4"
+                                        >
+                                            <div className="flex min-w-0 flex-1 flex-col">
+                                                <span className="font-medium break-words text-neutral-900 [overflow-wrap:anywhere]">
+                                                    {entry.label}
+                                                </span>
+                                                {entry.note && (
+                                                    <span className="text-xs break-words whitespace-pre-line text-neutral-500 [overflow-wrap:anywhere]">
+                                                        {entry.note}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className="shrink-0 text-right font-medium whitespace-nowrap text-neutral-900 tabular-nums">
+                                                {formatDH(entry.amount)}
+                                            </span>
+                                            <div className="flex w-[68px] shrink-0 items-center justify-end gap-1">
+                                                <Button
+                                                    variant="tertiary"
+                                                    icon="edit"
+                                                    accessibilityLabel={`Edit ${entry.label}`}
+                                                    onClick={() =>
+                                                        setEditing({
+                                                            entry,
+                                                            key: (editing?.key ?? 0) + 1,
+                                                        })
+                                                    }
+                                                />
+                                                <Button
+                                                    variant="tertiary"
+                                                    icon="delete"
+                                                    tone="critical"
+                                                    accessibilityLabel={`Delete ${entry.label}`}
+                                                    loading={deletingId === entry.id}
+                                                    onClick={() => removeEntry(entry)}
+                                                />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <div className="flex items-center gap-2 rounded-b-xl border-t border-neutral-200 bg-neutral-50 px-3 py-2.5 text-[13px] font-semibold text-neutral-900 sm:gap-3 sm:px-4">
+                                    <span className="min-w-0 flex-1">Total</span>
+                                    <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
+                                        {formatDH(day.total)}
+                                    </span>
+                                    <span aria-hidden="true" className="w-[68px] shrink-0" />
+                                </div>
                             </Card>
                         );
                     })
@@ -362,6 +348,7 @@ export default function PersonalExpenses({
 
             {editing && (
                 <EditPersonalExpenseModal
+                    today={today}
                     key={editing.key}
                     entry={editing.entry}
                     open
@@ -373,10 +360,12 @@ export default function PersonalExpenses({
 }
 
 function EditPersonalExpenseModal({
+    today,
     entry,
     open,
     onClose,
 }: {
+    today: string;
     entry: PersonalExpense;
     open: boolean;
     onClose: () => void;
@@ -428,18 +417,13 @@ function EditPersonalExpenseModal({
         >
             <Form processing={form.processing} onSubmit={save}>
                 <FormLayout.Group>
-                    <div className="flex flex-col gap-1">
-                        <label htmlFor="edit-personal-date" className="text-[13px] font-medium text-neutral-700">
-                            Date
-                        </label>
-                        <input
-                            id="edit-personal-date"
-                            type="date"
-                            value={form.data.date}
-                            onChange={(e) => form.setData('date', e.target.value)}
-                            className="h-8 rounded-lg border border-neutral-300 bg-white px-2.5 text-[13px] text-neutral-900 shadow-xs outline-none focus:border-neutral-500"
-                        />
-                    </div>
+                    <PersonalExpenseDatePicker
+                        id="edit-personal-date"
+                        value={form.data.date}
+                        today={today}
+                        onChange={(date) => form.setData('date', date)}
+                        error={form.errors.date}
+                    />
                     <AmountField
                         label="Amount"
                         currency="DH"
