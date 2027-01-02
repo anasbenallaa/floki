@@ -68,6 +68,7 @@ import (
 	"app/handlers/personalexpenses"
 	"app/handlers/profile"
 	"app/handlers/readalerts"
+	"app/handlers/remotemcpservers"
 	"app/handlers/searchresults"
 	"app/handlers/selfemployed"
 	"app/handlers/serverhostkeys"
@@ -358,6 +359,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/mcp", mcpkeys.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("mcp-key"))
 		route.Delete("/settings/mcp/{key}", mcpkeys.Destroy)
+		route.Get("/settings/mcp-servers", remotemcpservers.Index).Name("mcp-servers.index").
+			Middleware(middleware.CacheHeaders{NoStore: true})
+		route.Post("/settings/mcp-servers", remotemcpservers.Store).
+			Middleware(middleware.ThrottlePerMinute(20).WithBucket("mcp-server-save"))
+		route.Patch("/settings/mcp-servers/{server}", remotemcpservers.Update)
+		route.Delete("/settings/mcp-servers/{server}", remotemcpservers.Destroy)
+		route.Post("/settings/mcp-servers/{server}/test", remotemcpservers.Test).
+			Middleware(middleware.ThrottlePerMinute(15).WithBucket("mcp-server-test"))
 
 		route.Get("/settings/self-employed", selfemployed.Edit).Name("self-employed.edit")
 		route.Patch("/settings/self-employed", selfemployed.Update).

@@ -267,6 +267,12 @@ export const settingsSections: SettingsSection[] = [
                 icon: 'key',
                 keywords: ['ai', 'api', 'token', 'connect', 'claude', 'grok', 'cursor', 'assistant'],
             },
+            {
+                label: 'MCP servers',
+                href: '/settings/mcp-servers',
+                icon: 'code',
+                keywords: ['ai', 'mcp', 'coolify', 'server', 'deploy', 'remote', 'tools', 'assistant'],
+            },
         ],
     },
     {

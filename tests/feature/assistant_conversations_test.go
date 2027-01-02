@@ -54,7 +54,7 @@ func TestTheChatHasOnlyTheToolsOfTheMCPServer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mcpTools := []string{}
+	mcpTools := []string{"mcp_list_servers", "mcp_list_tools", "mcp_call"}
 	for _, tool := range mcpservers.Floki().Tools {
 		mcpTools = append(mcpTools, mcp.ToolName(tool))
 	}

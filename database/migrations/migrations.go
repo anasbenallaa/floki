@@ -73,5 +73,6 @@ var All = []db.Migration{
 	{Name: "2026_12_31_120000_create_stripe_sync_tables", Run: createStripeSyncTables},
 	{Name: "2026_12_31_150000_create_invoice_exports_table", Run: createInvoiceExportsTable},
 	{Name: "2027_01_01_210000_create_servers_tables", Run: createServersTables},
+	{Name: "2027_01_01_220000_create_mcp_servers_tables", Run: createMCPServersTables},
 	{Name: "2027_01_01_230000_create_personal_expenses_table", Run: createPersonalExpensesTable},
 }

@@ -97,6 +97,8 @@ func tools(turn *Turn) []ai.Tool {
 		all = append(all, ai.Dynamic(name, description, ai.Schema{Raw: schema}, run))
 	}
 
+	all = append(all, remoteMCPTools(turn)...)
+
 	return all
 }
 
