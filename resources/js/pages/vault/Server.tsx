@@ -1,10 +1,16 @@
 import { router, useForm } from '@inertiajs/react';
-import { Badge, BlockStack, Button, Card, InlineStack, Text } from '@xco-agency/corex-ui';
+import { BlockStack, Button, Card, InlineStack, Text } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DeleteServer } from '@/components/delete-server';
 import { EditForm } from '@/components/edit-form';
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { Page } from '@/components/page';
 import { type ServerAuthType, type ServerFormData, ServerFields } from '@/components/server-fields';
 import { serversView } from '@/lib/vault';
@@ -135,35 +141,14 @@ export default function Server({ server, tags }: { server: OpenedServer; tags: s
                     )}
                 </Card>
 
-                <Card heading="Recent terminal sessions" description="Audit log of connections to this server.">
-                    {server.sessions.length === 0 ? (
-                        <Text color="subdued">No terminal sessions recorded yet.</Text>
-                    ) : (
-                        <ul className="divide-y divide-neutral-100 text-[13px]">
-                            {server.sessions.map((s) => (
-                                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <Badge tone={statusTone(s.status)}>{formatStatus(s.status)}</Badge>
-                                            <span className="text-neutral-700">
-                                                {new Date(s.started_at).toLocaleString()}
-                                            </span>
-                                        </div>
-                                        {s.failure_reason && (
-                                            <p className="mt-0.5 text-xs text-red-700">{s.failure_reason}</p>
-                                        )}
-                                    </div>
-                                    <div className="text-right text-xs text-neutral-500">
-                                        {s.duration_seconds != null && (
-                                            <span>{formatDuration(s.duration_seconds)}</span>
-                                        )}
-                                        {s.remote_ip && <span className="ml-2 font-mono">{s.remote_ip}</span>}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </Card>
+                <ActivityFeed
+                    title="Recent terminal sessions"
+                    description="Audit log of connections to this server."
+                    events={server.sessions.map((s) => terminalActivity(s, server))}
+                    refreshOnly={['server']}
+                    emptyMessage="No terminal sessions recorded yet."
+                    limit={10}
+                />
             </BlockStack>
 
             <DeleteServer server={server} open={deleting} onClose={() => setDeleting(false)} />
@@ -179,6 +164,38 @@ export default function Server({ server, tags }: { server: OpenedServer; tags: s
             />
         </Page>
     );
+}
+
+function terminalActivity(s: AuditSession, server: OpenedServer): ActivityEvent {
+    const status = formatStatus(s.status);
+    const tone: NonNullable<ActivityEvent['badgeTone']> =
+        s.failure_reason && statusTone(s.status) === 'neutral'
+            ? 'warning'
+            : s.status === 'connected'
+              ? 'info'
+              : statusTone(s.status);
+
+    return {
+        id: String(s.id),
+        at: s.started_at,
+        title: 'Terminal session on ' + server.name,
+        badgeText: status,
+        badgeTone: tone,
+        icon: tone === 'critical' ? 'alert-triangle' : 'desktop',
+        description:
+            s.failure_reason ||
+            (s.status === 'connected'
+                ? server.username + ' is connected to ' + server.host
+                : server.username + '@' + server.host),
+        details: activityDetails([
+            ['Started', formatActivityDate(s.started_at)],
+            ['Ended', s.ended_at ? formatActivityDate(s.ended_at) : null],
+            ['Duration', s.duration_seconds != null ? formatDuration(s.duration_seconds) : null],
+            ['IP address', s.remote_ip],
+            ['Failure reason', s.failure_reason],
+        ]),
+        payload: { ...s },
+    };
 }
 
 function statusTone(status: string): 'success' | 'critical' | 'warning' | 'neutral' {

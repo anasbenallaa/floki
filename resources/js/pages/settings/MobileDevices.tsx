@@ -13,6 +13,12 @@ import {
 
 import { useConfirm, visit } from '@/components/confirm-dialog';
 import { Form } from '@/components/form';
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { Page } from '@/components/page';
 
 interface Device {
@@ -29,6 +35,7 @@ interface Activity {
     device: string | null;
     ip: string;
     when: string;
+    created_at: string;
 }
 
 interface Props {
@@ -87,30 +94,54 @@ export default function MobileDevices({ devices, waiting, history }: Props) {
                     </Table>
                 )}
             </Card>
-            {history.length > 0 && (
-                <Card heading="Recent activity">
-                    <Table>
-                        <Table.HeaderRow>
-                            <Table.HeaderCell listSlot="primary">Event</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">Device</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">IP address</Table.HeaderCell>
-                            <Table.HeaderCell listSlot="labeled">When</Table.HeaderCell>
-                        </Table.HeaderRow>
-                        <Table.Body>
-                            {history.map((entry) => (
-                                <Table.Row key={entry.id}>
-                                    <Table.Cell>{entry.event}</Table.Cell>
-                                    <Table.Cell>{entry.device ?? '—'}</Table.Cell>
-                                    <Table.Cell>{entry.ip}</Table.Cell>
-                                    <Table.Cell>{entry.when}</Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
-                </Card>
-            )}
+            <ActivityFeed
+                title="Recent activity"
+                events={history.map(mobileActivity)}
+                refreshOnly={['history']}
+                emptyMessage="Sign-ins and security events from your mobile devices will appear here."
+                limit={10}
+            />
         </Page>
     );
+}
+
+function mobileActivity(entry: Activity): ActivityEvent {
+    const failed = ['Failed sign-in', 'Sign-in denied', 'Wrong approval code', 'Wrong password to unlock'].includes(
+        entry.event,
+    );
+    const success = ['Sign-in approved', 'Device added', 'Vault unlocked'].includes(entry.event);
+    const warning = ['Sign-in requested', 'Device revoked', 'Secret revealed'].includes(entry.event);
+    const vault = ['Vault unlocked', 'Wrong password to unlock', 'Vault locked', 'Secret revealed'].includes(
+        entry.event,
+    );
+    const category = vault
+        ? 'Vault'
+        : ['API key created', 'Password changed'].includes(entry.event)
+          ? 'Security'
+          : 'Mobile';
+
+    return {
+        id: String(entry.id),
+        at: entry.created_at,
+        title: entry.event || 'Mobile activity',
+        badgeText: category,
+        badgeTone: failed ? 'critical' : success ? 'success' : warning ? 'warning' : 'info',
+        filter: category,
+        icon: failed ? 'alert-triangle' : vault ? 'lock' : category === 'Security' ? 'key' : 'mobile',
+        description: entry.device ? 'From ' + entry.device : 'Unknown device',
+        details: activityDetails([
+            ['Device', entry.device ?? '—'],
+            ['IP address', entry.ip || '—'],
+            ['Time', formatActivityDate(entry.created_at)],
+        ]),
+        payload: {
+            id: entry.id,
+            event: entry.event,
+            device: entry.device,
+            ip: entry.ip,
+            created_at: entry.created_at,
+        },
+    };
 }
 
 function Request({ request }: { request: Device }) {

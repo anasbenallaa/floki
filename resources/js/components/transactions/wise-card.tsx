@@ -1,14 +1,19 @@
 import { router } from '@inertiajs/react';
-import { Banner, Button, Card, InlineStack } from '@xco-agency/corex-ui';
+import { Button, InlineStack } from '@xco-agency/corex-ui';
 import { useState } from 'react';
 
+import {
+    ActivityFeed,
+    activityDetails,
+    type ActivityEvent,
+    formatActivityDate,
+} from '@/components/corex/activity-feed';
 import { formatMoney } from '@/lib/money';
 import type { WiseStatus } from '@/lib/transactions';
 
-/** What the last sync with Wise did, with a button to sync now. */
+/** Recent syncs with Wise, with a button to sync now. */
 export function WiseCard({ wise }: { wise: WiseStatus }) {
     const [syncing, setSyncing] = useState(false);
-    const { report, syncedAt } = wise;
 
     function sync() {
         router.post(
@@ -18,54 +23,54 @@ export function WiseCard({ wise }: { wise: WiseStatus }) {
         );
     }
 
+    const history =
+        wise.history ??
+        (wise.report ? [{ id: 0, createdAt: wise.syncedAt ?? '', eventId: undefined, report: wise.report }] : []);
+
+    const events: ActivityEvent[] = history.map(({ id, createdAt, report }, index) => ({
+        id: String(id),
+        at: createdAt || null,
+        title: report.error ? 'Wise sync failed' : 'Wise transactions synced',
+        badgeText: report.error ? 'Failed' : 'Wise',
+        badgeTone: report.error ? 'critical' : report.skipped?.length ? 'warning' : 'success',
+        filter: report.error ? 'Failed' : 'Synced',
+        icon: report.error ? 'alert-triangle' : 'transfer-in',
+        description: report.error || 'Read new transactions from Wise.',
+        details: activityDetails([
+            ['Added', report.error ? null : report.added],
+            ['Drafts to categorize', report.drafts > 0 ? report.drafts : null],
+            ...(index === 0 ? (report.balances ?? []) : []).map((balance): [string, string] => [
+                balance.account,
+                formatMoney(balance.wise, balance.currency) +
+                    ' in Wise' +
+                    (balance.wise !== balance.floki
+                        ? ', ' + formatMoney(balance.floki, balance.currency) + ' here'
+                        : ''),
+            ]),
+            ...(report.skipped ?? []).map((line): [string, string] => ['Not added', line]),
+            ['Time', formatActivityDate(createdAt)],
+        ]),
+        payload: { createdAt, ...report },
+    }));
+
     return (
-        <Card heading="Wise sync">
-            <div className="flex flex-col gap-2 text-[13px] leading-5 text-neutral-500">
-                <p>
-                    {wise.connected
-                        ? 'New transactions are added every 3 days.'
-                        : 'Set WISE_API_TOKEN on the server to add new transactions from Wise.'}
-                </p>
-                {syncedAt && (
-                    <p>
-                        Last sync:{' '}
-                        {new Date(syncedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
-                    </p>
-                )}
-                {report?.error ? (
-                    <Banner tone="critical" heading="The last sync failed">
-                        {report.error}
-                    </Banner>
-                ) : (
-                    report && (
-                        <p>
-                            Added: {report.added}
-                            {report.drafts > 0 && `, with ${report.drafts} in drafts to categorize`}
-                        </p>
-                    )
-                )}
-                {report?.balances.map((balance) => (
-                    <p key={balance.account}>
-                        {balance.account}: {formatMoney(balance.wise, balance.currency)} in Wise
-                        {balance.wise !== balance.floki && `, ${formatMoney(balance.floki, balance.currency)} here`}
-                    </p>
-                ))}
-                {report && report.skipped.length > 0 && (
-                    <div>
-                        <p>Not added:</p>
-                        <ul className="list-disc pl-4">
-                            {report.skipped.map((line, index) => (
-                                <li key={index}>{line}</li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
-            </div>
+        <ActivityFeed
+            title="Wise sync"
+            description={
+                wise.connected
+                    ? 'New transactions are added every 3 days.'
+                    : 'Set WISE_API_TOKEN on the server to add new transactions from Wise.'
+            }
+            events={events}
+            refreshOnly={['ledger']}
+            limit={2}
+            emptyMessage="No Wise syncs recorded yet."
+        >
             <InlineStack>
                 <Button onClick={sync} disabled={!wise.connected || syncing} loading={syncing}>
                     Force sync
                 </Button>
             </InlineStack>
-        </Card>
+        </ActivityFeed>
     );
 }
